@@ -4,6 +4,12 @@
 //	go run ./cmd/motifspike -mood rust -seed 7 -dur 150 -temper -wav on.wav
 //	go run ./cmd/motifspike -mood dungeon -ramp 0,0.8 -wav ramp-off.wav
 //	go run ./cmd/motifspike -mood rust -temper -parts phrasing -notes arc.tsv
+//
+// With -theme it plays an authored theme over that bed, as the grid page
+// plays a chain: its grids in order, round and round with -loop, under one
+// tempo, voices and feel. The trace then names the grid each pattern played.
+//
+//	go run ./cmd/motifspike -mood dungeon -theme title.json -loop -temper -trace -wav title-arc.wav
 package main
 
 import (
@@ -17,6 +23,7 @@ import (
 	"time"
 
 	"github.com/mparrett/undertone/engine"
+	"github.com/mparrett/undertone/internal/themejson"
 )
 
 func main() {
@@ -31,7 +38,27 @@ func main() {
 	trace := flag.Bool("trace", false, "print the arc and each lane's choice per pattern")
 	parts := flag.String("parts", "all", "with -temper, what to turn on: all, phrasing or memory")
 	notesOut := flag.String("notes", "", "write every note event as TSV, to compare renders note for note")
+	themeFile := flag.String("theme", "", "play an authored theme from a JSON `file`, as cmd/undertone's -theme reads one")
+	loop := flag.Bool("loop", false, "with -theme, play it round and round, as the grid page plays a chain, whatever its own ending")
+	bpm := flag.Float64("bpm", 0, "tempo, in place of the mood's (as the grid page's tempo is)")
+	feel := flag.Float64("feel", 0, "0..1: how unevenly a theme's notes are struck")
+	lead := flag.String("lead", "", "lead instrument, in place of the mood's")
+	bass := flag.String("bass", "", "bass instrument, in place of the mood's")
 	flag.Parse()
+	var theme *engine.Theme
+	if *themeFile != "" {
+		data, err := os.ReadFile(*themeFile)
+		if err == nil {
+			theme, err = themejson.Parse(string(data))
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		if *loop {
+			theme.Then = engine.ThenLoop
+		}
+	}
 	usePhrasing, useMemory := *parts != "memory", *parts != "phrasing"
 	if *parts != "all" && *parts != "phrasing" && *parts != "memory" {
 		fmt.Fprintf(os.Stderr, "-parts wants all, phrasing or memory, not %q\n", *parts)
@@ -68,14 +95,28 @@ func main() {
 				p.Memory = &tm.Memory
 			}
 		}
+		if *lead != "" {
+			engine.ApplyLead(&p, *lead)
+		}
+		if *bass != "" {
+			engine.ApplyBass(&p, *bass)
+		}
+		if *bpm > 0 {
+			p.BPM = *bpm
+		}
+		p.Feel = *feel
 		return p
 	}
 
 	s := engine.NewSynth(params(from))
+	if theme != nil {
+		s.PlayTheme(theme)
+	}
 	total := int(*dur * engine.SampleRate)
 	pcm := make([]byte, total*4)
 	const block = 1024
 	var last engine.MotifState
+	lastPat := -1
 	var notes bytes.Buffer
 	var cursor uint64
 	var evs []engine.NoteEvent
@@ -105,8 +146,17 @@ func main() {
 			}
 		}
 		if *trace {
-			if m := s.MotifTrace(); m != last {
+			pos, _ := s.Position()
+			// with a theme, a line for each pattern, so the grids show against the arc
+			if m := s.MotifTrace(); m != last || theme != nil && pos.Pattern != lastPat {
+				lastPat = pos.Pattern
 				note := ""
+				if theme != nil {
+					note = "  generator"
+					if pos.Theme {
+						note = fmt.Sprintf("  grid %d, pass %d", pos.Grid+1, pos.Pass+1)
+					}
+				}
 				if m.Fill {
 					note += " fill"
 				}

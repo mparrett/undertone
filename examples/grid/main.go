@@ -406,6 +406,24 @@ func main() {
 			heard := syn.Frames() - int64(p.Queued().Seconds()*engine.SampleRate)
 			return syn.RowAt(heard)
 		}),
+		// Spike: where the arc is as of the last pattern rendered, as JSON,
+		// with that pattern's number and the slot of the chain it played
+		// (-1 outside one). "" while stopped.
+		"arc": js.FuncOf(func(js.Value, []js.Value) any {
+			pos, ok := syn.Position()
+			if !ok || !src.on.Load() {
+				return ""
+			}
+			slot := -1
+			if pos.Theme {
+				slot = chain.At(pos.Pattern, pos.Grid)
+			}
+			b, _ := json.Marshal(struct {
+				Pattern, Slot int
+				engine.MotifState
+			}{pos.Pattern, slot, syn.MotifTrace()})
+			return string(b)
+		}),
 		"at": js.FuncOf(func(js.Value, []js.Value) any {
 			p := player.Load()
 			if p == nil || !src.on.Load() {

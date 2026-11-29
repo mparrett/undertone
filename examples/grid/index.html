@@ -263,6 +263,20 @@
   #helpsec li { margin: 0 0 7px; padding-left: 12px; text-indent: -12px; }
   #helpsec li::before { content: "·"; display: inline-block; width: 12px; text-indent: 0; color: var(--mut); }
   #helpsec b { font-weight: normal; color: var(--fg); border-bottom: 1px dotted var(--mut); }
+  /* spike: the arc's strip */
+  #arcstrip { width: 0; min-width: 100%; margin: 6px 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
+  #arcnow { color: var(--fg); margin-bottom: 4px; } #arcnow b { font-weight: 600; }
+  #arclog { display: flex; gap: 2px; align-items: flex-start; min-height: 30px; }
+  #arclog .p { width: 14px; text-align: center; border-left: 2px solid transparent; padding-left: 1px; }
+  #arclog .p.new { border-left-color: var(--fg); }
+  #arclog .p i { display: block; height: 14px; border-radius: 2px; border: 1px solid var(--line); }
+  #arclog .p.fill i { box-shadow: inset 0 -3px 0 var(--fg); }
+  #arclog .p.edge { color: var(--fg); }
+  #arcstrip .build i, #arcstrip .k.build::before { background: var(--build); } #arcstrip .hold i, #arcstrip .k.hold::before { background: var(--hold); }
+  #arcstrip .thin i, #arcstrip .k.thin::before { background: var(--thin); } #arcstrip .break i, #arcstrip .k.break::before { background: var(--break); }
+  #arcstrip .return i, #arcstrip .k.return::before { background: var(--return); }
+  #arckey { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  #arckey .k::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; border: 1px solid var(--line); vertical-align: -1px; }
   kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); }
   @media (max-width: 899px) { header { display: contents; } main { display: flex; flex-direction: column; } section { order: 5; } }
   footer a { color: var(--mut); }
@@ -393,6 +407,12 @@
  </header>
  <section>
 
+  <div id="arcstrip" hidden>
+    <div id="arcnow"></div>
+    <div id="arclog"></div>
+    <div id="arckey"><span class="k build">build</span><span class="k hold">hold</span><span class="k thin">thin</span><span class="k break">break</span><span class="k return">return</span>
+      <span class="note">one mark per pattern, newest at the right: the arc's section, a bar where a phrase began, and under it the slot that played</span></div>
+  </div>
   <div class="lane" id="mixlane"><span>MIX</span><canvas class="strip mix idle" id="mixstrip"></canvas></div>
   <div class="lane" id="echolane"><span>ECHO</span><canvas class="strip echo idle" id="echostrip"></canvas></div>
   <div class="lanegroup">
@@ -1765,6 +1785,31 @@
   const showArc = () => { $("arcbtn").textContent = arc ? `arc: ${arc}` : "arc off"; $("arcbtn").classList.toggle("on", !!arc); };
   $("arcbtn").onclick = () => { arc = ARCS[(ARCS.indexOf(arc) + 1) % ARCS.length]; store(ARCKEY, arc); showArc(); pushParams(); };
   showArc();
+  // Spike: the arc as it goes, asked for a few times a second and logged a
+  // pattern at a time, with the slot of the chain each pattern played: to
+  // see whether its sections fall where the chain turns.
+  const arcLog = [];
+  function paintArc(a) {
+    const pc = (x) => `${Math.round(x * 100)}%`;
+    $("arcnow").innerHTML = `arc: phrase <b>${a.Phrase + 1}</b>, <b>${a.Section}</b>` + (a.Cycle ? `, chords <b>${a.Cycle}</b>` : `, chord <b>${a.Chord}</b>`) +
+      `, lead <b>${a.Lead}</b>, pad <b>${a.Pad}</b>, tension ${pc(a.Tension)}` + (a.Fill ? ", a fill ends this pattern" : "") + (a.Held ? ", tension is holding off the break" : "");
+    $("arclog").innerHTML = arcLog.map((e, k) => {
+      const prev = arcLog[k - 1];
+      const cls = ["p", e.Section, prev && prev.Phrase !== e.Phrase ? "new" : "", e.Fill ? "fill" : "", prev && prev.Slot !== e.Slot ? "edge" : ""].join(" ");
+      return `<span class="${cls}" title="pattern ${e.Pattern}: ${e.Section}, phrase ${e.Phrase + 1}, chord ${e.Chord}, lead ${e.Lead}, pad ${e.Pad}"><i></i>${e.Slot < 0 ? "" : e.Slot + 1}</span>`;
+    }).join("");
+  }
+  setInterval(() => {
+    $("arcstrip").hidden = !arc;
+    if (!arc || !ready || !playing) return;
+    const j = undertoneGrid.arc();
+    if (!j) return;
+    const a = JSON.parse(j), last = arcLog[arcLog.length - 1];
+    if (last && a.Pattern < last.Pattern) arcLog.length = 0; // started over
+    if (!last || a.Pattern !== last.Pattern) { arcLog.push(a); if (arcLog.length > 56) arcLog.shift(); }
+    else arcLog[arcLog.length - 1] = a;
+    paintArc(a);
+  }, 200);
   const NEXTKEY = "undertone-grid-next";
   function showNext(on) {
     document.documentElement.classList.toggle("next", on); $("nextbtn").classList.toggle("on", on);

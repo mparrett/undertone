@@ -282,6 +282,39 @@
   #arckey .k::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; border: 1px solid var(--line); vertical-align: -1px; }
   kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); }
   @media (max-width: 899px) { header { display: contents; } main { display: flex; flex-direction: column; } section { order: 5; } }
+  /* a phone held upright: the controls in as few rows as they fit, so the grid starts higher up the screen */
+  @media (max-width: 600px) {
+    /* the title and the status share a line: the status is drawn over the title's line, its first
+       line starting clear of it, so a long message still wraps and can be read whole */
+    h1 { margin: 0 0 -17px; font-size: 12px; line-height: 17px; align-self: flex-start; }
+    #status { min-height: 17px; margin: 0 0 8px; font-size: 12px; line-height: 17px; text-align: right; }
+    #status::before { content: ""; float: left; width: 14.5em; height: 17px; } /* the title's width and a gap */
+    /* tempo beside play, in what the buttons leave */
+    label.tempo { min-width: 0; } label.tempo input { min-width: 0; }
+    /* the groups' headings go: they cost a wrap each, and the buttons say what they are */
+    #pattern > .lab, #backing > .lab, .pair .lab, .pick.mood .lab { display: none; }
+    .pick.slots { margin-left: 0; }
+    /* the bed and tension, then feel and the volume side by side */
+    #backing { display: contents; }
+    .backrow { gap: 6px 12px; }
+    label.tension, label.listen { margin-left: 0; flex: 1 1 40%; min-width: 0; }
+    label.tension:not(.feel) { flex-basis: 60%; } label.listen { flex-basis: 50%; } label.tension.feel { flex-basis: 30%; }
+    label.tension input, label.listen input { flex: 1; width: auto; min-width: 0; }
+    /* each readout keeps the width of its longest text ("100%", "-12 dB · game", "100% · mood's"):
+       one that changed width would move the slider under the finger */
+    label.tension span { min-width: 4ch; } label.listen span, label.busy span { min-width: 13ch; white-space: nowrap; }
+    /* the voices: lead and bass on one row, the drums and their busy on the next. The pulse's
+       chip goes: it offers no choice here, and a third on a row cuts the names short. */
+    .picks { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px 12px; }
+    .pick.lead, .pick.bass { grid-column: span 6; } .pick.drums { grid-column: span 5; } label.busy { grid-column: span 7; } /* the busy's slider needs the wider share */
+    .picks .pick { min-width: 0; } .picks .pickbtn { flex: 1; width: auto; min-width: 0; }
+    .pick.pulse { display: none; }
+    label.busy { min-width: 0; } label.busy input { flex: 1; width: auto; min-width: 0; }
+    /* the drums are first on their row here and the bass last on its: each drawer opens toward the column */
+    .pick.drums .drawer { left: 0; right: auto; } .pick.bass .drawer { left: auto; right: 0; }
+    /* the chain's chip sits mid-row, where its drawer fits from neither edge: it hangs from the pattern's rows instead */
+    #pattern { position: relative; } .pick.chain { position: static; }
+  }
   footer a { color: var(--mut); }
   /* wide screens: a header across the top that stays in view, the
      transport over the toolbar, and the full width under it for the grid.

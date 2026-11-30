@@ -186,6 +186,19 @@ start from:
 (undertone/set-parameters {:palette :ember :lead :glass})
 ```
 
+To change only some tracks, start from another palette with `:base`: every
+track the map leaves out, and the kit if it gives none, is the base's, read
+as it is when the palette registers. A palette may also take a built-in's
+name, and then plays wherever that name is heard, in every mood built on it
+(meadow and village play overworld's) and at `:palette`; a `:base` of its
+own name is the built-in. So one call gives the dungeon mood a softer bass:
+
+```clojure
+(undertone/register-palette
+  {:name :dungeon :base :dungeon
+   :bass [[:env 0.01 0.4 0.6 0.3] [:osc 0 :sine 0 1] [:mul] [:out 0.1 0.5]]})
+```
+
 A track names a built-in patch by keyword or gives its units. A palette's
 patches are checked as a shot's are, but may release over up to 10 s and
 out at up to 4, as the built-in beds do. A palette has no patch for the lead
@@ -194,8 +207,12 @@ registered lead. A registered lead plays at the level its patch sets, without
 the measured trim a built-in lead has.
 `:bass` is optional: it is what a theme's bass lane plays, and left out, it
 is the string bass (`:pluck`) every theme has. Generated music never plays
-it. It plays at the lane's fixed gain, set for pluck, which is quiet, so a
-bass of your own sets its level with its `:out`.
+it. It plays at the lane's fixed gain, 3.4 times its `:out`, which is set
+for the quiet pluck, so a bass of your own needs a low `:out` (around 0.1
+for a sine) to sit where the string does. To play a lead instrument there
+instead, name it with `:bass` on the theme or in `set-parameters` (below);
+the built-in leads are level-matched for you, and a registered lead plays
+at the same 3.4 times its `:out` as a palette bass.
 `PaletteSpec.EDN` and `LeadSpec.EDN` write the maps these take.
 
 ### Determinism
@@ -260,6 +277,11 @@ namespace from the package's `init`, so lg code can call it with no generated
 interop. It was `audio` until 2026-10-20; that name is left for let-go's own
 audio seam ([nooga/let-go#255](https://github.com/nooga/let-go/issues/255)).
 
+Each engine export has an lg counterpart, a native or a `set-parameters` key,
+or is Go-only on purpose, with the reason. `letgo/parity_test.go` keeps that
+decision: a new export, or a `Params` field without a key, fails it until
+someone records which.
+
 | native | |
 |---|---|
 | `undertone/set-parameters` | one map, merged over the current state, applied at the next pattern boundary; unknown keys are ignored |
@@ -270,7 +292,7 @@ audio seam ([nooga/let-go#255](https://github.com/nooga/let-go/issues/255)).
 | `undertone/set-sfx-gain` | every one-shot's level over the music, 0..1: the effects volume; glides there over 50 ms |
 | `undertone/glide-sfx-gain` | the same over a chosen number of seconds |
 | `undertone/set-queue` | browser only, and not in a `-w-audio` bundle (the seam owns the queue there): milliseconds of audio queued ahead of the speaker, for tuning per device without a rebuild; clamped to the ring, with the clamp reported on stderr |
-| `undertone/play-theme` | `{:grids [{:lead [1 0 3] :bass [1] :pulse [true] :drums ["X..." "" "x.x."] :bed false} ...] :then :generate}`: an authored theme, from its first grid at once; `:then` is `:generate`, `:silence` or `:loop`; nil stops it. Sent before `music-start`, it starts with the music |
+| `undertone/play-theme` | `{:grids [{:lead [1 0 3] :bass [1] :pulse [true] :drums ["X..." "" "x.x."] :bed false} ...] :then :generate}`: an authored theme, from its first grid at once; `:then` is `:generate`, `:silence` or `:loop`; `:bass :reed` plays that lead instrument on the bass lane for as long as the theme does, through mood changes; nil stops it. Sent before `music-start`, it starts with the music |
 | `undertone/revise-theme` | `(undertone/revise-theme theme :row)`: replaces what the playing theme holds, `theme` as `play-theme` takes it and always whole, and keeps its place: nothing is cut and nothing starts over. `:row` lands on the next row, `:grid` as the next grid starts, `:loop` as a `:loop` theme next starts over. One `:grid` or `:loop` revision waits at a time, a later one replacing it; a `:row` one meanwhile leaves it waiting. Ignored when no theme is playing |
 | `undertone/end-theme` | `{:grids 1}`, `{:bars 1}` or `{:rows 4}`: ends the playing theme after that many units, counted from the one playing now (at a boundary, the one starting), then as its `:then` says, a `:loop` handing back to the generator. A grid is 16 rows, a bar 8, a row an eighth note. For a title theme that loops until the player starts and then finishes its phrase |
 | `undertone/theme-playing?` | whether the last theme has still to finish |
@@ -282,7 +304,7 @@ audio seam ([nooga/let-go#255](https://github.com/nooga/let-go/issues/255)).
 | `undertone/trigger` | a trigger map (`{:shot :hit :gain 0.8 :pan 0.3}`) or a vector of them; fire-and-forget. `:send` and `:verb` (0..1, 1 as authored) scale that trigger's send to the shared delay and room, so `:send 0` keeps a sound out of the music's echo. `:group` (a keyword or string) tags it for `undertone/cut` |
 | `undertone/cut` | `{:group :run :fade-ms 30}`: stops that group's shots, dropping those still waiting on their `:delay-ms` and fading out those sounding (`:fade-ms` 30 by default, held to 5..2000); shots triggered after it play. For a phrase that has to end when something else does, such as a run under a loading screen |
 | `undertone/register-shot` | a game's own one-shot (`{:name :ping :gate-ms 20 :patch [[:env 0.001 0.2 0 0.1] [:osc 0 :sine 0 1] [:mul] [:out 0.5 0.5]]}`); a patch the synth could not run safely is an error |
-| `undertone/register-palette`, `undertone/register-lead` | a game's own palette or lead, for a mood's `:palette`, `:leads` or a `:lead` (`PaletteSpec.EDN`, `LeadSpec.EDN`); an error as for a shot |
+| `undertone/register-palette`, `undertone/register-lead` | a game's own palette or lead, for a mood's `:palette`, `:leads` or a `:lead` (`PaletteSpec.EDN`, `LeadSpec.EDN`); a palette's `:base :aurora` fills the tracks it leaves out, and a built-in's name replaces that built-in; an error as for a shot |
 | `undertone/render-wav` | `(undertone/render-wav "out.wav" 20.0)`: offline render of the current parameters and music gain (set it to 0 to render shots dry), for checking determinism without a sound card. It returns the PCM's SHA-256 as hex, and a nil path skips the file. An optional script plays calls at given seconds, so a test can pin a theme or an outro by hash: `[[0.0 :play-theme {...}] [4.5 :trigger {:shot :hit}] [8.0 :set-parameters-now {:mood :rust}]]`, with `:set-parameters`, `:set-parameters-now`, `:play-theme`, `:trigger` and `:cut` taking what the natives take. A script is stricter than live calls: a trigger it cannot play is an error, not dropped. `:until-silent` in place of the seconds renders until the sound has ended, so a short shot is not padded with silence and a long tail is not cut: the shots are done, the script has nothing left to play, and the output has stayed under −60 dBFS for an echo's period. The file ends 10 ms after the last audible frame, at most 60 s in; a bed playing above that level runs the full 60 s. Renders run up to 600 s |
 | `undertone/derive-spec`, `undertone/moods-edn` | the mood derivation behind `undertone.ambience`: a mood entry, seed, level and tension to a parameter map, and the built-in mood table as EDN. Pure functions; call them through `ambience/derive-spec`, `ambience/derive-mood` and `ambience/moods` |
 
@@ -333,6 +355,14 @@ the mix, `:lead-db`, `:pad-db` and `:bass-db` (a theme's grid bass) trim
 those layers in dB, 0 being as authored, and `:mute` silences layers by
 name (`[:lead :drums]`; `[]` unmutes). With `set-parameters-now`, notes
 already sounding fade to the new level.
+
+`:bass` names the lead instrument (`:reed`, `:bell`, any lead) a theme's bass
+lane plays. A built-in lead plays at a gain measured to match the string
+bass; a registered one at 3.4 times its `:out`, as a palette bass does. It belongs to the
+palette, so the next `:mood` or `:palette` brings that palette's bass back;
+a `:bass` in the same map as either wins. For a bass that holds across mood
+changes, put `:bass` on the theme instead (`play-theme`), where it lasts as
+long as the theme. An unknown name is an error.
 
 A mood entry can carry its own `:lead-db` and `:pad-db`, its balance as
 authored. They add to the game's: derive-spec hands them over as

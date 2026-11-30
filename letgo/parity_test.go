@@ -24,6 +24,7 @@ var lgSide = map[string]string{
 	"Synth.Cut":              "native:cut",
 	"Synth.EchoLevel":        "go:a wet-bus meter for the studio's echo display; lg meters with levels",
 	"Synth.EndTheme":         "native:end-theme",
+	"Synth.MotifTrace":       "go:spike: the arc's trace, for the grid page's strip; no lg side until the arc is kept",
 	"Synth.Frames":           "go:output plumbing; position reports :frame",
 	"Synth.GlideMusicGain":   "native:glide-music-gain",
 	"Synth.GlideSfxGain":     "native:glide-sfx-gain",
@@ -62,6 +63,7 @@ var lgSide = map[string]string{
 	"DegreeNote":      "go:the grid page's note names; lg writes themes in degrees",
 	"GridBases":       "go:the grid page's note names; lg writes themes in degrees",
 	"SeedGrid":        "go:the grid page's seeded starting pattern",
+	"TemperamentFor":  "go:spike: a mood's phrasing and memory; no lg side until the arc is kept",
 	"GrooveNames":     "go:listing for the studio's pickers; lg names a groove in a mood",
 	"LeadNames":       "go:listing for the studio's pickers; an unknown :lead or :bass errors with the list",
 	"LaneNames":       "go:labels for NoteEvent.Lane; note-events gives lanes as keywords",
@@ -108,6 +110,8 @@ var paramKey = map[string]string{
 	"Grit": "grit", "Open": "open", "Room.Size": "room-size", "Room.Damp": "room-damp",
 	"Mute": "mute", "LeadDB": "lead-db", "PadDB": "pad-db", "BassDB": "bass-db", "Feel": "feel",
 	"MoodLeadDB": "mood-lead-db", "MoodPadDB": "mood-pad-db",
+	// spike: the arc is Go only until it is kept
+	"Phrasing": "go:spike", "Memory": "go:spike",
 }
 
 // setOnly are the set-parameters keys that set no one field: :mood and :bass

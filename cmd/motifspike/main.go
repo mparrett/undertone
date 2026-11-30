@@ -44,6 +44,7 @@ func main() {
 	feel := flag.Float64("feel", 0, "0..1: how unevenly a theme's notes are struck")
 	lead := flag.String("lead", "", "lead instrument, in place of the mood's")
 	bass := flag.String("bass", "", "bass instrument, in place of the mood's")
+	depth := flag.Float64("depth", 1, "with -temper, 0..1: how much of the arc's sections is heard; 0 plays every one as a hold")
 	flag.Parse()
 	var theme *engine.Theme
 	if *themeFile != "" {
@@ -89,6 +90,7 @@ func main() {
 				os.Exit(2)
 			}
 			if usePhrasing {
+				tm.Phrasing.Ease = 1 - min(max(*depth, 0), 1)
 				p.Phrasing = &tm.Phrasing
 			}
 			if useMemory {

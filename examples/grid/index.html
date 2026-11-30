@@ -401,6 +401,7 @@
       <button class="bed" id="echobtn" title="show a strip of the echo: what the shared delay returns, every lane's at once; not saved in the link">echo</button>
       <button class="bed" id="nextbtn" title="show, to the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or in a chain the next slot's. To look at: it is not edited there.">next</button>
       <button class="bed" id="arcbtn" title="spike: the bed's phrase arc and motif memory, in the mood's temperament. Click to step through off, phrasing, memory, both. Heard on the bed under the grid; not saved in the link.">arc off</button>
+      <label id="arcdepthbox" hidden title="spike: how much of the arc's sections is heard. At 0 every section plays as a hold; at 100 they play in full. Not saved in the link.">depth <input type="range" id="arcdepth" min="0" max="100" step="5" value="100"> <span id="arcdepthv">100</span></label>
       <button class="bed" id="ednbtn" title="show the pattern and the settings as EDN over the grid (Esc closes it); not saved in the link">edn</button>
       <button class="bed" id="helpbtn" title="how it works, over the grid (Esc closes it)" aria-label="how it works">?</button></div>
   </div>
@@ -510,7 +511,8 @@
   let playing = false, ready = false, linkHasDrums = false;
   // Spike: the motif spike's arc for the bed, "" (off), "phrasing", "memory" or "both". Not in the link.
   const ARCS = ["", "phrasing", "memory", "both"], ARCKEY = "undertone-grid-arc";
-  let arc = "";
+  let arc = "", arcDepth = 1;
+  try { const d = parseFloat(localStorage.getItem(ARCKEY + "-depth")); if (d >= 0 && d <= 1) arcDepth = d; } catch {}
   try { const a = localStorage.getItem(ARCKEY); if (ARCS.includes(a)) arc = a; } catch {}
   // The chain: slots 1..chain play in order, and 0 plays the picked slot
   // alone, as does picking a slot past the chain's end. chainSlots is the
@@ -963,7 +965,7 @@
   };
   const liveGrid = () => ({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed });
   const pushParams = () => {
-    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc })); showKey(); showBusy(); showTension(); showFeel(); }
+    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc, arcDepth })); showKey(); showBusy(); showTension(); showFeel(); }
     history.replaceState(null, "", encode());
     remember();
   };
@@ -1782,7 +1784,13 @@
     return true;
   }
   slotsUp = true;
-  const showArc = () => { $("arcbtn").textContent = arc ? `arc: ${arc}` : "arc off"; $("arcbtn").classList.toggle("on", !!arc); };
+  const showArc = () => {
+    $("arcbtn").textContent = arc ? `arc: ${arc}` : "arc off"; $("arcbtn").classList.toggle("on", !!arc);
+    // depth scales the sections, which memory alone doesn't have
+    $("arcdepthbox").hidden = !arc || arc === "memory";
+    $("arcdepth").value = Math.round(arcDepth * 100); $("arcdepthv").textContent = Math.round(arcDepth * 100);
+  };
+  $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
   $("arcbtn").onclick = () => { arc = ARCS[(ARCS.indexOf(arc) + 1) % ARCS.length]; store(ARCKEY, arc); showArc(); pushParams(); };
   showArc();
   // Spike: the arc as it goes, asked for a few times a second and logged a

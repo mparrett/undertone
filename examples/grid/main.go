@@ -102,6 +102,8 @@ type paramsJSON struct {
 	// Arc turns on the motif spike for the bed: "phrasing", "memory" or
 	// "both", in the mood's temperament. Spike: to hear it under a grid.
 	Arc string `json:"arc"`
+	// ArcDepth, 0..1, is how much of the arc's sections is heard; absent is 1.
+	ArcDepth *float64 `json:"arcDepth"`
 }
 
 // temperaments holds each mood's temperament at one address, so that params
@@ -229,7 +231,12 @@ func derive(c paramsJSON) engine.Params {
 			}
 		}
 		if t != nil && c.Arc != "memory" {
-			p.Phrasing = &t.Phrasing
+			// a new Phrasing per change, so the engine never reads one being written
+			ph := t.Phrasing
+			if c.ArcDepth != nil {
+				ph.Ease = 1 - min(max(*c.ArcDepth, 0), 1)
+			}
+			p.Phrasing = &ph
 		}
 		if t != nil && c.Arc != "phrasing" {
 			p.Memory = &t.Memory

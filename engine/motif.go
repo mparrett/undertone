@@ -63,6 +63,11 @@ type Phrasing struct {
 	// Shade is each section's colour, in section order: build, hold, thin,
 	// break, return.
 	Shade [nSections]Shade
+	// Ease, 0..1, takes that share of the arc back: at 0 the sections play
+	// in full, at 1 every one plays as a hold (the phrases are still counted
+	// and memory still follows them). It is 1 minus the arc's depth, so the
+	// zero value is the full arc. Spike.
+	Ease float64
 }
 
 // Memory is how a mood's lines develop: each chord of a cycle keeps a lead
@@ -86,7 +91,21 @@ func shadeOf(p *Params, sec section) Shade {
 	if !p.phrasing() {
 		return Shade{}
 	}
-	return p.Phrasing.Shade[sec]
+	return p.Phrasing.Shade[sec].scaled(1 - p.Phrasing.Ease)
+}
+
+// scaled is s at depth d, 0..1: the continuous offsets in proportion, and the
+// stepped ones (Lift, Pad, Fill), which have no half measure, from half depth up.
+func (s Shade) scaled(d float64) Shade {
+	if d >= 1 {
+		return s
+	}
+	d = max(d, 0)
+	s.Open, s.Grit, s.Dark, s.Wash, s.Room, s.Echo, s.Busy = s.Open*d, s.Grit*d, s.Dark*d, s.Wash*d, s.Room*d, s.Echo*d, s.Busy*d
+	if d < 0.5 {
+		s.Lift, s.Pad, s.Fill = 0, 0, false
+	}
+	return s
 }
 
 // Shade is a section's colour: offsets on the mood's derived params while the
@@ -767,15 +786,17 @@ func (m *motifState) applyArc(p *Params, pats *[nTracks][rows]trackRow, drums *[
 	case secBreak:
 		out = k
 	}
+	// eased, a layer the arc takes out only comes down part of the way
+	d := min(max(1-t.Ease, 0), 1)
 	for i, l := range t.Drop {
 		if l == LayerDrums && m.tension >= drumsStay {
 			continue
 		}
 		switch {
 		case i < out:
-			scaleLayer(l, 0, pats, drums)
+			scaleLayer(l, 1-d, pats, drums)
 		case i < half:
-			scaleLayer(l, 0.5, pats, drums)
+			scaleLayer(l, 1-0.5*d, pats, drums)
 		}
 	}
 }

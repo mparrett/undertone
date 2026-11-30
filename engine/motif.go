@@ -771,7 +771,9 @@ func tonicOf(c int8) int8 {
 // and halves the next; a break leaves only the anchor. From drumsStay
 // tension up the drums stay in whatever the section.
 func (m *motifState) applyArc(p *Params, pats *[nTracks][rows]trackRow, drums *[nDrums][rows]drumHit) {
-	if !m.phr {
+	// m.phr is the arc as planned at the last boundary; params set since
+	// (SetParametersNow, mid-pattern) may have turned phrasing off
+	if !m.phr || !p.phrasing() {
 		return
 	}
 	t := p.Phrasing

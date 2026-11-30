@@ -265,6 +265,9 @@
   #helpsec b { font-weight: normal; color: var(--fg); border-bottom: 1px dotted var(--mut); }
   /* spike: the arc's strip */
   #arcstrip { width: 0; min-width: 100%; margin: 6px 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
+  #arcdepthbox { font-size: 11px; color: var(--mut); } #arcdepthbox input { width: 90px; vertical-align: middle; }
+  #arcdials { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 6px; } #arcdials input { width: 90px; vertical-align: middle; }
+  #arcdials label.set { color: var(--fg); } #arcdials button { font: inherit; color: var(--mut); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
   #arcnow { color: var(--fg); margin-bottom: 4px; } #arcnow b { font-weight: 600; }
   #arclog { display: flex; gap: 2px; align-items: flex-start; min-height: 30px; }
   #arclog .p { width: 14px; text-align: center; border-left: 2px solid transparent; padding-left: 1px; }
@@ -409,6 +412,12 @@
  <section>
 
   <div id="arcstrip" hidden>
+    <div id="arcdials">
+      <label data-for="memory" title="memory: how often a line changes at a phrase boundary. At 0 the first lines repeat forever; tension raises it.">restless <input type="range" id="dial-restless" min="0" max="100" step="5"> <span></span></label>
+      <label data-for="phrasing" title="phrasing: the chance a phrase drops to its anchor layers for a pattern or two before it returns">breaks <input type="range" id="dial-breaks" min="0" max="100" step="5"> <span></span></label>
+      <label data-for="phrasing" title="phrasing: a phrase's longest length, in patterns. Takes effect from the next phrase.">phrase <input type="range" id="dial-phrase" min="4" max="32" step="1"> <span></span></label>
+      <button id="dial-reset" title="put every dial back to the mood's own value">mood's own</button>
+    </div>
     <div id="arcnow"></div>
     <div id="arclog"></div>
     <div id="arckey"><span class="k build">build</span><span class="k hold">hold</span><span class="k thin">thin</span><span class="k break">break</span><span class="k return">return</span>
@@ -512,6 +521,9 @@
   // Spike: the motif spike's arc for the bed, "" (off), "phrasing", "memory" or "both". Not in the link.
   const ARCS = ["", "phrasing", "memory", "both"], ARCKEY = "undertone-grid-arc";
   let arc = "", arcDepth = 1;
+  // each dial null for the mood's own value
+  let arcDials = { restless: null, breaks: null, phrase: null };
+  try { Object.assign(arcDials, JSON.parse(localStorage.getItem(ARCKEY + "-dials")) || {}); } catch {}
   try { const d = parseFloat(localStorage.getItem(ARCKEY + "-depth")); if (d >= 0 && d <= 1) arcDepth = d; } catch {}
   try { const a = localStorage.getItem(ARCKEY); if (ARCS.includes(a)) arc = a; } catch {}
   // The chain: slots 1..chain play in order, and 0 plays the picked slot
@@ -965,7 +977,7 @@
   };
   const liveGrid = () => ({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed });
   const pushParams = () => {
-    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc, arcDepth })); showKey(); showBusy(); showTension(); showFeel(); }
+    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc, arcDepth, arcRestless: arcDials.restless, arcBreak: arcDials.breaks, arcPhrase: arcDials.phrase })); showArcDials(); showKey(); showBusy(); showTension(); showFeel(); }
     history.replaceState(null, "", encode());
     remember();
   };
@@ -1784,12 +1796,30 @@
     return true;
   }
   slotsUp = true;
+  // A dial left alone shows the mood's own value, and follows the mood; one that was moved is lit.
+  function showArcDials() {
+    if (!ready) return;
+    const j = undertoneGrid.moodArc(), own = j ? JSON.parse(j) : null;
+    for (const k of ["restless", "breaks", "phrase"]) {
+      const input = $("dial-" + k), label = input.parentElement, v = arcDials[k] ?? (own ? own[k] : 0);
+      label.hidden = !arc || !own || (arc !== "both" && arc !== label.dataset.for);
+      label.classList.toggle("set", arcDials[k] != null);
+      input.value = k === "phrase" ? v : Math.round(v * 100);
+      label.querySelector("span").textContent = k === "phrase" ? `${v}` : `${Math.round(v * 100)}`;
+    }
+    $("dial-reset").hidden = !arc || !Object.values(arcDials).some((v) => v != null);
+  }
   const showArc = () => {
     $("arcbtn").textContent = arc ? `arc: ${arc}` : "arc off"; $("arcbtn").classList.toggle("on", !!arc);
     // depth scales the sections, which memory alone doesn't have
     $("arcdepthbox").hidden = !arc || arc === "memory";
     $("arcdepth").value = Math.round(arcDepth * 100); $("arcdepthv").textContent = Math.round(arcDepth * 100);
+    showArcDials();
   };
+  for (const k of ["restless", "breaks", "phrase"]) {
+    $("dial-" + k).oninput = (e) => { arcDials[k] = k === "phrase" ? +e.target.value : e.target.value / 100; store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
+  }
+  $("dial-reset").onclick = () => { arcDials = { restless: null, breaks: null, phrase: null }; store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
   $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
   $("arcbtn").onclick = () => { arc = ARCS[(ARCS.indexOf(arc) + 1) % ARCS.length]; store(ARCKEY, arc); showArc(); pushParams(); };
   showArc();

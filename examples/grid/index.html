@@ -447,6 +447,9 @@
   <div id="arcstrip" hidden>
     <div id="arcdials">
       <label data-for="memory" title="memory: how often a line changes at a phrase boundary. At 0 the first lines repeat forever; tension raises it.">restless <input type="range" id="dial-restless" min="0" max="100" step="5"> <span></span></label>
+      <label data-for="memory" title="memory: the share of a line's changes that redraw it whole; the rest change one thing (move, add or drop a note, turn the line). At 0 a line only ever changes a little.">leap <input type="range" id="dial-leap" min="0" max="100" step="5"> <span></span></label>
+      <label data-for="memory" title="memory: how much a return's lines may change. At 0 a return brings the phrase's opening lines back exactly.">drift <input type="range" id="dial-drift" min="0" max="100" step="5"> <span></span></label>
+      <label data-for="memory" title="memory: the chance a new phrase brings a new chord cycle; tension raises it">churn <input type="range" id="dial-churn" min="0" max="100" step="5"> <span></span></label>
       <label data-for="phrasing" title="phrasing: the chance a phrase drops to its anchor layers for a pattern or two before it returns">breaks <input type="range" id="dial-breaks" min="0" max="100" step="5"> <span></span></label>
       <label data-for="phrasing" title="phrasing: a phrase's longest length, in patterns. Takes effect from the next phrase.">phrase <input type="range" id="dial-phrase" min="4" max="32" step="1"> <span></span></label>
       <button id="dial-reset" title="put every dial back to the mood's own value">mood's own</button>
@@ -555,7 +558,8 @@
   const ARCS = ["", "phrasing", "memory", "both"], ARCKEY = "undertone-grid-arc";
   let arc = "", arcDepth = 1;
   // each dial null for the mood's own value
-  let arcDials = { restless: null, breaks: null, phrase: null };
+  const DIALS = ["restless", "leap", "drift", "churn", "breaks", "phrase"], noDials = () => Object.fromEntries(DIALS.map((k) => [k, null]));
+  let arcDials = noDials();
   try { Object.assign(arcDials, JSON.parse(localStorage.getItem(ARCKEY + "-dials")) || {}); } catch {}
   try { const d = parseFloat(localStorage.getItem(ARCKEY + "-depth")); if (d >= 0 && d <= 1) arcDepth = d; } catch {}
   try { const a = localStorage.getItem(ARCKEY); if (ARCS.includes(a)) arc = a; } catch {}
@@ -1010,7 +1014,7 @@
   };
   const liveGrid = () => ({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed });
   const pushParams = () => {
-    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc, arcDepth, arcRestless: arcDials.restless, arcBreak: arcDials.breaks, arcPhrase: arcDials.phrase })); showArcDials(); showKey(); showBusy(); showTension(); showFeel(); }
+    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc, arcDepth, arcRestless: arcDials.restless, arcLeap: arcDials.leap, arcDrift: arcDials.drift, arcChurn: arcDials.churn, arcBreak: arcDials.breaks, arcPhrase: arcDials.phrase })); showArcDials(); showKey(); showBusy(); showTension(); showFeel(); }
     history.replaceState(null, "", encode());
     remember();
   };
@@ -1833,7 +1837,7 @@
   function showArcDials() {
     if (!ready) return;
     const j = undertoneGrid.moodArc(), own = j ? JSON.parse(j) : null;
-    for (const k of ["restless", "breaks", "phrase"]) {
+    for (const k of DIALS) {
       const input = $("dial-" + k), label = input.parentElement, v = arcDials[k] ?? (own ? own[k] : 0);
       label.hidden = !arc || !own || (arc !== "both" && arc !== label.dataset.for);
       label.classList.toggle("set", arcDials[k] != null);
@@ -1849,10 +1853,10 @@
     $("arcdepth").value = Math.round(arcDepth * 100); $("arcdepthv").textContent = Math.round(arcDepth * 100);
     showArcDials();
   };
-  for (const k of ["restless", "breaks", "phrase"]) {
+  for (const k of DIALS) {
     $("dial-" + k).oninput = (e) => { arcDials[k] = k === "phrase" ? +e.target.value : e.target.value / 100; store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
   }
-  $("dial-reset").onclick = () => { arcDials = { restless: null, breaks: null, phrase: null }; store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
+  $("dial-reset").onclick = () => { arcDials = noDials(); store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
   $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
   $("arcbtn").onclick = () => { arc = ARCS[(ARCS.indexOf(arc) + 1) % ARCS.length]; store(ARCKEY, arc); showArc(); pushParams(); };
   showArc();

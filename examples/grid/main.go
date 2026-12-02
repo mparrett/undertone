@@ -108,6 +108,12 @@ type paramsJSON struct {
 	// changes (memory), how often a phrase breaks, and a phrase's longest
 	// length in patterns (its shortest keeps the mood's proportion).
 	ArcRestless *float64 `json:"arcRestless"`
+	// memory's other knobs: the share of changes that redraw the whole line,
+	// how much a return's lines may change, and the chance a phrase brings a
+	// new chord cycle
+	ArcLeap  *float64 `json:"arcLeap"`
+	ArcDrift *float64 `json:"arcDrift"`
+	ArcChurn *float64 `json:"arcChurn"`
 	ArcBreak    *float64 `json:"arcBreak"`
 	ArcPhrase   *int     `json:"arcPhrase"`
 }
@@ -256,8 +262,13 @@ func derive(c paramsJSON) engine.Params {
 		}
 		if t != nil && c.Arc != "phrasing" {
 			mem := t.Memory
-			if c.ArcRestless != nil {
-				mem.Restlessness = min(max(*c.ArcRestless, 0), 1)
+			for _, d := range []struct {
+				set *float64
+				to  *float64
+			}{{c.ArcRestless, &mem.Restlessness}, {c.ArcLeap, &mem.Leap}, {c.ArcDrift, &mem.ReturnDrift}, {c.ArcChurn, &mem.CycleChurn}} {
+				if d.set != nil {
+					*d.to = min(max(*d.set, 0), 1)
+				}
 			}
 			p.Memory = &mem
 		}
@@ -552,7 +563,7 @@ func main() {
 			if !ok {
 				return ""
 			}
-			b, _ := json.Marshal(map[string]any{"restless": t.Memory.Restlessness, "breaks": t.Phrasing.BreakChance, "phrase": t.Phrasing.PhraseMax})
+			b, _ := json.Marshal(map[string]any{"restless": t.Memory.Restlessness, "leap": t.Memory.Leap, "drift": t.Memory.ReturnDrift, "churn": t.Memory.CycleChurn, "breaks": t.Phrasing.BreakChance, "phrase": t.Phrasing.PhraseMax})
 			return string(b)
 		}),
 		"moodBusy": js.FuncOf(func(js.Value, []js.Value) any { c := cur; c.Busy = nil; return derive(c).DrumBusy }),

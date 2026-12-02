@@ -1267,6 +1267,13 @@ type Params struct {
 	// is not touched.
 	Feel float64
 
+	// ArcLanes lets the phrase arc reach authored notes too: a grid's or a
+	// theme's lead, bass, pulse and drums come down with their layers as the
+	// sections drop them, and the lead takes the section's lift. Every note
+	// stays as written; the arc only says when a lane is heard. Off, the
+	// arc shapes the bed alone and the lanes play note for note. Spike.
+	ArcLanes bool
+
 	// MoodLeadDB and MoodPadDB are the mood's own trims, which a derive sets.
 	// They add to LeadDB and PadDB rather than sharing them, so a mood's
 	// balance and a game's mix on top are separate: a game that turns the

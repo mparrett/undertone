@@ -927,6 +927,70 @@ func (m *motifState) applyArc(p *Params, pats *[nTracks][rows]trackRow, drums *[
 	}
 }
 
+// arcLevel is the level this section leaves layer l at, as applyArc brings
+// the generator's layers down: 1 where the arc leaves it alone.
+func (m *motifState) arcLevel(p *Params, l Layers) float64 {
+	if !m.phr || !p.phrasing() {
+		return 1
+	}
+	t := p.Phrasing
+	k := len(t.Drop)
+	out, half := 0, 0
+	switch m.sec {
+	case secBuild:
+		out = k - k*m.secPos/(m.lens[secBuild]-1)
+	case secThin:
+		out, half = min(1, k), min(2, k)
+	case secBreak:
+		out = k
+	}
+	d := min(max(1-t.Ease, 0), 1)
+	for i, x := range t.Drop {
+		if x != l || (l == LayerDrums && m.tension >= drumsStay) {
+			continue
+		}
+		switch {
+		case i < out:
+			return 1 - d
+		case i < half:
+			return 1 - 0.5*d
+		}
+	}
+	return 1
+}
+
+// arcGridRow brings a grid's own lanes down with their layers at row, for
+// Params.ArcLanes: the arc as the generator's layers have it, laid over the
+// authored notes after the grid has written them. The lead also takes the
+// section's lift.
+func (s *Synth) arcGridRow(row int) {
+	m, p := &s.motif, &s.params
+	if !m.phr || !p.phrasing() {
+		return
+	}
+	for _, tr := range []int{trackLead, trackBass, trackPulse} {
+		r := &s.pats[tr][row]
+		if r.note == 0 {
+			continue
+		}
+		g := m.arcLevel(p, Layers(1)<<tr)
+		if g == 0 {
+			*r = trackRow{}
+			continue
+		}
+		r.gain *= g
+		if tr == trackLead {
+			r.note += 12 * m.to.Lift
+		}
+	}
+	if g := m.arcLevel(p, LayerDrums); g < 1 {
+		for d := range s.drums {
+			s.drums[d][row].on *= g
+			s.drums[d][row].off *= g
+		}
+	}
+}
+
 func scaleLayer(l Layers, g float64, pats *[nTracks][rows]trackRow, drums *[nDrums][rows]drumHit) {
 	if l == LayerDrums {
 		for d := range drums {

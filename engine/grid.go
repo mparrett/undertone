@@ -196,6 +196,9 @@ func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 	if g.Pulse[row] {
 		s.pats[trackPulse][row] = trackRow{bass - 12, gridPulseGain, 1, p.Palette.Pulse}
 	}
+	if p.ArcLanes {
+		s.arcGridRow(row)
+	}
 }
 
 // SeedGrid derives a starting grid from params, in the generator's manner:

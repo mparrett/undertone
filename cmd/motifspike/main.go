@@ -48,6 +48,7 @@ func main() {
 	depth := flag.Float64("depth", 1, "with -temper, 0..1: how much of the arc's sections is heard; 0 plays every one as a hold")
 	memPreset := flag.String("memory-preset", "", "with -temper, a memory preset in place of the mood's (held, evolving, wandering, restless)")
 	phrPreset := flag.String("phrasing-preset", "", "with -temper, a phrasing preset's lengths and breaks on the mood's phrasing (patient, steady, breathless)")
+	lanes := flag.Bool("lanes", false, "with -temper and -theme, let the arc's sections reach the theme's own lanes")
 	flag.Parse()
 	var theme *engine.Theme
 	if *themeFile != "" {
@@ -114,6 +115,7 @@ func main() {
 		}
 		// a derived mood plays its own temperament: turn off what this
 		// render isn't asking for
+		p.ArcLanes = *lanes
 		p.NoPhrasing = !*temper || !usePhrasing
 		p.NoMemory = !*temper || !useMemory
 		if *temper {

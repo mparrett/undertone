@@ -111,11 +111,13 @@ type paramsJSON struct {
 	// memory's other knobs: the share of changes that redraw the whole line,
 	// how much a return's lines may change, and the chance a phrase brings a
 	// new chord cycle
-	ArcLeap  *float64 `json:"arcLeap"`
-	ArcDrift *float64 `json:"arcDrift"`
-	ArcChurn *float64 `json:"arcChurn"`
-	ArcBreak    *float64 `json:"arcBreak"`
-	ArcPhrase   *int     `json:"arcPhrase"`
+	// ArcLanes lets the arc's sections reach the grid's own lanes
+	ArcLanes  bool     `json:"arcLanes"`
+	ArcLeap   *float64 `json:"arcLeap"`
+	ArcDrift  *float64 `json:"arcDrift"`
+	ArcChurn  *float64 `json:"arcChurn"`
+	ArcBreak  *float64 `json:"arcBreak"`
+	ArcPhrase *int     `json:"arcPhrase"`
 }
 
 // temperaments holds each mood's temperament at one address, so that params
@@ -237,6 +239,7 @@ func derive(c paramsJSON) engine.Params {
 	// A mood's temperament plays by default; here the arc button says which
 	// parts do, and off is neither.
 	p.NoPhrasing, p.NoMemory = c.Arc == "" || c.Arc == "memory", c.Arc == "" || c.Arc == "phrasing"
+	p.ArcLanes = c.ArcLanes
 	if c.Arc != "" {
 		t := temperaments[mood]
 		if t == nil {

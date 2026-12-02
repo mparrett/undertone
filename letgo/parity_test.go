@@ -117,6 +117,7 @@ var paramKey = map[string]string{
 	"MoodLeadDB": "mood-lead-db", "MoodPadDB": "mood-pad-db",
 	// the arc: lg plays the mood's own, handed on by derive-spec, and turns each part off
 	"MoodPhrasing": "mood-phrasing", "MoodMemory": "mood-memory", "NoPhrasing": "phrasing", "NoMemory": "memory",
+	"ArcLanes": "go:spike: the arc over authored lanes, for the grid page; no lg side until it is kept",
 	"Phrasing": "go:a host's own phrasing in place of the mood's, for the Designer and the grid page; lg plays the mood's",
 	"Memory":   "go:a host's own memory in place of the mood's, for the Designer and the grid page; lg plays the mood's",
 }

@@ -228,6 +228,9 @@ func derive(c paramsJSON) engine.Params {
 		p.DrumBusy = min(max(*c.Busy, 0), 1)
 	}
 	p.Feel = c.Feel
+	// A mood's temperament plays by default; here the arc button says which
+	// parts do, and off is neither.
+	p.NoPhrasing, p.NoMemory = c.Arc == "" || c.Arc == "memory", c.Arc == "" || c.Arc == "phrasing"
 	if c.Arc != "" {
 		t := temperaments[mood]
 		if t == nil {

@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +46,8 @@ func main() {
 	lead := flag.String("lead", "", "lead instrument, in place of the mood's")
 	bass := flag.String("bass", "", "bass instrument, in place of the mood's")
 	depth := flag.Float64("depth", 1, "with -temper, 0..1: how much of the arc's sections is heard; 0 plays every one as a hold")
+	memPreset := flag.String("memory-preset", "", "with -temper, a memory preset in place of the mood's (held, evolving, wandering, restless)")
+	phrPreset := flag.String("phrasing-preset", "", "with -temper, a phrasing preset's lengths and breaks on the mood's phrasing (patient, steady, breathless)")
 	flag.Parse()
 	var theme *engine.Theme
 	if *themeFile != "" {
@@ -66,6 +69,32 @@ func main() {
 		os.Exit(2)
 	}
 
+	// presets resolve once, here, and apply in params over the mood's own
+	var memP *engine.MemoryPreset
+	var phrP *engine.PhrasingPreset
+	if (*memPreset != "" || *phrPreset != "") && !*temper {
+		fmt.Fprintln(os.Stderr, "-memory-preset and -phrasing-preset need -temper")
+		os.Exit(2)
+	}
+	if *memPreset != "" {
+		ps := engine.MemoryPresets()
+		i := slices.IndexFunc(ps, func(x engine.MemoryPreset) bool { return x.Name == *memPreset })
+		if i < 0 {
+			fmt.Fprintf(os.Stderr, "no memory preset %q\n", *memPreset)
+			os.Exit(2)
+		}
+		memP = &ps[i]
+	}
+	if *phrPreset != "" {
+		ps := engine.PhrasingPresets()
+		i := slices.IndexFunc(ps, func(x engine.PhrasingPreset) bool { return x.Name == *phrPreset })
+		if i < 0 {
+			fmt.Fprintf(os.Stderr, "no phrasing preset %q\n", *phrPreset)
+			os.Exit(2)
+		}
+		phrP = &ps[i]
+	}
+
 	from, to := *tension, *tension
 	if *ramp != "" {
 		a, b, ok := strings.Cut(*ramp, ",")
@@ -83,11 +112,21 @@ func main() {
 			fmt.Fprintf(os.Stderr, "unknown mood %q\n", *mood)
 			os.Exit(2)
 		}
+		// a derived mood plays its own temperament: turn off what this
+		// render isn't asking for
+		p.NoPhrasing = !*temper || !usePhrasing
+		p.NoMemory = !*temper || !useMemory
 		if *temper {
 			tm, ok := engine.TemperamentFor(*mood)
 			if !ok {
 				fmt.Fprintf(os.Stderr, "mood %q has no temperament\n", *mood)
 				os.Exit(2)
+			}
+			if memP != nil {
+				tm.Memory = memP.Memory
+			}
+			if phrP != nil {
+				tm.Phrasing = phrP.Apply(tm.Phrasing)
 			}
 			if usePhrasing {
 				tm.Phrasing.Ease = 1 - min(max(*depth, 0), 1)

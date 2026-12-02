@@ -17,7 +17,7 @@ import (
 // changes with every commit, docs included, and would throw away every cached
 // measurement each time, while a build with a replace directive has no
 // version at all. The golden test is what keeps the number honest.
-const RenderVersion = 2
+const RenderVersion = 3
 
 // MaxTakeSeconds bounds a take's render: a minute of stereo is 10 MB of PCM.
 const MaxTakeSeconds = 60
@@ -76,10 +76,26 @@ func (t Take) Hash() string { return t.hash("") }
 func (t Take) hash(extra string) string {
 	h := sha256.New()
 	// %#v writes every field, unexported ones and new ones included, with
-	// floats in their shortest exact form; nothing in these types is a
-	// pointer or a map, whose formatting would not be stable.
+	// floats in their shortest exact form. A pointer would write its address,
+	// so the temperament's pointers are written as what they point to.
 	fmt.Fprintf(h, "undertone take v%d\n", RenderVersion)
-	fmt.Fprintf(h, "frames %d\ngain %v\nparams %#v\n", t.frames(), math.Float64bits(t.MusicGain), t.Params)
+	p := t.Params
+	p.Phrasing, p.Memory, p.MoodPhrasing, p.MoodMemory = nil, nil, nil, nil
+	fmt.Fprintf(h, "frames %d\ngain %v\nparams %#v\n", t.frames(), math.Float64bits(t.MusicGain), p)
+	for _, ph := range []*Phrasing{t.Params.Phrasing, t.Params.MoodPhrasing} {
+		if ph != nil {
+			fmt.Fprintf(h, "phrasing %#v\n", *ph)
+		} else {
+			fmt.Fprintln(h, "phrasing none")
+		}
+	}
+	for _, m := range []*Memory{t.Params.Memory, t.Params.MoodMemory} {
+		if m != nil {
+			fmt.Fprintf(h, "memory %#v\n", *m)
+		} else {
+			fmt.Fprintln(h, "memory none")
+		}
+	}
 	for _, sh := range t.Shots {
 		fmt.Fprintf(h, "shot %#v\n", sh)
 		if d, ok := lookupShot(sh.Name); ok {

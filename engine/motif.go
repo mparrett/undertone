@@ -2,11 +2,14 @@ package engine
 
 import (
 	"math"
+	"slices"
 	"strings"
 )
 
-// Phrasing and motif memory: a spike, each off unless Params.Phrasing or
-// Params.Memory is set.
+// Phrasing and motif memory: a spike. A derived mood plays its own unless the
+// host turns it off with Params.NoPhrasing or NoMemory; Params.Phrasing or
+// Memory set directly win over the mood's. A Params with neither plays
+// without them.
 //
 // Without them, every pattern is drawn fresh from the seed and the params, so
 // over minutes only tension moves the music: one phrase that never ends,
@@ -39,7 +42,7 @@ import (
 // allocate nothing.
 
 // Temperament is how a mood behaves over minutes: its phrasing and its
-// memory, for a host to opt into either or both.
+// memory, which a host may turn off either or both of.
 type Temperament struct {
 	Phrasing Phrasing
 	Memory   Memory
@@ -72,11 +75,74 @@ type Phrasing struct {
 
 // Memory is how a mood's lines develop: each chord of a cycle keeps a lead
 // and a pad line, which at a boundary repeat, change one thing or are drawn
-// anew.
+// anew. NewMemory gives the defaults for a restlessness; a zero field means
+// what it says (a zero Leap never redraws), not "the default".
 type Memory struct {
 	// Restlessness, 0..1, is how often a line changes at a boundary; the rest
 	// of the time it repeats. At 0 the first lines play forever.
 	Restlessness float64
+	// Leap, 0..1, is the share of changes that redraw the whole line; the
+	// rest change one thing. Low evolves a theme, high keeps starting anew.
+	Leap float64
+	// ReturnDrift, 0..1, lets a return's lines change too, at that share of
+	// a hold's rate. At 0 a return restates the home lines exactly.
+	ReturnDrift float64
+	// CycleChurn, 0..1, is the chance a phrase brings a new chord cycle,
+	// raised by tension as Restlessness is; the lines carry over.
+	CycleChurn float64
+}
+
+// NewMemory is a memory with the given restlessness and the defaults for
+// the rest: a quarter of changes redraw, a return comes home exactly, and
+// the chords move on at 0.6 of the restlessness.
+func NewMemory(restlessness float64) Memory {
+	return Memory{Restlessness: restlessness, Leap: 0.25, CycleChurn: 0.6 * restlessness}
+}
+
+// A MemoryPreset is a named memory to start a mood's from. The Designer
+// offers them; a mood's EDN writes the values, not the name, so retuning a
+// preset changes no mood.
+type MemoryPreset struct {
+	Name, Note string
+	Memory     Memory
+}
+
+// MemoryPresets runs from still to restless.
+func MemoryPresets() []MemoryPreset { return slices.Clone(memoryPresets) }
+
+var memoryPresets = []MemoryPreset{
+	{"held", "a theme that barely moves: lines hold, the chords stay, the return is exact",
+		Memory{Restlessness: 0.08, Leap: 0.1, ReturnDrift: 0, CycleChurn: 0.05}},
+	{"evolving", "a theme that slowly varies: small changes, new chords now and then",
+		Memory{Restlessness: 0.25, Leap: 0.1, ReturnDrift: 0, CycleChurn: 0.15}},
+	{"wandering", "lines drift and sometimes start anew; the return comes home loosely",
+		Memory{Restlessness: 0.45, Leap: 0.3, ReturnDrift: 0.3, CycleChurn: 0.35}},
+	{"restless", "lines keep changing and often start anew; new chords most phrases",
+		Memory{Restlessness: 0.7, Leap: 0.6, ReturnDrift: 0.5, CycleChurn: 0.6}},
+}
+
+// A PhrasingPreset is a phrase length and break chance. Which layers leave
+// and each section's colour stay the mood's: they depend on what the mood
+// plays (only some have drums) and how it sounds.
+type PhrasingPreset struct {
+	Name, Note           string
+	PhraseMin, PhraseMax int
+	BreakChance          float64
+}
+
+// Apply is t with the preset's lengths and break chance.
+func (pp PhrasingPreset) Apply(t Phrasing) Phrasing {
+	t.PhraseMin, t.PhraseMax, t.BreakChance = pp.PhraseMin, pp.PhraseMax, pp.BreakChance
+	return t
+}
+
+// PhrasingPresets runs from long to short.
+func PhrasingPresets() []PhrasingPreset { return slices.Clone(phrasingPresets) }
+
+var phrasingPresets = []PhrasingPreset{
+	{"patient", "long phrases that seldom break", 12, 16, 0.25},
+	{"steady", "middling phrases, a break about every other one", 8, 12, 0.45},
+	{"breathless", "short phrases that break most times", 5, 8, 0.7},
 }
 
 // phrasing reports whether p's phrasing is other than the identity.
@@ -137,7 +203,7 @@ type Shade struct {
 // often, the machine dropping out and coming back with a fill. Neither
 // drops the pulse: it carries tension, which the game owns.
 var temperaments = map[string]Temperament{
-	"dungeon": {Memory: Memory{Restlessness: 0.3}, Phrasing: Phrasing{PhraseMin: 10, PhraseMax: 16, BreakChance: 0.35,
+	"dungeon": {Memory: NewMemory(0.3), Phrasing: Phrasing{PhraseMin: 10, PhraseMax: 16, BreakChance: 0.35,
 		Drop: []Layers{LayerLead, LayerPad, LayerFifth, LayerAir},
 		Shade: [nSections]Shade{
 			secBuild:  {Dark: 0.35, Wash: 0.25}, // far off, coming into focus
@@ -146,7 +212,7 @@ var temperaments = map[string]Temperament{
 			secBreak:  {Dark: 0.6, Wash: 0.5, Room: 0.3},           // closed, a long room
 			secReturn: {Echo: -0.4, Pad: 1},                        // open, dry, full
 		}}},
-	"rust": {Memory: Memory{Restlessness: 0.55}, Phrasing: Phrasing{PhraseMin: 8, PhraseMax: 12, BreakChance: 0.7,
+	"rust": {Memory: NewMemory(0.55), Phrasing: Phrasing{PhraseMin: 8, PhraseMax: 12, BreakChance: 0.7,
 		Drop: []Layers{LayerPad, LayerLead, LayerDrums, LayerFifth},
 		Shade: [nSections]Shade{
 			secBuild:  {Open: -0.4, Wash: 0.15},
@@ -160,7 +226,7 @@ var temperaments = map[string]Temperament{
 	// dungeon's, whose measured under 1 dB against no colour at all. Each
 	// moves both Open (for patches with svf filters) and Dark (for those
 	// without), since which a mood's patches have isn't checked here.
-	"aurora": {Memory: Memory{Restlessness: 0.25}, Phrasing: Phrasing{PhraseMin: 10, PhraseMax: 16, BreakChance: 0.3, // slow, shimmering
+	"aurora": {Memory: NewMemory(0.25), Phrasing: Phrasing{PhraseMin: 10, PhraseMax: 16, BreakChance: 0.3, // slow, shimmering
 		Drop: []Layers{LayerLead, LayerFifth, LayerPad},
 		Shade: [nSections]Shade{
 			secBuild:  {Dark: 0.3, Wash: 0.35},
@@ -168,7 +234,7 @@ var temperaments = map[string]Temperament{
 			secBreak:  {Open: -0.4, Dark: 0.55, Wash: 0.6, Room: 0.5},
 			secReturn: {Open: 0.3, Wash: -0.2, Echo: -0.3, Lift: 1, Pad: 1},
 		}}},
-	"meadow": {Memory: Memory{Restlessness: 0.4}, Phrasing: Phrasing{PhraseMin: 8, PhraseMax: 12, BreakChance: 0.4, // light, open air
+	"meadow": {Memory: NewMemory(0.4), Phrasing: Phrasing{PhraseMin: 8, PhraseMax: 12, BreakChance: 0.4, // light, open air
 		Drop: []Layers{LayerLead, LayerPad, LayerDrums, LayerFifth},
 		Shade: [nSections]Shade{
 			secBuild:  {Open: -0.3, Dark: 0.25},
@@ -176,7 +242,7 @@ var temperaments = map[string]Temperament{
 			secBreak:  {Open: -0.45, Dark: 0.45, Wash: 0.35},
 			secReturn: {Open: 0.35, Wash: -0.2, Busy: 0.25, Pad: 1, Fill: true},
 		}}},
-	"forge": {Memory: Memory{Restlessness: 0.5}, Phrasing: Phrasing{PhraseMin: 8, PhraseMax: 12, BreakChance: 0.6, // heavy, hammering
+	"forge": {Memory: NewMemory(0.5), Phrasing: Phrasing{PhraseMin: 8, PhraseMax: 12, BreakChance: 0.6, // heavy, hammering
 		Drop: []Layers{LayerPad, LayerLead, LayerFifth, LayerDrums},
 		Shade: [nSections]Shade{
 			secBuild:  {Open: -0.4, Dark: 0.3},
@@ -184,7 +250,7 @@ var temperaments = map[string]Temperament{
 			secBreak:  {Open: -0.6, Grit: 0.3, Dark: 0.35, Room: 0.3},
 			secReturn: {Open: 0.35, Grit: 0.15, Wash: -0.3, Busy: 0.35, Pad: 1, Fill: true},
 		}}},
-	"void": {Memory: Memory{Restlessness: 0.2}, Phrasing: Phrasing{PhraseMin: 12, PhraseMax: 16, BreakChance: 0.5, // sparse, patient
+	"void": {Memory: NewMemory(0.2), Phrasing: Phrasing{PhraseMin: 12, PhraseMax: 16, BreakChance: 0.5, // sparse, patient
 		Drop: []Layers{LayerLead, LayerFifth, LayerPad},
 		Shade: [nSections]Shade{
 			secBuild:  {Dark: 0.45, Wash: 0.4},
@@ -192,7 +258,7 @@ var temperaments = map[string]Temperament{
 			secBreak:  {Open: -0.5, Dark: 0.7, Wash: 0.6, Room: 0.5},
 			secReturn: {Open: 0.2, Wash: -0.3, Echo: -0.3, Pad: 1},
 		}}},
-	"village": {Memory: Memory{Restlessness: 0.5}, Phrasing: Phrasing{PhraseMin: 8, PhraseMax: 12, BreakChance: 0.45, // lively, busy
+	"village": {Memory: NewMemory(0.5), Phrasing: Phrasing{PhraseMin: 8, PhraseMax: 12, BreakChance: 0.45, // lively, busy
 		Drop: []Layers{LayerPad, LayerLead, LayerDrums, LayerFifth},
 		Shade: [nSections]Shade{
 			secBuild:  {Open: -0.3, Dark: 0.2, Busy: -0.2},
@@ -200,7 +266,7 @@ var temperaments = map[string]Temperament{
 			secBreak:  {Open: -0.45, Dark: 0.4, Wash: 0.3},
 			secReturn: {Open: 0.35, Wash: -0.3, Busy: 0.35, Pad: 1, Fill: true},
 		}}},
-	"stratosphere": {Memory: Memory{Restlessness: 0.35}, Phrasing: Phrasing{PhraseMin: 10, PhraseMax: 14, BreakChance: 0.4, // high, airy
+	"stratosphere": {Memory: NewMemory(0.35), Phrasing: Phrasing{PhraseMin: 10, PhraseMax: 14, BreakChance: 0.4, // high, airy
 		Drop: []Layers{LayerLead, LayerPad, LayerFifth},
 		Shade: [nSections]Shade{
 			secBuild:  {Dark: 0.3, Wash: 0.4},
@@ -208,7 +274,7 @@ var temperaments = map[string]Temperament{
 			secBreak:  {Open: -0.4, Dark: 0.45, Wash: 0.6, Room: 0.5},
 			secReturn: {Open: 0.3, Wash: -0.2, Echo: -0.3, Pad: 1},
 		}}},
-	"overworld": {Memory: Memory{Restlessness: 0.45}, Phrasing: Phrasing{PhraseMin: 8, PhraseMax: 12, BreakChance: 0.5, // open, travelling
+	"overworld": {Memory: NewMemory(0.45), Phrasing: Phrasing{PhraseMin: 8, PhraseMax: 12, BreakChance: 0.5, // open, travelling
 		Drop: []Layers{LayerPad, LayerLead, LayerFifth, LayerDrums},
 		Shade: [nSections]Shade{
 			secBuild:  {Open: -0.3, Dark: 0.3},
@@ -218,9 +284,30 @@ var temperaments = map[string]Temperament{
 		}}},
 }
 
-// TemperamentFor is a mood's temperament, for a host to opt in with
-// p.Phrasing = &t.Phrasing, p.Memory = &t.Memory, or both. Moods without one
-// report false.
+// builtinPhrasing and builtinMemory give a built-in mood row its
+// temperament. They are called from the moods table's literal, not set in an
+// init, so a package-level derive (initialized before any init runs) still
+// gets them.
+func builtinPhrasing(mood string) *Phrasing {
+	t, ok := temperaments[mood]
+	if !ok {
+		return nil
+	}
+	return &t.Phrasing
+}
+
+func builtinMemory(mood string) *Memory {
+	t, ok := temperaments[mood]
+	if !ok {
+		return nil
+	}
+	return &t.Memory
+}
+
+// TemperamentFor is a built-in mood's temperament. A derive already hands
+// it on as Params.MoodPhrasing and MoodMemory, which play unless a host sets
+// NoPhrasing or NoMemory; this is for setting Phrasing or Memory
+// directly, say to vary one. Moods without one report false.
 func TemperamentFor(mood string) (Temperament, bool) {
 	t, ok := temperaments[mood]
 	return t, ok
@@ -241,9 +328,12 @@ var sectionNames = [nSections]string{"build", "hold", "thin", "break", "return"}
 
 func (s section) String() string { return sectionNames[s] }
 
+// SectionNames are the phrase's sections in Phrasing.Shade's order.
+func SectionNames() []string { return sectionNames[:] }
+
 // change scales the restlessness in each section: a build states its line, a
-// hold lets it drift, a thin frays it, a break holds still and a return
-// comes home unchanged.
+// hold lets it drift, a thin frays it and a break holds still. A return's
+// is the mood's ReturnDrift: by default it comes home unchanged.
 var change = [nSections]float64{0.3, 1, 1.6, 0, 0}
 
 // Tension coupling. Tension is read from Params.PulseGain, which a mood
@@ -480,9 +570,9 @@ func (m *motifState) advance(p *Params, pat int) {
 			case secReturn:
 				m.phrase++
 				r := m.rng(p.Seed, uint64(m.phrase), 0x7a11)
-				// a restless mood lets its theme wander between phrases: the
-				// lines stay, under a new cycle of chords
-				m.plan(p, pat, r.f() < m.restless(p)*0.6)
+				// a mood may let its theme wander between phrases: the lines
+				// stay, under a new cycle of chords
+				m.plan(p, pat, r.f() < m.churn(p))
 				continue
 			}
 			m.sec++
@@ -558,6 +648,33 @@ func (m *motifState) restless(p *Params) float64 {
 	return min(1, p.Memory.Restlessness*(1+m.tension))
 }
 
+// churn is the chance the next phrase brings a new chord cycle; without
+// memory the cycle is never played, so it never changes.
+func (m *motifState) churn(p *Params) float64 {
+	if p.Memory == nil {
+		return 0
+	}
+	// capped after the knob, where the old 0.6 × restless() capped before
+	// it: the two differ only when Restlessness × (1+tension) passes 1
+	return min(1, p.Memory.CycleChurn*(1+m.tension))
+}
+
+// leap and returnDrift are p's knobs, 0 without memory, so no caller
+// depends on having checked p.Memory itself.
+func leap(p *Params) float64 {
+	if p.Memory == nil {
+		return 0
+	}
+	return p.Memory.Leap
+}
+
+func returnDrift(p *Params) float64 {
+	if p.Memory == nil {
+		return 0
+	}
+	return p.Memory.ReturnDrift
+}
+
 func (m *motifState) saveHome() {
 	m.homeLeads, m.homePads, m.homeHave = m.leads, m.pads, m.have
 	m.homeProg, m.homeNProg = m.prog, m.nProg
@@ -586,7 +703,10 @@ func (m *motifState) shaded(p Params) Params {
 // them, the arc's layer bias and the section's colour into the pattern. It
 // only reads the arc, so a mid-pattern call (applyNow) draws the same.
 func (m *motifState) reshape(p *Params, pat int, pats *[nTracks][rows]trackRow, drums *[nDrums][rows]drumHit) {
-	if !m.mem {
+	// m.mem is what advance last saw; a mid-pattern SetParametersNow can
+	// take memory away before the next boundary resyncs it, and then this
+	// pattern's rest is the generator's
+	if !m.mem || p.Memory == nil {
 		// the generator's lines as drawn, under the section's pad colour
 		m.lastLead, m.lastPad = "gen", "gen"
 		padShade(p, m.chord, m.to, pats)
@@ -597,7 +717,11 @@ func (m *motifState) reshape(p *Params, pat int, pats *[nTracks][rows]trackRow, 
 		return
 	}
 	r := m.rng(p.Seed, uint64(pat), 0x5eed)
-	rate := m.restless(p) * change[m.sec]
+	mult := change[m.sec]
+	if m.sec == secReturn {
+		mult = returnDrift(p)
+	}
+	rate := m.restless(p) * mult
 	k := m.slot
 	m.leads[k], m.pads[k] = m.prevLead, m.prevPad
 	switch {
@@ -610,7 +734,7 @@ func (m *motifState) reshape(p *Params, pat int, pats *[nTracks][rows]trackRow, 
 		if !m.homeHave[k] {
 			m.homeLeads[k], m.homePads[k], m.homeHave[k] = m.leads[k], m.pads[k], true
 		}
-	case m.sec == secReturn:
+	case m.sec == secReturn && rate == 0:
 		m.lastLead, m.lastPad = "home", "home"
 	default:
 		m.lastLead = m.decideLead(p, m.chord, pats, &r, rate)
@@ -831,7 +955,7 @@ func scaleLayer(l Layers, g float64, pats *[nTracks][rows]trackRow, drums *[nDru
 func (m *motifState) decideLead(p *Params, chord int, pats *[nTracks][rows]trackRow, r *rng, rate float64) string {
 	x := r.f()
 	switch {
-	case x < rate*0.25:
+	case x < rate*leap(p):
 		m.leads[m.slot] = freshLead(p, chord, pats)
 		return "redraw"
 	case x < rate:
@@ -844,7 +968,7 @@ func (m *motifState) decidePad(p *Params, chord int, pats *[nTracks][rows]trackR
 	pad := &m.pads[m.slot]
 	x := r.f()
 	switch {
-	case x < rate*0.25:
+	case x < rate*leap(p):
 		*pad = freshPad(p, chord, pats)
 		return "redraw"
 	case x < rate:

@@ -3,7 +3,9 @@ package engine
 import (
 	"bytes"
 	"io"
+	"math"
 	"runtime"
+	"slices"
 	"testing"
 )
 
@@ -67,7 +69,7 @@ func renderFor(p Params, seconds float64) []byte {
 
 func TestMotifSeeded(t *testing.T) {
 	tm, _ := TemperamentFor("rust")
-	p, _ := DeriveMood("rust", 7, 3, 0.5)
+	p, _ := bareMood("rust", 7, 3, 0.5)
 	p.Phrasing, p.Memory = &tm.Phrasing, &tm.Memory
 	a, b := renderFor(p, 10), renderFor(p, 10)
 	if !bytes.Equal(a, b) {
@@ -236,7 +238,7 @@ func BenchmarkMotifBoundary(b *testing.B) {
 // for bit as the generator alone: the motif code doesn't run.
 func TestIdentityPhrasingIsBitExact(t *testing.T) {
 	for _, mood := range []string{"dungeon", "rust", "village"} {
-		p, _ := DeriveMood(mood, 7, 2, 0.4)
+		p, _ := bareMood(mood, 7, 2, 0.4)
 		off := renderFor(p, 30)
 		p.Phrasing = &Phrasing{}
 		if !bytes.Equal(off, renderFor(p, 30)) {
@@ -257,7 +259,7 @@ func TestIdentityPhrasingIsBitExact(t *testing.T) {
 func TestIdentityTrace(t *testing.T) {
 	tm, _ := TemperamentFor("rust")
 	for _, mem := range []*Memory{nil, &tm.Memory} {
-		p, _ := DeriveMood("rust", 7, 2, 0.3)
+		p, _ := bareMood("rust", 7, 2, 0.3)
 		p.Memory = mem
 		s := NewSynth(p)
 		buf := make([]byte, 4096)
@@ -277,7 +279,7 @@ func TestIdentityTrace(t *testing.T) {
 func TestPhrasingKeepsChordsAndLines(t *testing.T) {
 	for _, mood := range []string{"dungeon", "rust", "village"} {
 		tm, _ := TemperamentFor(mood)
-		p, _ := DeriveMood(mood, 7, 2, 0.3)
+		p, _ := bareMood(mood, 7, 2, 0.3)
 		p.Phrasing = &tm.Phrasing
 		p = p.sanitized()
 		var m motifState
@@ -316,7 +318,7 @@ func TestPhrasingKeepsChordsAndLines(t *testing.T) {
 func TestMemoryUnderIdentity(t *testing.T) {
 	for _, mood := range []string{"dungeon", "rust"} {
 		tm, _ := TemperamentFor(mood)
-		p, _ := DeriveMood(mood, 7, 2, 0.3)
+		p, _ := bareMood(mood, 7, 2, 0.3)
 		p.Memory = &tm.Memory
 		p = p.sanitized()
 		var m motifState
@@ -374,5 +376,177 @@ func TestPhrasingIgnoresTheCycle(t *testing.T) {
 	}
 	if longer == 0 {
 		t.Error("no phrase drew a cycle longer than its return: the test proves nothing")
+	}
+}
+
+// knobRun plays rust with full phrasing and a restless memory under the given
+// knobs, and reports what its lines did. Restlessness is high so every kind
+// of change turns up in a few hundred patterns.
+func knobRun(t *testing.T, set func(*Memory)) (redraws, small, returnChanges, newCycles int) {
+	t.Helper()
+	tm, _ := TemperamentFor("rust")
+	mem := NewMemory(0.9)
+	set(&mem)
+	p, _ := DeriveMood("rust", 7, 2, 0.3)
+	p.Phrasing, p.Memory = &tm.Phrasing, &mem
+	p = p.sanitized()
+	var m motifState
+	phrase, home := 0, [maxProg]int8{}
+	for pat := range 600 {
+		motifPattern(&m, &p, pat)
+		if pat == 0 || m.phrase != phrase {
+			if pat > 0 && m.homeProg != home {
+				newCycles++
+			}
+			phrase, home = m.phrase, m.homeProg
+		}
+		for _, l := range []string{m.lastLead, m.lastPad} {
+			switch l {
+			case "redraw":
+				redraws++
+			case "shift", "drop", "add", "rotate", "invert", "octave", "revoice":
+				small++
+			}
+			if m.sec == secReturn && l != "home" && l != "fresh" {
+				returnChanges++
+			}
+		}
+	}
+	return
+}
+
+// Each memory knob does what it says, and only that: Leap splits redraws
+// from small changes, ReturnDrift lets a return move off home, CycleChurn
+// brings new chord cycles.
+func TestMemoryKnobs(t *testing.T) {
+	if r, s, _, _ := knobRun(t, func(m *Memory) { m.Leap = 0 }); r != 0 || s == 0 {
+		t.Errorf("Leap 0: %d redraws, %d small changes; want none and some", r, s)
+	}
+	if r, s, _, _ := knobRun(t, func(m *Memory) { m.Leap = 1 }); r == 0 || s != 0 {
+		t.Errorf("Leap 1: %d redraws, %d small changes; want some and none", r, s)
+	}
+	if _, _, rc, _ := knobRun(t, func(m *Memory) { m.ReturnDrift = 0 }); rc != 0 {
+		t.Errorf("ReturnDrift 0: a return changed its lines %d times", rc)
+	}
+	if _, _, rc, _ := knobRun(t, func(m *Memory) { m.ReturnDrift = 1 }); rc == 0 {
+		t.Error("ReturnDrift 1: no return changed its lines")
+	}
+	if _, _, _, nc := knobRun(t, func(m *Memory) { m.CycleChurn = 0 }); nc != 0 {
+		t.Errorf("CycleChurn 0: %d new cycles", nc)
+	}
+	if _, _, _, nc := knobRun(t, func(m *Memory) { m.CycleChurn = 1 }); nc == 0 {
+		t.Error("CycleChurn 1: no new cycle")
+	}
+}
+
+// bareMood is DeriveMood with the mood's temperament turned off, as every
+// mood played before it was on by default: for tests of the generator, or of
+// one part set directly with nothing of the mood's behind it.
+func bareMood(name string, seed uint64, level int, tension float64) (Params, bool) {
+	p, ok := DeriveMood(name, seed, level, tension)
+	return bare(p), ok
+}
+
+// bare is p with the mood's temperament turned off.
+func bare(p Params) Params {
+	p.NoPhrasing, p.NoMemory = true, true
+	return p
+}
+
+// A derive hands on the mood's temperament, which plays unless the host
+// turns it off: on, exactly as if set directly; off, exactly as a mood with
+// none; and a temperament set directly wins over the mood's.
+func TestMoodTemperamentDefault(t *testing.T) {
+	const n = 20 * SampleRate
+	p, _ := DeriveMood("rust", 7, 2, 0.3)
+	if p.MoodPhrasing == nil || p.MoodMemory == nil {
+		t.Fatal("rust derives without its temperament")
+	}
+	tm, _ := TemperamentFor("rust")
+	bare := p
+	bare.MoodPhrasing, bare.MoodMemory = nil, nil
+	none := render(NewSynth(bare), n)
+	turnedOff := p
+	turnedOff.NoPhrasing, turnedOff.NoMemory = true, true
+	if !slices.Equal(render(NewSynth(turnedOff), n), none) {
+		t.Fatal("a temperament turned off still played")
+	}
+	on := p
+	direct := bare
+	direct.Phrasing, direct.Memory = &tm.Phrasing, &tm.Memory
+	got := render(NewSynth(on), n)
+	if slices.Equal(got, none) {
+		t.Fatal("a derived mood played without its temperament")
+	}
+	if !slices.Equal(got, render(NewSynth(direct), n)) {
+		t.Fatal("the mood's temperament plays other than when set directly")
+	}
+	// a direct Memory (here a frozen one) wins over the mood's
+	frozen := NewMemory(0)
+	on.Memory = &frozen
+	if s := on.sanitized(); s.Memory != &frozen || s.Phrasing != p.MoodPhrasing {
+		t.Fatal("a direct Memory did not win, or the mood's phrasing went with it")
+	}
+}
+
+// A host may take phrasing or memory away mid-pattern with SetParametersNow;
+// the motif keeps what the last boundary saw until the next, so the rest of
+// the pattern must play without what was taken, not dereference it.
+func TestTakenAwayMidPattern(t *testing.T) {
+	for _, off := range []string{"memory", "phrasing", "both"} {
+		p, _ := DeriveMood("rust", 7, 2, 0.3)
+		q := p
+		q.NoMemory = off != "phrasing"
+		q.NoPhrasing = off != "memory"
+		// at every second of two minutes, so some land in each section
+		s := NewSynth(p)
+		for range 120 {
+			render(s, SampleRate)
+			s.SetParametersNow(q)
+			render(s, SampleRate/4)
+			s.SetParametersNow(p)
+		}
+	}
+}
+
+// Presets are in range and in the order their docs give: memory from still
+// to restless, phrasing from long to short.
+func TestPresets(t *testing.T) {
+	seen := map[string]bool{}
+	prev := -1.0
+	for _, mp := range MemoryPresets() {
+		m := mp.Memory
+		for _, x := range []float64{m.Restlessness, m.Leap, m.ReturnDrift, m.CycleChurn} {
+			if x < 0 || x > 1 {
+				t.Errorf("%s: a knob out of 0..1: %+v", mp.Name, m)
+			}
+		}
+		if m.Restlessness <= prev {
+			t.Errorf("%s: restlessness %v not above the one before", mp.Name, m.Restlessness)
+		}
+		prev = m.Restlessness
+		if seen[mp.Name] {
+			t.Errorf("%s twice", mp.Name)
+		}
+		seen[mp.Name] = true
+	}
+	prevMax := math.MaxInt
+	for _, pp := range PhrasingPresets() {
+		if pp.PhraseMin < 5 || pp.PhraseMin > pp.PhraseMax || pp.BreakChance < 0 || pp.BreakChance > 1 {
+			t.Errorf("%s: lengths %d-%d, break %v", pp.Name, pp.PhraseMin, pp.PhraseMax, pp.BreakChance)
+		}
+		if pp.PhraseMax >= prevMax {
+			t.Errorf("%s: not shorter than the one before", pp.Name)
+		}
+		prevMax = pp.PhraseMax
+		if seen[pp.Name] {
+			t.Errorf("%s twice", pp.Name)
+		}
+		seen[pp.Name] = true
+		tm, _ := TemperamentFor("rust")
+		got := pp.Apply(tm.Phrasing)
+		if !slices.Equal(got.Drop, tm.Phrasing.Drop) || got.Shade != tm.Phrasing.Shade {
+			t.Errorf("%s: Apply changed the mood's drops or colour", pp.Name)
+		}
 	}
 }

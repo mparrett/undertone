@@ -13,6 +13,7 @@ import (
 func TestArcUnderAThemeSpike(t *testing.T) {
 	play := func(arc bool) (lanes, bed []string, state MotifState) {
 		p, _ := DeriveMood("dungeon", 7, 1, 0.3)
+		p.NoPhrasing, p.NoMemory = !arc, !arc // a mood's temperament plays by default
 		if arc {
 			tm, ok := TemperamentFor("dungeon")
 			if !ok {

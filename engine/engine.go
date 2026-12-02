@@ -1279,6 +1279,17 @@ type Params struct {
 	// plays as before.
 	Phrasing *Phrasing
 	Memory   *Memory
+
+	// MoodPhrasing and MoodMemory are the mood's own, which a derive sets.
+	// They play where Phrasing or Memory is nil, unless a host turns them
+	// off with NoPhrasing and NoMemory. Like the trims, the mood's and the
+	// host's are kept apart, so a mood change brings its own temperament
+	// without undoing what the host turned off. Off is the zero value's
+	// opposite so that a mood plays its temperament unless asked not to.
+	MoodPhrasing *Phrasing
+	MoodMemory   *Memory
+	NoPhrasing   bool
+	NoMemory     bool
 }
 
 // dbGain is a trim in dB as a gain factor; 0 dB returns exactly 1, so an
@@ -2494,6 +2505,25 @@ func (p Params) sanitized() Params {
 		p.Open = 0
 	}
 	p.Open = max(-1, min(p.Open, 1))
+	if p.Phrasing == nil && !p.NoPhrasing {
+		p.Phrasing = p.MoodPhrasing
+	}
+	if p.Memory == nil && !p.NoMemory {
+		p.Memory = p.MoodMemory
+	}
+	if m := p.Memory; m != nil {
+		// a copy, so a caller's Memory is never changed under it
+		c := *m
+		for _, x := range []*float64{&c.Restlessness, &c.Leap, &c.ReturnDrift, &c.CycleChurn} {
+			if !(*x >= 0) {
+				*x = 0
+			}
+			*x = min(*x, 1)
+		}
+		if c != *m {
+			p.Memory = &c
+		}
+	}
 	for _, x := range []*float64{&p.Room.Size, &p.Room.Damp} {
 		if math.IsNaN(*x) {
 			*x = 0

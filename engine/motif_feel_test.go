@@ -19,6 +19,8 @@ func TestFeelUnderTheArcSpike(t *testing.T) {
 	with := func(feel float64, phrasing, memory bool) Params {
 		p, _ := DeriveMood("dungeon", 7, 1, 0.3)
 		p.Feel = feel
+		// a mood's temperament plays by default: say which parts do
+		p.NoPhrasing, p.NoMemory = !phrasing, !memory
 		if phrasing {
 			p.Phrasing = &tm.Phrasing
 		}

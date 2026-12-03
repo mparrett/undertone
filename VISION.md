@@ -130,7 +130,11 @@ As of 2026-10-18:
 - What level means across games: its range, and how a game's own number (a depth, an
   elevation, a character level) maps to a mood and a place in it.
 - Whether tension is one number or two (how much is happening, and how threatening
-  it is), and whether relief is a state or a moment.
+  it is), and whether relief is a state or a moment. One number has run out of
+  range: stealth and a fight land on the same value and want opposite music, the
+  games it serves want different things from it, and one already shapes its own
+  tension curve in lg. Structure follows need, so a new axis is added for a case
+  that needs it, and no further.
 
 ## Where it came from
 

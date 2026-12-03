@@ -81,7 +81,11 @@ of the edge.
   designer and grid stay small. It does talk to tools that do: notes go out as MIDI,
   live or to a file, audio goes out as WAV, and a melody written elsewhere can come
   in as a theme.
-- **Samples or an asset pipeline**, for now. Every sound is synthesized.
+- **Recordings or an asset pipeline**, for now. Every sound starts as a patch. That
+  leaves room, one day, for undertone to play back its own output: a buffer it
+  rendered, read by a patch to feed back, chop or process. Such a buffer comes from
+  the seed like everything else, so the same seed still gives the same piece. Audio
+  recorded elsewhere is what stays out.
 - **Positional audio**, for now. Stereo pan only.
 
 ## Decided

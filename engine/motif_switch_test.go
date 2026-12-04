@@ -39,3 +39,31 @@ func TestArcSwitchedMidPattern(t *testing.T) {
 		}
 	}
 }
+
+// A SetParametersNow that turns memory off and also changes phrasing's
+// values takes the new phrasing at once: only what was switched waits for
+// the boundary.
+func TestNowTakesPhrasingValuesThoughMemoryToggles(t *testing.T) {
+	p, _ := DeriveMood("overworld", 3, 1, 0.2)
+	if p.MoodPhrasing == nil || p.MoodMemory == nil {
+		t.Skip("overworld has no temperament to switch")
+	}
+	s := NewSynth(p)
+	pattern := float64(rows*s.samplesPerRow) / SampleRate
+	playedRMS(s, 2.4*pattern)
+	ph := *p.MoodPhrasing
+	ph.Ease = 0.75
+	p.Phrasing, p.NoMemory = &ph, true
+	s.SetParametersNow(p)
+	playedRMS(s, 0.2*pattern)
+	if got := s.motif.ph.Ease; got != 0.75 {
+		t.Errorf("phrasing's ease is %v after the change, want 0.75 at once", got)
+	}
+	if !s.motif.mem {
+		t.Errorf("memory went off mid-pattern, want it to wait for the boundary")
+	}
+	playedRMS(s, pattern)
+	if s.motif.mem {
+		t.Errorf("memory is still on a pattern after it was turned off")
+	}
+}

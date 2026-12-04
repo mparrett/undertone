@@ -2152,7 +2152,7 @@ func (s *Synth) applyNow(c *paramCmd) {
 	if row < 0 {
 		pat, row = pat-1, rows-1
 	}
-	if s.params.motifOn() && s.motif.started {
+	if s.motif.started {
 		s.motifNow(pat, row)
 	} else {
 		s.pats = buildPatterns(s.params, pat)
@@ -2219,16 +2219,9 @@ func (s *Synth) step() {
 		if c := s.next.Swap(nil); c != nil && s.landsAtBoundary(c) {
 			s.apply(c)
 		}
-		if !s.params.motifOn() {
-			s.pats = buildPatterns(s.params, s.pat)
-			s.drums = buildDrums(s.params, s.pat)
-			s.motif.started = false
-		}
 		s.touch, s.lateBy = [2][rows]touch{}, [2][rows]int{}
 	}
-	if s.params.motifOn() {
-		s.motifRow()
-	}
+	s.motifRow()
 	s.finishRow(s.pat, s.row)
 	s.rowLog.add(s.nframe, s.row, s.pat, s.themeWord(), s.pat*rows+s.row-s.runFrom)
 	s.stepRow, s.stepPat = s.row, s.pat
@@ -2357,7 +2350,7 @@ func (s *Synth) frame() (int16, int16) {
 	if s.nframe%layerFold == 0 {
 		s.layers.fold(layerFoldDecay)
 	}
-	if s.motif.started && s.motif.phr {
+	if s.motif.started {
 		s.motif.mix.run(&l, &r, &s.bus)
 	}
 	if g := s.musicLevel.next(); g != 1 {
@@ -2512,6 +2505,20 @@ func writeWAV(path string, src io.Reader, frames int64) error {
 	return nil
 }
 
+// resolve settles the settings that come in layers, by one rule: the host's
+// where the host set one, else the mood's, and the host's off switch over
+// both. It is the one place the layers meet. After it Phrasing and Memory
+// are what plays, and nothing downstream reads the mood's copies or the
+// switches. (The trims are the other layered pair; they add, in trimGain.)
+func (p *Params) resolve() {
+	if p.Phrasing == nil && !p.NoPhrasing {
+		p.Phrasing = p.MoodPhrasing
+	}
+	if p.Memory == nil && !p.NoMemory {
+		p.Memory = p.MoodMemory
+	}
+}
+
 // sanitized makes p safe to play. Parameters arrive from lg code and pages,
 // and a bad one used to panic the synth (a scale under 5 notes indexes past
 // its end in the pad; a bpm of zero or NaN makes rows infinitely long), which
@@ -2566,12 +2573,7 @@ func (p Params) sanitized() Params {
 		p.Open = 0
 	}
 	p.Open = max(-1, min(p.Open, 1))
-	if p.Phrasing == nil && !p.NoPhrasing {
-		p.Phrasing = p.MoodPhrasing
-	}
-	if p.Memory == nil && !p.NoMemory {
-		p.Memory = p.MoodMemory
-	}
+	p.resolve()
 	if m := p.Memory; m != nil {
 		// a copy, so a caller's Memory is never changed under it
 		c := *m

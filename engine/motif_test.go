@@ -38,7 +38,7 @@ func TestPatternChordMatches(t *testing.T) {
 					p.Memory = &Memory{}
 					m.lens[secHold] = 100
 					m.sec = secHold
-					m.reshape(&p, pat, &l)
+					m.reshape(&p, pat, &l, nil)
 					l.voice(&p, &got)
 					p.Memory = nil
 					for _, tr := range []int{2, 3} {
@@ -96,7 +96,7 @@ func motifPattern(m *motifState, p *Params, pat int) ([nTracks][rows]trackRow, [
 	}
 	pats, l := drawPattern(sp, pat, chord)
 	drums := buildDrums(sp, pat)
-	m.reshape(&sp, pat, &l)
+	m.reshape(&sp, pat, &l, nil)
 	l.voice(&sp, &pats)
 	for row := range rows {
 		m.arcRow(&sp, row, 0, &pats, &drums)

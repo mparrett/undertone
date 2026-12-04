@@ -1535,11 +1535,26 @@ func buildPatterns(p Params, pat int) [nTracks][rows]trackRow {
 	return out
 }
 
-// leadLine is a lead's line for a pattern, in scale degrees from the chord,
-// so a repeat follows the chord the pattern draws.
+// leadLine is a lead's line for a pattern, as scale tones. One the generator
+// drew counts from the chord, so a repeat follows the chord the pattern
+// draws. One a grid wrote counts from the grid's lead base, tone 0 being
+// degree 1, and is voiced as a grid's lead is: the two sit in different
+// registers at different levels, the generator's in the bed and a written
+// one in front of it.
 type leadLine struct {
-	on  [rows]bool
-	deg [rows]int8
+	on      [rows]bool
+	deg     [rows]int8
+	written bool
+}
+
+// count is how many notes the line holds.
+func (l *leadLine) count() (n int) {
+	for _, on := range l.on {
+		if on {
+			n++
+		}
+	}
+	return n
 }
 
 // padLine is the pad's two strikes, at rows 0 and 8, as an index into the
@@ -1574,7 +1589,11 @@ func (l *lines) voice(p *Params, out *[nTracks][rows]trackRow) {
 	g := 0.55 * leadGain(p.LeadName) * trimGain(p.LeadDB, p.MoodLeadDB)
 	for i := range rows {
 		out[3][i] = trackRow{}
-		if l.lead.on[i] {
+		switch {
+		case !l.lead.on[i]:
+		case l.lead.written:
+			out[3][i] = gridLeadRow(p, int(l.lead.deg[i])+1)
+		default:
 			out[3][i] = trackRow{chord + scaleTone(p.Scale, int(l.lead.deg[i])) + p.LeadLift, g, p.LeadGate, p.Palette.Lead}
 		}
 	}

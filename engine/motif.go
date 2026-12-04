@@ -148,10 +148,6 @@ var phrasingPresets = []PhrasingPreset{
 // phrasing reports whether p's phrasing is other than the identity.
 func (p *Params) phrasing() bool { return p.Phrasing != nil && p.Phrasing.PhraseMax > 0 }
 
-// motifOn reports whether the motif code runs at all. When it doesn't, the
-// generator plays exactly as it did before phrasing and memory existed.
-func (p *Params) motifOn() bool { return p.phrasing() || p.Memory != nil }
-
 // shadeOf is a section's colour under p's phrasing; the identity has none.
 func shadeOf(p *Params, sec section) Shade {
 	if !p.phrasing() {

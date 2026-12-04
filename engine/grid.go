@@ -245,7 +245,7 @@ func (s *Synth) shapedLead() *leadLine {
 // starts over from the new line at the next.
 func (s *Synth) remembersLead(g *Grid) bool {
 	m := &s.motif
-	return m.started && s.params.motifOn() && m.playsWritten && g.Shaped&LayerLead != 0 && g.leadLine() == m.wrote[m.slot]
+	return m.started && m.playsWritten && g.Shaped&LayerLead != 0 && g.leadLine() == m.wrote[m.slot]
 }
 
 // GridLayers are the layers a grid writes itself: its lanes.
@@ -258,7 +258,7 @@ const GridLayers = LayerLead | LayerBass | LayerPulse | LayerDrums
 func (s *Synth) finishRow(pat, row int) {
 	g := s.playingGrid()
 	var asWritten Layers
-	if g == nil && s.motif.playsWritten && s.params.motifOn() {
+	if g == nil && s.motif.playsWritten {
 		s.generatedLead(pat, row)
 	}
 	if g != nil {
@@ -270,9 +270,7 @@ func (s *Synth) finishRow(pat, row int) {
 			s.feel(lane, pat, row)
 		}
 	}
-	if s.params.motifOn() {
-		s.motif.arcRow(&s.params, row, asWritten, &s.pats, &s.drums)
-	}
+	s.motif.arcRow(&s.params, row, asWritten, &s.pats, &s.drums)
 	if g != nil && g.Bed {
 		for _, t := range bedTracks {
 			s.pats[t][row].gain *= gridBedScale

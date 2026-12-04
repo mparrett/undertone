@@ -2152,7 +2152,7 @@ func (s *Synth) applyNow(c *paramCmd) {
 	if row < 0 {
 		pat, row = pat-1, rows-1
 	}
-	if s.params.motifOn() && s.motif.started {
+	if s.motif.started {
 		s.motifNow(pat, row)
 	} else {
 		s.pats = buildPatterns(s.params, pat)
@@ -2219,16 +2219,9 @@ func (s *Synth) step() {
 		if c := s.next.Swap(nil); c != nil && s.landsAtBoundary(c) {
 			s.apply(c)
 		}
-		if !s.params.motifOn() {
-			s.pats = buildPatterns(s.params, s.pat)
-			s.drums = buildDrums(s.params, s.pat)
-			s.motif.started = false
-		}
 		s.touch, s.lateBy = [2][rows]touch{}, [2][rows]int{}
 	}
-	if s.params.motifOn() {
-		s.motifRow()
-	}
+	s.motifRow()
 	s.finishRow(s.pat, s.row)
 	s.rowLog.add(s.nframe, s.row, s.pat, s.themeWord(), s.pat*rows+s.row-s.runFrom)
 	s.stepRow, s.stepPat = s.row, s.pat

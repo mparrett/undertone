@@ -265,9 +265,11 @@
   #helpsec b { font-weight: normal; color: var(--fg); border-bottom: 1px dotted var(--mut); }
   /* spike: the arc's strip */
   #arcstrip { width: 0; min-width: 100%; margin: 6px 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
+  #arcbtn { min-width: 114px; }
+  #arcdials .bed { flex: none; white-space: nowrap; }
   #arcdepthbox { font-size: 11px; color: var(--mut); } #arcdepthbox input { width: 90px; vertical-align: middle; }
   #arcdials { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 6px; } #arcdials input { width: 90px; vertical-align: middle; }
-  #arcdials label.set { color: var(--fg); } #arcdials button { font: inherit; color: var(--mut); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+  #arcdials label.set { color: var(--fg); } #arcdials button:not(.bed) { font: inherit; color: var(--mut); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
   #arcnow { color: var(--fg); margin-bottom: 4px; } #arcnow b { font-weight: 600; }
   #arclog { display: flex; gap: 2px; align-items: flex-start; min-height: 30px; }
   #arclog .p { width: 14px; text-align: center; border-left: 2px solid transparent; padding-left: 1px; }
@@ -437,8 +439,6 @@
       <button class="bed" id="echobtn" title="show a strip of the echo: what the shared delay returns, every lane's at once; not saved in the link">echo</button>
       <button class="bed" id="nextbtn" title="show, to the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or in a chain the next slot's. To look at: it is not edited there.">next</button>
       <button class="bed" id="arcbtn" title="spike: the bed's phrase arc and motif memory, in the mood's temperament. Click to step through off, phrasing, memory, both. Heard on the bed under the grid; not saved in the link.">arc off</button>
-      <button class="bed" id="arclanesbtn" hidden title="spike: let the arc's sections reach the grid's own lanes. On, a lane comes down with its layer when a section drops it (a break can take your lead out) and the lead takes the section's lift; every note stays as written. Off, the arc shapes the bed alone. Not saved in the link.">arc on lanes</button>
-      <label id="arcdepthbox" hidden title="spike: how much of the arc's sections is heard. At 0 every section plays as a hold; at 100 they play in full. Not saved in the link.">depth <input type="range" id="arcdepth" min="0" max="100" step="5" value="100"> <span id="arcdepthv">100</span></label>
       <button class="bed" id="ednbtn" title="show the pattern and the settings as EDN over the grid (Esc closes it); not saved in the link">edn</button>
       <button class="bed" id="helpbtn" title="how it works, over the grid (Esc closes it)" aria-label="how it works">?</button></div>
   </div>
@@ -447,6 +447,8 @@
 
   <div id="arcstrip" hidden>
     <div id="arcdials">
+      <button class="bed" id="arclanesbtn" hidden title="spike: let the arc's sections reach the grid's own lanes. On, a lane comes down with its layer when a section drops it (a break can take your lead out) and the lead takes the section's lift; every note stays as written. Off, the arc shapes the bed alone. Not saved in the link.">arc on lanes</button>
+      <label id="arcdepthbox" hidden title="spike: how much of the arc's sections is heard. At 0 every section plays as a hold; at 100 they play in full. Not saved in the link.">depth <input type="range" id="arcdepth" min="0" max="100" step="5" value="100"> <span id="arcdepthv">100</span></label>
       <label data-for="memory" title="memory: how often a line changes at a phrase boundary. At 0 the first lines repeat forever; tension raises it.">restless <input type="range" id="dial-restless" min="0" max="100" step="5"> <span></span></label>
       <label data-for="memory" title="memory: the share of a line's changes that redraw it whole; the rest change one thing (move, add or drop a note, turn the line). At 0 a line only ever changes a little.">leap <input type="range" id="dial-leap" min="0" max="100" step="5"> <span></span></label>
       <label data-for="memory" title="memory: how much a return's lines may change. At 0 a return brings the phrase's opening lines back exactly.">drift <input type="range" id="dial-drift" min="0" max="100" step="5"> <span></span></label>

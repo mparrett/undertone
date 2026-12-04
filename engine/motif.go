@@ -373,6 +373,11 @@ const (
 // the generator draws: tonic (drawn twice as often), VI, iv.
 const maxProg = 4
 
+// maxLines is how many lead lines memory keeps: one per slot of the chord
+// cycle, or one per grid of what is written. A theme of more grids shares
+// them, and a grid that finds another's line there plays as written.
+const maxLines = 32
+
 var chordNames = [4]string{"i", "i", "VI", "iv"}
 
 // shadeRows is how many rows a section's colour takes to glide in: about
@@ -384,17 +389,19 @@ type motifState struct {
 	phr, mem bool // phrasing other than the identity; memory
 
 	// One line per slot of the chord cycle; have marks the slots played.
-	leads [maxProg]leadLine
-	// wrote is the grid's lead each slot's line began as, where a grid wrote
-	// it: memory starts over when the grid's lead is no longer that
-	wrote [maxProg]leadLine
+	// A lead a grid wrote is kept by the grid and not the slot (line): it is
+	// the grid's tune, whatever chord the bed has come round to.
+	leads [maxLines]leadLine
+	// wrote is the grid's lead each line began as, where a grid wrote it:
+	// memory starts over when the grid's lead is no longer that
+	wrote [maxLines]leadLine
 	pads  [maxProg]padLine
 	have  [maxProg]bool
 	prog  [maxProg]int8 // the cycle's chords
 	nProg int
 	// home is the phrase's theme, chords and lines, which a return restores
-	homeLeads [maxProg]leadLine
-	homeWrote [maxProg]leadLine
+	homeLeads [maxLines]leadLine
+	homeWrote [maxLines]leadLine
 	homePads  [maxProg]padLine
 	homeHave  [maxProg]bool
 	homeProg  [maxProg]int8
@@ -402,6 +409,7 @@ type motifState struct {
 
 	cyc   int // patterns since the cycle last started
 	slot  int // the cycle slot this pattern plays
+	line  int // where its lead is kept: the slot, or the grid that owns it
 	chord int // its chord
 	fresh bool
 	// what this slot's lines were before this pattern changed them, so a
@@ -442,7 +450,7 @@ type motifState struct {
 // voices.
 func (s *Synth) motifRow() {
 	if s.row == 0 {
-		s.motif.advance(&s.params, s.pat)
+		s.motif.advance(&s.params, s.pat, s.writing())
 		s.motifBuild(s.pat)
 	}
 	s.pushShade(s.row)
@@ -587,8 +595,11 @@ func (x *mixShade) run(l, r *float64, b *sends) {
 	b.delay *= 1 + x.echo
 }
 
-// advance moves the arc and the chord cycle on a pattern, at a boundary.
-func (m *motifState) advance(p *Params, pat int) {
+// advance moves the arc and the chord cycle on a pattern, at a boundary. w is
+// what is written there: under a theme that loops, a section waits for a pass
+// to begin before it gives way to the next, so the arc turns where the
+// written music does.
+func (m *motifState) advance(p *Params, pat int, w writing) {
 	T := clamp(p.PulseGain, 0, 1)
 	secWas := m.sec
 	started, wasPhr, wasMem := m.started, m.phr, m.mem
@@ -603,7 +614,7 @@ func (m *motifState) advance(p *Params, pat int) {
 		m.prevTension, m.tension = m.tension, T
 		m.secPos++
 		m.cyc++
-		for m.secPos >= m.lens[m.sec] {
+		for m.secPos >= m.lens[m.sec] && w.passStarts() {
 			m.secPos = 0
 			switch m.sec {
 			case secBuild:
@@ -655,8 +666,13 @@ func (m *motifState) advance(p *Params, pat int) {
 		m.chord = chordDraw(*p, pat) // the generator's own
 	}
 	m.fresh = !m.have[m.slot]
-	m.prevLead, m.prevPad = m.leads[m.slot], m.pads[m.slot]
-	m.prevWrote = m.wrote[m.slot]
+	// a lead the generator draws under a grid is still its slot's
+	m.line = m.slot
+	if w.lead {
+		m.line = w.at % maxLines
+	}
+	m.prevLead, m.prevPad = m.leads[m.line], m.pads[m.slot]
+	m.prevWrote = m.wrote[m.line]
 
 	if !first {
 		m.glideIn = m.sec != secWas || m.secPos == 0
@@ -669,7 +685,7 @@ func (m *motifState) advance(p *Params, pat int) {
 	if next == secBreak && (m.tension-m.prevTension > risingBy || m.tension >= breakTension) {
 		next = secReturn // the break will be held off
 	}
-	m.fill = m.secPos == m.lens[m.sec]-1 && m.shade(next).Fill
+	m.fill = m.secPos >= m.lens[m.sec]-1 && w.passEnds() && m.shade(next).Fill
 }
 
 // nextSection is the section after this one, skipping those planned empty.
@@ -738,11 +754,13 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 		return
 	}
 	drawn := *l
+	// the lead and the pad are each stated afresh on their own account: the
+	// pad with its slot of the cycle, a written lead with its grid
 	fresh := m.fresh
 	if written != nil {
 		drawn.lead = *written
 		// a lead the grid has since changed, or newly handed over
-		fresh = fresh || m.prevWrote != *written
+		fresh = m.prevWrote != *written
 	} else if m.prevLead.written {
 		fresh = true // the grid's lead is gone: back to the generator's
 	}
@@ -752,23 +770,31 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 		mult = m.me.ReturnDrift
 	}
 	rate := m.restless() * mult
-	k := m.slot
-	m.leads[k], m.pads[k], m.wrote[k] = m.prevLead, m.prevPad, m.prevWrote
+	k, n := m.slot, m.line
+	m.leads[n], m.pads[k], m.wrote[n] = m.prevLead, m.prevPad, m.prevWrote
 	switch {
-	case fresh:
-		m.leads[k], m.wrote[k] = drawn.lead, leadLine{}
-		if written != nil {
-			m.wrote[k] = *written
+	case fresh || m.fresh:
+		m.lastLead, m.lastPad = "repeat", "repeat"
+		if fresh {
+			m.leads[n], m.wrote[n] = drawn.lead, leadLine{}
+			if written != nil {
+				m.wrote[n] = *written
+			}
+			m.lastLead = "fresh"
 		}
 		if m.fresh {
 			m.pads[k] = drawn.pad
+			m.lastPad = "fresh"
 		}
 		m.have[k] = true
-		m.lastLead, m.lastPad = "fresh", "fresh"
 		// a slot's first statement is its home line, so a return brings back
-		// what was heard there and not a new draw
+		// what was heard there and not a new draw. A written lead's home is
+		// the one the build left (saveHome), or else the grid's own.
 		if !m.homeHave[k] {
-			m.homeLeads[k], m.homePads[k], m.homeHave[k] = m.leads[k], m.pads[k], true
+			m.homePads[k], m.homeHave[k] = m.pads[k], true
+			if written == nil {
+				m.homeLeads[n] = m.leads[n]
+			}
 		}
 	case m.sec == secReturn && rate == 0:
 		m.lastLead, m.lastPad = "home", "home"
@@ -776,7 +802,7 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 		m.lastLead = m.decideLead(p, &drawn.lead, &r, rate)
 		m.lastPad = m.decidePad(p, &drawn.pad, &r, rate)
 	}
-	l.lead, l.pad = m.leads[k], m.pads[k]
+	l.lead, l.pad = m.leads[n], m.pads[k]
 	// the section's pad colour is the pattern's, not the line's to keep
 	padShade(&l.pad, m.to)
 }
@@ -952,7 +978,8 @@ func (m *motifState) arcLevel(p *Params, l Layers) float64 {
 	out, half := 0, 0
 	switch m.sec {
 	case secBuild:
-		out = k - k*m.secPos/(m.lens[secBuild]-1)
+		// a build waiting on a pass to end (advance) stays at its last step
+		out = k - k*min(m.secPos, m.lens[secBuild]-1)/(m.lens[secBuild]-1)
 	case secThin:
 		out, half = min(1, k), min(2, k)
 	case secBreak:
@@ -978,7 +1005,7 @@ func (m *motifState) decideLead(p *Params, drawn *leadLine, r *rng, rate float64
 	x := r.f()
 	switch {
 	case x < rate*m.me.Leap:
-		m.leads[m.slot] = *drawn
+		m.leads[m.line] = *drawn
 		return "redraw"
 	case x < rate:
 		// toward the lead's density, so tension still thins a generated
@@ -987,7 +1014,7 @@ func (m *motifState) decideLead(p *Params, drawn *leadLine, r *rng, rate float64
 		if drawn.written {
 			want = float64(drawn.count())
 		}
-		return m.leads[m.slot].mutate(p, r, want)
+		return m.leads[m.line].mutate(p, r, want)
 	}
 	return "repeat"
 }

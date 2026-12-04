@@ -85,7 +85,7 @@ func TestMotifSeeded(t *testing.T) {
 // generator's range whatever the mutations do to it.
 // motifPattern is one boundary of the arc without a Synth.
 func motifPattern(m *motifState, p *Params, pat int) ([nTracks][rows]trackRow, [nDrums][rows]drumHit) {
-	m.advance(p, pat)
+	m.advance(p, pat, writing{})
 	sp := *p
 	if m.phr {
 		sp = m.shaded(*p)

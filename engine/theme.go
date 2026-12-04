@@ -44,6 +44,8 @@ const (
 	// PlayTheme. For an outro.
 	ThenSilence
 	// ThenLoop plays the theme again from its first grid. For a boss phrase.
+	// The arc's sections change only where a pass begins, so each lasts a
+	// whole number of passes.
 	ThenLoop
 )
 
@@ -313,6 +315,33 @@ func (s *Synth) playingGrid() *Grid {
 		return &silence
 	}
 	return s.grid.Load()
+}
+
+// writing is what the arc reads of the written layer at a pattern's
+// boundary: whether the pattern's lead is one a grid wrote for memory to
+// shape, which grid of how many the pattern plays, whether they loop, and
+// whether EndTheme ends them with this pattern.
+type writing struct {
+	lead  bool
+	at, n int
+	loops bool
+	ends  bool
+}
+
+// passStarts and passEnds are whether this pattern begins or ends a pass
+// through a looping theme. Anything else has no pass to wait for.
+func (w writing) passStarts() bool { return !w.loops || w.at == 0 }
+func (w writing) passEnds() bool   { return !w.loops || w.at == w.n-1 || w.ends }
+
+// writing is what is written for the pattern starting now. It runs once
+// advanceTheme has.
+func (s *Synth) writing() writing {
+	w := writing{lead: s.shapedLead() != nil}
+	if s.theme != nil {
+		w.at, w.n, w.loops = s.themeAt, len(s.theme.Grids), s.theme.Then == ThenLoop
+		w.ends = s.themeEnds && s.themeEndAt <= (s.pat+1)*rows
+	}
+	return w
 }
 
 // advanceTheme moves to the next grid as a pattern starts, so the last grid

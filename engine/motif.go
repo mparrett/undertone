@@ -388,6 +388,9 @@ type motifState struct {
 	// what this slot's lines were before this pattern changed them, so a
 	// mid-pattern SetParametersNow reshapes the same pattern from the same start
 	prevLead leadLine
+	// the slot's wrote as the pattern began, so a mid-pattern redo sees the
+	// same change in the grid's lead that the boundary saw
+	prevWrote leadLine
 	// this pattern's lead is memory's version of one a grid wrote
 	playsWritten bool
 	prevPad      padLine
@@ -422,6 +425,22 @@ func (s *Synth) motifRow() {
 	if s.motif.phr {
 		s.pushShade(s.row)
 	}
+}
+
+// generatedLead puts the generator's lead back in the pattern from row on,
+// when the grid whose lead memory was playing has gone mid-pattern: its
+// version of that lead is in every row, and nothing else would take it out
+// before the pattern ends.
+func (s *Synth) generatedLead(pat, row int) {
+	m := &s.motif
+	m.playsWritten = false
+	chord := -1
+	if m.mem {
+		chord = m.chord
+	}
+	pats, l := drawPattern(m.sp, pat, chord)
+	l.voice(&m.sp, &pats)
+	copy(s.pats[trackLead][row:], pats[trackLead][row:])
 }
 
 // motifNow redoes the pattern for a SetParametersNow mid-pattern.
@@ -610,6 +629,7 @@ func (m *motifState) advance(p *Params, pat int) {
 	}
 	m.fresh = !m.have[m.slot]
 	m.prevLead, m.prevPad = m.leads[m.slot], m.pads[m.slot]
+	m.prevWrote = m.wrote[m.slot]
 
 	if !first {
 		m.glideIn = m.sec != secWas || m.secPos == 0
@@ -720,7 +740,7 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 	if written != nil {
 		drawn.lead = *written
 		// a lead the grid has since changed, or newly handed over
-		fresh = fresh || m.wrote[m.slot] != *written
+		fresh = fresh || m.prevWrote != *written
 	} else if m.prevLead.written {
 		fresh = true // the grid's lead is gone: back to the generator's
 	}
@@ -731,7 +751,7 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 	}
 	rate := m.restless(p) * mult
 	k := m.slot
-	m.leads[k], m.pads[k] = m.prevLead, m.prevPad
+	m.leads[k], m.pads[k], m.wrote[k] = m.prevLead, m.prevPad, m.prevWrote
 	switch {
 	case fresh:
 		m.leads[k], m.wrote[k] = drawn.lead, leadLine{}

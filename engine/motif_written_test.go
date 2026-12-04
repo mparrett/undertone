@@ -121,3 +121,88 @@ func TestMemoryStartsOverFromAnEditedLead(t *testing.T) {
 		t.Errorf("the first lead note after the edit is %d, want the edited line's %d", first.Note, want)
 	}
 }
+
+// A SetParametersNow in the first pattern after a shaped lead is edited
+// redoes the pattern, and must decide as the boundary did: the new line.
+func TestEditedLeadSurvivesAMidPatternChange(t *testing.T) {
+	// several seeds: what memory does with a pattern is a draw
+	for seed := uint64(1); seed <= 8; seed++ {
+		editedLeadSurvives(t, seed)
+	}
+}
+
+func editedLeadSurvives(t *testing.T, seed uint64) {
+	p, _ := DeriveMood("overworld", seed, 1, 0.2)
+	restless := NewMemory(0.9)
+	p.NoPhrasing, p.Memory = true, &restless
+	s := NewSynth(p)
+	g := Grid{Bed: true, Shaped: LayerLead}
+	for i := 0; i < Steps; i += 2 {
+		g.Lead[i] = 1 + i/2
+	}
+	s.SetGrid(&g)
+	pattern := float64(rows*s.samplesPerRow) / SampleRate
+	playedRMS(s, 20.5*pattern)
+	edit := Grid{Bed: true, Shaped: LayerLead}
+	edit.Lead[0], edit.Lead[4], edit.Lead[8], edit.Lead[12] = 8, 8, 8, 8
+	s.SetGrid(&edit)
+	playedRMS(s, 0.7*pattern) // a little into the first pattern built from the edit
+	// a real change, so the pattern is redone
+	p, _ = DeriveMood("overworld", seed, 1, 0.5)
+	p.NoPhrasing, p.Memory = true, &restless
+	s.SetParametersNow(p)
+	playedRMS(s, 0.05*pattern)
+	_, cursor, _ := s.NoteEvents(0, nil)
+	playedRMS(s, 0.7*pattern) // the rest of that pattern
+	evs, _, _ := s.NoteEvents(cursor, nil)
+	base, _ := GridBases(p)
+	want, heard := degreeNote(p, base, 8), 0
+	for _, e := range evs {
+		if e.Layer != 3 || e.Pattern != 21 {
+			continue
+		}
+		heard++
+		if e.Note != want || e.Row%4 != 0 {
+			t.Errorf("seed %d: after the mid-pattern change the lead played note %d on row %d, want the edited line's %d on a row of four", seed, e.Note, e.Row, want)
+		}
+	}
+	if heard == 0 {
+		t.Fatal("no lead note in the rest of the pattern: the test checked nothing")
+	}
+}
+
+// Taking the grid away mid-pattern hands the lead back to the generator from
+// the next row, as SetGrid promises, though memory had put its version of the
+// grid's lead in every row of the pattern.
+func TestShapedLeadEndsWithItsGrid(t *testing.T) {
+	p, _ := DeriveMood("overworld", 7, 1, 0.2)
+	restless := NewMemory(0.9)
+	p.NoPhrasing, p.Memory = true, &restless
+	p.LeadDensity = 1 // the generator plays a lead note on every row
+	s := NewSynth(p)
+	g := Grid{Bed: true, Shaped: LayerLead}
+	for i := range g.Lead {
+		g.Lead[i] = 1 + i%8
+	}
+	s.SetGrid(&g)
+	pattern := float64(rows*s.samplesPerRow) / SampleRate
+	playedRMS(s, 4.3*pattern)
+	s.SetGrid(nil)
+	playedRMS(s, 0.1*pattern)
+	_, cursor, _ := s.NoteEvents(0, nil)
+	playedRMS(s, 0.5*pattern)
+	evs, _, _ := s.NoteEvents(cursor, nil)
+	written, heard := float32(gridLeadRow(&p, 1).gain), 0
+	for _, e := range evs {
+		if e.Layer != 3 || e.Pattern != 4 {
+			continue
+		}
+		heard++
+		if float32(e.Gain) == written {
+			t.Errorf("row %d of the pattern the grid left still plays the grid's lead (note %d)", e.Row, e.Note)
+		}
+	}
+	if heard == 0 {
+		t.Fatal("no lead note after the grid went: the test checked nothing")
+	}
+}

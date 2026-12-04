@@ -258,6 +258,9 @@ const GridLayers = LayerLead | LayerBass | LayerPulse | LayerDrums
 func (s *Synth) finishRow(pat, row int) {
 	g := s.playingGrid()
 	var asWritten Layers
+	if g == nil && s.motif.playsWritten && s.params.motifOn() {
+		s.generatedLead(pat, row)
+	}
 	if g != nil {
 		s.applyGridAt(g, pat, row)
 		asWritten = GridLayers &^ g.Shaped

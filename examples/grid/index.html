@@ -447,7 +447,7 @@
 
   <div id="arcstrip" hidden>
     <div id="arcdials">
-      <button class="bed" id="arclanesbtn" hidden title="spike: let the arc's sections reach the grid's own lanes. On, a lane comes down with its layer when a section drops it (a break can take your lead out) and the lead takes the section's lift; every note stays as written. Off, the arc shapes the bed alone. Not saved in the link.">arc on lanes</button>
+      <button class="bed" id="arclanesbtn" hidden title="let the arc shape the grid's own lanes, not only the bed. With phrasing, a lane comes down with its layer when a section drops it (a break can take your lead out) and the lead takes the section's lift. With memory, the lead you wrote is varied from pass to pass by a note or two, and comes back as written when a phrase returns. The grid itself never changes. Off, every lane plays as written. Not saved in the link.">arc on lanes</button>
       <label id="arcdepthbox" hidden title="spike: how much of the arc's sections is heard. At 0 every section plays as a hold; at 100 they play in full. Not saved in the link.">depth <input type="range" id="arcdepth" min="0" max="100" step="5" value="100"> <span id="arcdepthv">100</span></label>
       <label data-for="memory" title="memory: how often a line changes at a phrase boundary. At 0 the first lines repeat forever; tension raises it.">restless <input type="range" id="dial-restless" min="0" max="100" step="5"> <span></span></label>
       <label data-for="memory" title="memory: the share of a line's changes that redraw it whole; the rest change one thing (move, add or drop a note, turn the line). At 0 a line only ever changes a little.">leap <input type="range" id="dial-leap" min="0" max="100" step="5"> <span></span></label>
@@ -1854,7 +1854,7 @@
     $("arcbtn").textContent = arc ? `arc: ${arc}` : "arc off"; $("arcbtn").classList.toggle("on", !!arc);
     // depth scales the sections, which memory alone doesn't have
     $("arcdepthbox").hidden = !arc || arc === "memory";
-    $("arclanesbtn").hidden = !arc || arc === "memory"; $("arclanesbtn").classList.toggle("on", arcLanes);
+    $("arclanesbtn").hidden = !arc; $("arclanesbtn").classList.toggle("on", arcLanes);
     $("arcdepth").value = Math.round(arcDepth * 100); $("arcdepthv").textContent = Math.round(arcDepth * 100);
     showArcDials();
   };

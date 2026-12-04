@@ -124,8 +124,13 @@ type paramsJSON struct {
 // derived again point at the same phrasing and memory
 var temperaments = map[string]*engine.Temperament{}
 
+// shaped is the lanes the arc may shape in every grid the page sends: all of
+// them or none, by the page's "arc on lanes" button, which sends its settings
+// and then its grids again.
+var shaped engine.Layers
+
 func (j gridJSON) grid() engine.Grid {
-	g := engine.Grid{Bed: j.Bed}
+	g := engine.Grid{Bed: j.Bed, Shaped: shaped}
 	copy(g.Lead[:], j.Lead)
 	copy(g.Bass[:], j.Bass)
 	copy(g.Pulse[:], j.Pulse)
@@ -239,7 +244,10 @@ func derive(c paramsJSON) engine.Params {
 	// A mood's temperament plays by default; here the arc button says which
 	// parts do, and off is neither.
 	p.NoPhrasing, p.NoMemory = c.Arc == "" || c.Arc == "memory", c.Arc == "" || c.Arc == "phrasing"
-	p.ArcLanes = c.ArcLanes
+	shaped = 0
+	if c.ArcLanes {
+		shaped = engine.GridLayers
+	}
 	if c.Arc != "" {
 		t := temperaments[mood]
 		if t == nil {

@@ -22,24 +22,24 @@ func TestPatternChordMatches(t *testing.T) {
 				p.LeadDB, p.MoodLeadDB, p.PadDB, p.MoodPadDB = 2, -5, -1, 3
 				for pat := range 40 {
 					fresh := buildPatterns(p, pat)
-					on := buildPatternsOn(p, pat, chordDraw(p, pat))
+					on, onLines := drawPattern(p, pat, chordDraw(p, pat))
+					onLines.voice(&p, &on)
 					for tr := range nTracks {
 						for i := range rows {
 							if on[tr][i].note != fresh[tr][i].note || on[tr][i].gain != fresh[tr][i].gain {
-								t.Fatalf("%s seed %d pattern %d: buildPatternsOn its own chord differs", mood, seed, pat)
+								t.Fatalf("%s seed %d pattern %d: drawPattern on its own chord differs", mood, seed, pat)
 							}
 						}
 					}
-					got := fresh
-					// a fresh slot: the lines are read back from the pattern and
-					// written again
+					// a fresh slot: memory takes the lines as drawn and voices them
+					got, l := drawPattern(p, pat, -1)
 					var m motifState
 					m.nProg, m.chord, m.fresh, m.mem = 1, chordDraw(p, pat), true, true
 					p.Memory = &Memory{}
 					m.lens[secHold] = 100
 					m.sec = secHold
-					var drums [nDrums][rows]drumHit
-					m.reshape(&p, pat, &got, &drums)
+					m.reshape(&p, pat, &l, nil)
+					l.voice(&p, &got)
 					p.Memory = nil
 					for _, tr := range []int{2, 3} {
 						for i := range rows {
@@ -94,8 +94,13 @@ func motifPattern(m *motifState, p *Params, pat int) ([nTracks][rows]trackRow, [
 	if m.mem {
 		chord = m.chord
 	}
-	pats, drums := buildPatternsOn(sp, pat, chord), buildDrums(sp, pat)
-	m.reshape(&sp, pat, &pats, &drums)
+	pats, l := drawPattern(sp, pat, chord)
+	drums := buildDrums(sp, pat)
+	m.reshape(&sp, pat, &l, nil)
+	l.voice(&sp, &pats)
+	for row := range rows {
+		m.arcRow(&sp, row, 0, &pats, &drums)
+	}
 	return pats, drums
 }
 
@@ -293,6 +298,9 @@ func TestPhrasingKeepsChordsAndLines(t *testing.T) {
 			for tr := range nTracks {
 				for i := range rows {
 					g, w := got[tr][i].note, want[tr][i].note
+					if tr == trackLead && w != 0 {
+						w += 12 * m.to.Lift // the section's register, which the arc gives the row
+					}
 					switch {
 					case g == w && g != 0:
 						kept++

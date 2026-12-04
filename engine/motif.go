@@ -360,20 +360,6 @@ var chordNames = [4]string{"i", "i", "VI", "iv"}
 // 3-4 s at these tempos.
 const shadeRows = 8
 
-// leadLine is the lead's line in scale degrees from the chord, so a repeat
-// follows the chord the pattern draws.
-type leadLine struct {
-	on  [rows]bool
-	deg [rows]int8
-}
-
-// padLine is the pad's two strikes, at rows 0 and 8, as an index into the
-// stacked tones 0, 2, 4.
-type padLine struct {
-	on    [2]bool
-	voice [2]int8
-}
-
 type motifState struct {
 	started  bool
 	phr, mem bool // phrasing other than the identity; memory
@@ -453,9 +439,15 @@ func (s *Synth) motifBuild(pat int) {
 	if m.mem {
 		chord = m.chord
 	}
-	s.pats = buildPatternsOn(m.sp, pat, chord)
+	var l lines
+	s.pats, l = drawPattern(m.sp, pat, chord)
 	s.drums = buildDrums(m.sp, pat)
-	m.reshape(&m.sp, pat, &s.pats, &s.drums)
+	m.reshape(&m.sp, pat, &l)
+	l.voice(&m.sp, &s.pats)
+	m.applyArc(&m.sp, &s.pats, &s.drums)
+	if m.fill {
+		fill(&m.sp, &s.drums)
+	}
 }
 
 // pushShade sets the voices, the reverb and the mix stage to the section's
@@ -699,23 +691,25 @@ func (m *motifState) shaded(p Params) Params {
 	return p
 }
 
-// reshape decides this pattern's lines from prevLead and prevPad and writes
-// them, the arc's layer bias and the section's colour into the pattern. It
-// only reads the arc, so a mid-pattern call (applyNow) draws the same.
-func (m *motifState) reshape(p *Params, pat int, pats *[nTracks][rows]trackRow, drums *[nDrums][rows]drumHit) {
+// reshape decides this pattern's lines: l arrives as the generator drew
+// them, and leaves as what plays, which with memory is the slot's line
+// repeated, varied or drawn afresh. It only reads the arc, so a mid-pattern
+// call (applyNow) decides the same.
+func (m *motifState) reshape(p *Params, pat int, l *lines) {
 	// m.mem is what advance last saw; a mid-pattern SetParametersNow can
 	// take memory away before the next boundary resyncs it, and then this
 	// pattern's rest is the generator's
 	if !m.mem || p.Memory == nil {
-		// the generator's lines as drawn, under the section's pad colour
 		m.lastLead, m.lastPad = "gen", "gen"
-		padShade(p, m.chord, m.to, pats)
-		m.applyArc(p, pats, drums)
-		if m.fill {
-			fill(p, drums)
+		// The generator's own pad takes a second strike only above a first.
+		// A remembered one takes it regardless; the two are kept apart so
+		// renders made before lines were one type stay as they were.
+		if l.pad.on[0] || m.to.Pad <= 0 {
+			padShade(&l.pad, m.to)
 		}
 		return
 	}
+	drawn := *l
 	r := m.rng(p.Seed, uint64(pat), 0x5eed)
 	mult := change[m.sec]
 	if m.sec == secReturn {
@@ -726,7 +720,7 @@ func (m *motifState) reshape(p *Params, pat int, pats *[nTracks][rows]trackRow, 
 	m.leads[k], m.pads[k] = m.prevLead, m.prevPad
 	switch {
 	case m.fresh:
-		m.leads[k], m.pads[k] = freshLead(p, m.chord, pats), freshPad(p, m.chord, pats)
+		m.leads[k], m.pads[k] = drawn.lead, drawn.pad
 		m.have[k] = true
 		m.lastLead, m.lastPad = "fresh", "fresh"
 		// a slot's first statement is its home line, so a return brings back
@@ -737,51 +731,22 @@ func (m *motifState) reshape(p *Params, pat int, pats *[nTracks][rows]trackRow, 
 	case m.sec == secReturn && rate == 0:
 		m.lastLead, m.lastPad = "home", "home"
 	default:
-		m.lastLead = m.decideLead(p, m.chord, pats, &r, rate)
-		m.lastPad = m.decidePad(p, m.chord, pats, &r, rate)
+		m.lastLead = m.decideLead(p, &drawn.lead, &r, rate)
+		m.lastPad = m.decidePad(p, &drawn.pad, &r, rate)
 	}
-	chord := chordAt(*p, m.chord)
-	lead, pad := m.leads[k], m.pads[k]
-	if p.LeadName != "" {
-		g := 0.55 * leadGain(p.LeadName) * trimGain(p.LeadDB, p.MoodLeadDB) // as buildPatterns writes it
-		for i := range rows {
-			pats[3][i] = trackRow{}
-			if lead.on[i] {
-				pats[3][i] = trackRow{chord + scaleTone(p.Scale, int(lead.deg[i])) + p.LeadLift, g, p.LeadGate, p.Palette.Lead}
-			}
-		}
-	}
+	l.lead, l.pad = m.leads[k], m.pads[k]
 	// the section's pad colour is the pattern's, not the line's to keep
-	switch sh := m.to; {
+	padShade(&l.pad, m.to)
+}
+
+// padShade is the section's pad colour on a pad's line: the second strike
+// out, or sounded a stacked tone above the first.
+func padShade(pad *padLine, sh Shade) {
+	switch {
 	case sh.Pad < 0:
 		pad.on[1] = false
 	case sh.Pad > 0 && !pad.on[1]:
 		pad.on[1], pad.voice[1] = true, (pad.voice[0]+1)%3
-	}
-	for k, row := range []int{0, 8} {
-		pats[2][row] = trackRow{}
-		if pad.on[k] {
-			pats[2][row] = trackRow{chord + p.Scale[2*pad.voice[k]], 0.7 * trimGain(p.PadDB, p.MoodPadDB), 6, p.Palette.Pad}
-		}
-	}
-	m.applyArc(p, pats, drums)
-	if m.fill {
-		fill(p, drums)
-	}
-}
-
-// padShade is the section's pad colour on the generator's own pad: the second
-// strike out, or sounded a stacked tone above the first.
-func padShade(p *Params, chordIdx int, sh Shade, pats *[nTracks][rows]trackRow) {
-	switch {
-	case sh.Pad < 0:
-		pats[2][8] = trackRow{}
-	case sh.Pad > 0 && pats[2][8].note == 0 && pats[2][0].note != 0:
-		if l := freshPad(p, chordIdx, pats); l.on[0] {
-			tr := pats[2][0]
-			tr.note = chordAt(*p, chordIdx) + p.Scale[2*((l.voice[0]+1)%3)]
-			pats[2][8] = tr
-		}
 	}
 }
 
@@ -1016,11 +981,11 @@ func scaleLayer(l Layers, g float64, pats *[nTracks][rows]trackRow, drums *[nDru
 }
 
 // decideLead repeats, mutates or redraws the slot's lead line, and says which.
-func (m *motifState) decideLead(p *Params, chord int, pats *[nTracks][rows]trackRow, r *rng, rate float64) string {
+func (m *motifState) decideLead(p *Params, drawn *leadLine, r *rng, rate float64) string {
 	x := r.f()
 	switch {
 	case x < rate*leap(p):
-		m.leads[m.slot] = freshLead(p, chord, pats)
+		m.leads[m.slot] = *drawn
 		return "redraw"
 	case x < rate:
 		return m.leads[m.slot].mutate(p, r)
@@ -1028,12 +993,12 @@ func (m *motifState) decideLead(p *Params, chord int, pats *[nTracks][rows]track
 	return "repeat"
 }
 
-func (m *motifState) decidePad(p *Params, chord int, pats *[nTracks][rows]trackRow, r *rng, rate float64) string {
+func (m *motifState) decidePad(p *Params, drawn *padLine, r *rng, rate float64) string {
 	pad := &m.pads[m.slot]
 	x := r.f()
 	switch {
 	case x < rate*leap(p):
-		*pad = freshPad(p, chord, pats)
+		*pad = *drawn
 		return "redraw"
 	case x < rate:
 		// a strike in or out toward the pad's density, or a strike revoiced
@@ -1167,48 +1132,6 @@ func chordDraw(p Params, pat int) int {
 // and four degrees below the root, which a five-note scale also has.
 func chordAt(p Params, k int) int {
 	return p.Root + [4]int{0, 0, scaleTone(p.Scale, -2), scaleTone(p.Scale, -4)}[k]
-}
-
-// freshLead reads the generator's lead line from a pattern back into degrees.
-func freshLead(p *Params, chordIdx int, pats *[nTracks][rows]trackRow) leadLine {
-	var l leadLine
-	if p.LeadName == "" {
-		return l
-	}
-	chord := chordAt(*p, chordIdx)
-	n := len(p.Scale)
-	for i := range rows {
-		tr := pats[3][i]
-		if tr.note == 0 {
-			continue
-		}
-		semis := tr.note - chord - p.LeadLift
-		for d := 3; d <= 2*n+3; d++ {
-			if scaleTone(p.Scale, d) == semis {
-				l.on[i], l.deg[i] = true, int8(d)
-				break
-			}
-		}
-	}
-	return l
-}
-
-func freshPad(p *Params, chordIdx int, pats *[nTracks][rows]trackRow) padLine {
-	var l padLine
-	chord := chordAt(*p, chordIdx)
-	for k, row := range []int{0, 8} {
-		tr := pats[2][row]
-		if tr.note == 0 {
-			continue
-		}
-		for v := range 3 {
-			if chord+p.Scale[2*v] == tr.note {
-				l.on[k], l.voice[k] = true, int8(v)
-				break
-			}
-		}
-	}
-	return l
 }
 
 // MotifState is where the arc is, for a trace.

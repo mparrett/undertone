@@ -1536,14 +1536,62 @@ type trackRow struct {
 // Chord drifts between tonic, VI, and iv each pattern; the lead walks the
 // scale — per-pattern reseeding is the gradual-mutation mechanism.
 func buildPatterns(p Params, pat int) [nTracks][rows]trackRow {
-	return buildPatternsOn(p, pat, -1)
+	out, l := drawPattern(p, pat, -1)
+	l.voice(&p, &out)
+	return out
 }
 
-// buildPatternsOn is buildPatterns on a chosen chord, 0..3 as the generator
-// draws it, or on its own draw for -1. The draw is taken either way, so the
-// rest of the pattern draws the same numbers (motif.go's chord cycles).
-func buildPatternsOn(p Params, pat, chordIdx int) [nTracks][rows]trackRow {
-	var out [nTracks][rows]trackRow
+// leadLine is a lead's line for a pattern, in scale degrees from the chord,
+// so a repeat follows the chord the pattern draws.
+type leadLine struct {
+	on  [rows]bool
+	deg [rows]int8
+}
+
+// padLine is the pad's two strikes, at rows 0 and 8, as an index into the
+// stacked tones 0, 2, 4.
+type padLine struct {
+	on    [2]bool
+	voice [2]int8
+}
+
+// lines is a pattern's melody before it is voiced: the chord it stands on,
+// 0..3 as the generator draws it, and the lead's and pad's lines. The
+// generator draws them, memory (motif.go) repeats and varies them, and voice
+// turns whichever it is given into notes.
+type lines struct {
+	chord int
+	lead  leadLine
+	pad   padLine
+}
+
+// voice writes the lead's and pad's notes into a pattern.
+func (l *lines) voice(p *Params, out *[nTracks][rows]trackRow) {
+	chord := chordAt(*p, l.chord)
+	for k, row := range []int{0, 8} {
+		out[2][row] = trackRow{}
+		if l.pad.on[k] {
+			// Every other tone: a triad in seven tones. In five it is the
+			// open voicing pentatonic music uses: root, third and sixth in
+			// major pentatonic, a stack of fourths in minor.
+			out[2][row] = trackRow{chord + p.Scale[2*l.pad.voice[k]], 0.7 * trimGain(p.PadDB, p.MoodPadDB), 6, p.Palette.Pad}
+		}
+	}
+	g := 0.55 * leadGain(p.LeadName) * trimGain(p.LeadDB, p.MoodLeadDB)
+	for i := range rows {
+		out[3][i] = trackRow{}
+		if l.lead.on[i] {
+			out[3][i] = trackRow{chord + scaleTone(p.Scale, int(l.lead.deg[i])) + p.LeadLift, g, p.LeadGate, p.Palette.Lead}
+		}
+	}
+}
+
+// drawPattern is the generator: the pattern's drone, fifth, air and pulse as
+// notes, and its lead and pad as lines for voice. chordIdx chooses the chord,
+// 0..3, or leaves it to the pattern's own draw for -1. The draw is taken
+// either way, so the rest of the pattern draws the same numbers (motif.go's
+// chord cycles).
+func drawPattern(p Params, pat, chordIdx int) (out [nTracks][rows]trackRow, l lines) {
 	r := rng{p.Seed ^ uint64(pat)*0x9e3779b97f4a7c15 | 1}
 	// VI and iv are the tones two and four degrees below the root, which a
 	// five-note scale also has: in major pentatonic they are V and II.
@@ -1551,7 +1599,8 @@ func buildPatternsOn(p Params, pat, chordIdx int) [nTracks][rows]trackRow {
 	if chordIdx >= 0 {
 		k = chordIdx
 	}
-	chord := p.Root + []int{0, 0, scaleTone(p.Scale, -2), scaleTone(p.Scale, -4)}[k]
+	l.chord = k
+	chord := chordAt(p, k)
 
 	if p.DroneGain > 0.01 { // aurora has none; don't run a silent voice
 		out[0][0] = trackRow{chord - 12, p.DroneGain, rows, p.Palette.Drone}
@@ -1561,13 +1610,9 @@ func buildPatternsOn(p Params, pat, chordIdx int) [nTracks][rows]trackRow {
 		// thicken with depth, not brighten
 		out[1][0] = trackRow{chord + p.FifthOffset, p.FifthGain, rows, p.Palette.Fifth}
 	}
-	for _, row := range []int{0, 8} {
+	for k := range l.pad.on {
 		if r.f() < p.PadDensity {
-			// Every other tone: a triad in seven tones. In five it is the
-			// open voicing pentatonic music uses: root, third and sixth in
-			// major pentatonic, a stack of fourths in minor.
-			deg := []int{0, 2, 4}[r.n(3)]
-			out[2][row] = trackRow{chord + p.Scale[deg], 0.7 * trimGain(p.PadDB, p.MoodPadDB), 6, p.Palette.Pad}
+			l.pad.on[k], l.pad.voice[k] = true, int8(r.n(3))
 		}
 	}
 	// The lead starts an octave above the chord and walks between the
@@ -1579,13 +1624,13 @@ func buildPatternsOn(p Params, pat, chordIdx int) [nTracks][rows]trackRow {
 		if r.f() < p.LeadDensity {
 			deg += r.n(5) - 2
 			deg = max(3, min(deg, 2*n+3))
-			out[3][i] = trackRow{chord + scaleTone(p.Scale, deg) + p.LeadLift, 0.55 * leadGain(p.LeadName) * trimGain(p.LeadDB, p.MoodLeadDB), p.LeadGate, p.Palette.Lead}
+			l.lead.on[i], l.lead.deg[i] = true, int8(deg)
 		}
 	}
 	// Without a lead the walk is still drawn, so the pulse below draws the
 	// same numbers, but nothing strikes.
 	if p.LeadName == "" {
-		out[3] = [rows]trackRow{}
+		l.lead = leadLine{}
 	}
 	if pat%2 == 0 {
 		out[4][0] = trackRow{45, p.AirGain, 10, p.Palette.Air}
@@ -1610,7 +1655,7 @@ func buildPatternsOn(p Params, pat, chordIdx int) [nTracks][rows]trackRow {
 			}
 		}
 	}
-	return out
+	return out, l
 }
 
 // ---- synth: io.Reader producing 16-bit LE stereo ----

@@ -80,7 +80,7 @@ func TestFeelUnderTheArcSpike(t *testing.T) {
 			t.Logf("arc %s: %d felt notes, each on the same frame at the same gain as with the arc off", m.name, len(got))
 		}
 		// Feel moved mid-pattern, up and back down, with this part of the arc on
-		lanes(with(0, m.phrasing, m.memory), func(s *Synth) { s.SetParametersNow(with(0.9, m.phrasing, m.memory)) })
-		lanes(with(0.9, m.phrasing, m.memory), func(s *Synth) { s.SetParametersNow(with(0, m.phrasing, m.memory)) })
+		lanes(with(0, m.phrasing, m.memory), func(s *Synth) { s.SetParameters(with(0.9, m.phrasing, m.memory), AtOnce) })
+		lanes(with(0.9, m.phrasing, m.memory), func(s *Synth) { s.SetParameters(with(0, m.phrasing, m.memory), AtOnce) })
 	}
 }

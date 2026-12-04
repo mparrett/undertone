@@ -226,7 +226,7 @@ func TestReviseThemeIgnoredWithoutItsTheme(t *testing.T) {
 // A Rewind starts the theme over, which is a boundary for a waiting revision
 // of either kind, and counts its passes from 0 again.
 func TestRewindLandsAWaitingRevision(t *testing.T) {
-	for _, at := range []ThemeAt{AtNextGrid, AtNextLoop} {
+	for _, at := range []At{AtNextGrid, AtNextLoop} {
 		s := themeAtRow(t, tune(1, 2, ThenLoop), 1, 5)
 		toRow(t, s, 0) // into the second pass
 		s.ReviseTheme(tune(5, 2, ThenLoop), at)
@@ -242,7 +242,7 @@ func TestRewindLandsAWaitingRevision(t *testing.T) {
 
 // A revision of a theme staged in the same block lands on its first row.
 func TestReviseThemeBeforeItsFirstRow(t *testing.T) {
-	for _, at := range []ThemeAt{AtNextRow, AtNextGrid, AtNextLoop} {
+	for _, at := range []At{AtNextRow, AtNextGrid, AtNextLoop} {
 		p, _ := DeriveMood("village", 3, 2, 0)
 		s := NewSynth(p)
 		render(s, 5*s.samplesPerRow+77)
@@ -367,7 +367,7 @@ func TestReviseThemeAtTheNextGridToMoreGrids(t *testing.T) {
 // looked for a theme in a block and before it looks for revisions. The
 // revision then waits in its slot for the theme to start, and lands.
 func TestReviseThemeArrivingBeforeItsThemeStarts(t *testing.T) {
-	for _, at := range []ThemeAt{AtNextRow, AtNextLoop} {
+	for _, at := range []At{AtNextRow, AtNextLoop} {
 		p, _ := DeriveMood("village", 3, 2, 0)
 		s := NewSynth(p)
 		render(s, 5*s.samplesPerRow+77)

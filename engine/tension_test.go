@@ -91,7 +91,7 @@ func TestSetParametersAppliesAtPatternBoundary(t *testing.T) {
 	s.Read(buf)
 	before := s.params.BPM
 	next := DeriveDungeon(1, 3, 1)
-	s.SetParameters(next)
+	s.SetParameters(next, AtNextPattern)
 	if s.params.BPM != before {
 		t.Fatal("staged parameters must not apply mid-pattern")
 	}

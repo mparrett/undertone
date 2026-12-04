@@ -13,16 +13,16 @@ func rooted(p Params, root int) Params { p.Root = root; return p }
 func TestParameterChangesApplyInCallOrderAtStartup(t *testing.T) {
 	p := DeriveDungeon(7, 2, 0)
 	s := NewSynth(p)
-	s.SetParametersNow(rooted(p, 60))
-	s.SetParameters(rooted(p, 72))
+	s.SetParameters(rooted(p, 60), AtOnce)
+	s.SetParameters(rooted(p, 72), AtNextPattern)
 	render(s, 1)
 	if s.params.Root != 72 {
 		t.Errorf("now(60) then staged(72): root %d, want 72", s.params.Root)
 	}
 
 	s = NewSynth(p)
-	s.SetParameters(rooted(p, 72))
-	s.SetParametersNow(rooted(p, 60))
+	s.SetParameters(rooted(p, 72), AtNextPattern)
+	s.SetParameters(rooted(p, 60), AtOnce)
 	render(s, 1)
 	if s.params.Root != 60 || s.staged() != nil {
 		t.Errorf("staged(72) then now(60): root %d, staged %v; want 60 and none", s.params.Root, s.staged() != nil)
@@ -43,8 +43,8 @@ func TestOlderImmediateChangeDoesNotUndoBoundaryChange(t *testing.T) {
 	for s.row != 0 || s.rowLeft != 1 {
 		render(s, 1)
 	}
-	s.SetParametersNow(rooted(p, 60))
-	s.SetParameters(rooted(p, 72))
+	s.SetParameters(rooted(p, 60), AtOnce)
+	s.SetParameters(rooted(p, 72), AtNextPattern)
 	render(s, 1+nowBlock)
 	if s.params.Root != 72 {
 		t.Errorf("root %d after the boundary, want the newer staged 72", s.params.Root)
@@ -60,8 +60,8 @@ func TestReplacedStagedChangeSkipsBoundary(t *testing.T) {
 	for s.row != 0 || s.rowLeft != 1 || (s.nframe+1)%nowBlock == 0 {
 		render(s, 1)
 	}
-	s.SetParameters(rooted(p, 72))
-	s.SetParametersNow(rooted(p, 60))
+	s.SetParameters(rooted(p, 72), AtNextPattern)
+	s.SetParameters(rooted(p, 60), AtOnce)
 	for range nowBlock {
 		render(s, 1)
 		if s.params.Root == 72 {
@@ -80,11 +80,11 @@ func TestDegreeFollowsNewestParameterChange(t *testing.T) {
 	p := DeriveDungeon(7, 2, 0)
 	s := NewSynth(rooted(p, 60))
 	render(s, 1)
-	s.SetParameters(rooted(p, 61))
+	s.SetParameters(rooted(p, 61), AtNextPattern)
 	if got := s.resolveDegree(0, 0); got != 61 {
 		t.Errorf("staged 61: degree 0 = %d, want 61", got)
 	}
-	s.SetParametersNow(rooted(p, 62))
+	s.SetParameters(rooted(p, 62), AtOnce)
 	if got := s.resolveDegree(0, 0); got != 62 {
 		t.Errorf("immediate 62 before render: degree 0 = %d, want 62", got)
 	}
@@ -103,8 +103,8 @@ func TestCallerScaleEditsDoNotReachSynth(t *testing.T) {
 		fn   func(*Synth, Params)
 	}{
 		{"NewSynth", nil},
-		{"SetParameters", (*Synth).SetParameters},
-		{"SetParametersNow", (*Synth).SetParametersNow},
+		{"SetParameters at the next pattern", func(s *Synth, p Params) { s.SetParameters(p, AtNextPattern) }},
+		{"SetParameters at once", func(s *Synth, p Params) { s.SetParameters(p, AtOnce) }},
 	} {
 		p := DeriveDungeon(7, 2, 0)
 		s := NewSynth(DeriveDungeon(7, 2, 0))

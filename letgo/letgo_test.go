@@ -95,9 +95,9 @@ func TestAudioTriggerReachesTheEngine(t *testing.T) {
 }
 
 // set-parameters-now merges like set-parameters and reaches the engine as
-// SetParametersNow: what plays is what a synth given the merged params at once
+// An AtOnce change: what plays is what a synth given the merged params at once
 // plays.
-func TestSetParametersNowReachesTheEngineAtOnce(t *testing.T) {
+func TestAtOnceReachesTheEngineAtOnce(t *testing.T) {
 	base := engine.DeriveDungeon(7, 2, 0)
 	m := NewMusic(base)
 	SetMusic(m)
@@ -118,19 +118,19 @@ func TestSetParametersNowReachesTheEngineAtOnce(t *testing.T) {
 	if got := m.Params(); got.BPM != 80 || got.Root != base.Root {
 		t.Fatalf("bpm %v root %v: want 80 and the root kept, as set-parameters merges", got.BPM, got.Root)
 	}
-	ref.SetParametersNow(m.Params())
+	ref.SetParameters(m.Params(), engine.AtOnce)
 	got, want := make([]byte, 4*4096), make([]byte, 4*4096)
 	m.synth.Read(got)
 	ref.Read(want)
 	if !bytes.Equal(got, want) {
-		t.Error("set-parameters-now did not play as SetParametersNow with the merged params")
+		t.Error("set-parameters-now did not play as an AtOnce change with the merged params")
 	}
 }
 
 // A set-parameters-now sent while music-start waits for the output, as for a
 // browser's unlocking tap, is still heard at once when the music starts, not
 // at the first boundary.
-func TestSetParametersNowDuringStartIsHeardAtOnce(t *testing.T) {
+func TestAtOnceDuringStartIsHeardAtOnce(t *testing.T) {
 	base := engine.DeriveDungeon(7, 2, 0)
 	m := NewMusic(base)
 	SetMusic(m)
@@ -149,7 +149,7 @@ func TestSetParametersNowDuringStartIsHeardAtOnce(t *testing.T) {
 	defer m.Stop()
 	ref := engine.NewSynth(base)
 	ref.Read(lead)
-	ref.SetParametersNow(m.Params())
+	ref.SetParameters(m.Params(), engine.AtOnce)
 	got, want := make([]byte, 4*4096), make([]byte, 4*4096)
 	m.synth.Read(got)
 	ref.Read(want)

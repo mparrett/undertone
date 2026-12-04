@@ -174,7 +174,7 @@ func main() {
 		// staged: the synth takes it at the next pattern boundary
 		t := from + (to-from)*float64(done)/float64(total)
 		if from != to {
-			s.SetParameters(params(t))
+			s.SetParameters(params(t), engine.AtNextPattern)
 		}
 		if _, err := io.ReadFull(s, pcm[done*4:(done+n)*4]); err != nil {
 			fmt.Fprintln(os.Stderr, err)

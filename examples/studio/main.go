@@ -354,7 +354,7 @@ func main() {
 			for _, l := range r.Muted {
 				p.Mute |= layers[l]
 			}
-			syn.SetParametersNow(p)
+			syn.SetParameters(p, engine.AtOnce)
 			gain = 1
 			if r.MusicGain != nil {
 				gain = *r.MusicGain

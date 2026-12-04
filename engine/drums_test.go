@@ -281,9 +281,9 @@ func TestDrumStrikeIsFresh(t *testing.T) {
 	}
 }
 
-// SetParametersNow switches the drums at once, as it does swing,
+// An AtOnce change switches the drums at once, as it does swing,
 // rather than leaving the old groove playing out its pattern.
-func TestSetParametersNowSwitchesDrums(t *testing.T) {
+func TestAtOnceSwitchesDrums(t *testing.T) {
 	village, _ := bareMood("village", 7, 5, 0)
 	aurora, _ := bareMood("aurora", 7, 1, 0)
 	hits := func(s *Synth) bool {
@@ -303,7 +303,7 @@ func TestSetParametersNowSwitchesDrums(t *testing.T) {
 	}{{"village -> aurora", village, aurora, false}, {"aurora -> village", aurora, village, true}} {
 		s := NewSynth(c.from)
 		s.Read(make([]byte, 4*s.samplesPerRow*3))
-		s.SetParametersNow(c.to)
+		s.SetParameters(c.to, AtOnce)
 		s.Read(make([]byte, 4*s.samplesPerRow))
 		if s.pat != 0 {
 			t.Fatalf("crossed into pattern %d; the test needs the switch mid-pattern", s.pat)
@@ -661,7 +661,7 @@ func TestFlamGraceSurvivesATempoChange(t *testing.T) {
 		}
 		q := p
 		q.BPM, q.DrumGain = p.BPM*c.factor, 0.9 // the new gain tells its strikes apart
-		s.SetParametersNow(q)
+		s.SetParameters(q, AtOnce)
 		_, gain := strikes(s, 0, int(float64(s.rowLeft)/c.factor)+2)
 		if len(gain) != len(c.want) {
 			t.Errorf("%s: struck at gains %v, want %v", c.name, gain, c.want)
@@ -710,7 +710,7 @@ func TestThemeLeadInSurvivesATempoChange(t *testing.T) {
 	q := p
 	q.BPM *= 2
 	s.PlayTheme(&Theme{Grids: []Grid{{Drums: [DrumLanes]string{"g"}}}})
-	s.SetParametersNow(q)
+	s.SetParameters(q, AtOnce)
 	_, gain := strikes(s, 0, nowBlock+s.samplesPerRow)
 	if len(gain) < 2 || math.Abs(gain[0]-flamGrace*gain[1]) > 1e-12 || math.Abs(gain[1]-gridDrumGain*0.7) > 1e-12 {
 		t.Errorf("theme start under a tempo change struck at gains %v; want a grace, then the hit", gain)

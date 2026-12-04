@@ -405,7 +405,7 @@ type motifState struct {
 	chord int // its chord
 	fresh bool
 	// what this slot's lines were before this pattern changed them, so a
-	// mid-pattern SetParametersNow reshapes the same pattern from the same start
+	// mid-pattern AtOnce change reshapes the same pattern from the same start
 	prevLead leadLine
 	// the slot's wrote as the pattern began, so a mid-pattern redo sees the
 	// same change in the grid's lead that the boundary saw
@@ -460,7 +460,7 @@ func (s *Synth) generatedLead(pat, row int) {
 	copy(s.pats[trackLead][row:], pats[trackLead][row:])
 }
 
-// motifNow redoes the pattern for a SetParametersNow mid-pattern. New
+// motifNow redoes the pattern for an AtOnce change mid-pattern. New
 // phrasing or memory values are taken at once; turning either on or off
 // waits for the boundary, where the arc starts afresh.
 func (s *Synth) motifNow(pat, row int) {

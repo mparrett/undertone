@@ -497,7 +497,7 @@ func TestMoodTemperamentDefault(t *testing.T) {
 	}
 }
 
-// A host may take phrasing or memory away mid-pattern with SetParametersNow;
+// A host may take phrasing or memory away mid-pattern with an AtOnce change;
 // the motif keeps what the last boundary saw until the next, so the rest of
 // the pattern must play without what was taken, not dereference it.
 func TestTakenAwayMidPattern(t *testing.T) {
@@ -510,9 +510,9 @@ func TestTakenAwayMidPattern(t *testing.T) {
 		s := NewSynth(p)
 		for range 120 {
 			render(s, SampleRate)
-			s.SetParametersNow(q)
+			s.SetParameters(q, AtOnce)
 			render(s, SampleRate/4)
-			s.SetParametersNow(p)
+			s.SetParameters(p, AtOnce)
 		}
 	}
 }

@@ -122,7 +122,7 @@ func TestMemoryStartsOverFromAnEditedLead(t *testing.T) {
 	}
 }
 
-// A SetParametersNow in the first pattern after a shaped lead is edited
+// An AtOnce change in the first pattern after a shaped lead is edited
 // redoes the pattern, and must decide as the boundary did: the new line.
 func TestEditedLeadSurvivesAMidPatternChange(t *testing.T) {
 	// several seeds: what memory does with a pattern is a draw
@@ -150,7 +150,7 @@ func editedLeadSurvives(t *testing.T, seed uint64) {
 	// a real change, so the pattern is redone
 	p, _ = DeriveMood("overworld", seed, 1, 0.5)
 	p.NoPhrasing, p.Memory = true, &restless
-	s.SetParametersNow(p)
+	s.SetParameters(p, AtOnce)
 	playedRMS(s, 0.05*pattern)
 	_, cursor, _ := s.NoteEvents(0, nil)
 	playedRMS(s, 0.7*pattern) // the rest of that pattern

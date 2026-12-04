@@ -403,8 +403,8 @@ func main() {
 		}),
 		"setParams": js.FuncOf(func(_ js.Value, a []js.Value) any {
 			if json.Unmarshal([]byte(a[0].String()), &cur) == nil {
-				syn.SetParametersNow(derive(cur))
-				aud.syn.SetParametersNow(derive(cur))
+				syn.SetParameters(derive(cur), engine.AtOnce)
+				aud.syn.SetParameters(derive(cur), engine.AtOnce)
 			}
 			return nil
 		}),

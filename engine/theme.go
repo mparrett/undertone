@@ -4,7 +4,7 @@ import "sync/atomic"
 
 // Theme is authored music: grids played in order, one per pattern (two bars
 // each), then Then. A theme is written in scale degrees, so it plays in
-// whatever key and tempo the params set; set them with SetParametersNow
+// whatever key and tempo the params set; set them with SetParameters, AtOnce,
 // alongside PlayTheme. Its degrees count the tones of the scale playing, so
 // the same theme climbs about 1.6 octaves over 8 degrees in a five-note mood.
 type Theme struct {
@@ -85,25 +85,33 @@ type themeCmd struct {
 	gen int64
 }
 
-// ThemeAt is when a ReviseTheme lands.
-type ThemeAt int
+// At is when a change may land: the boundary a caller asks the synth to wait
+// for. A call honours the ones that make sense for what it changes and
+// bounds the rest to the nearest later one it has, always the same way
+// (SetParameters says which in its Landing).
+type At int
 
 const (
 	// AtNextRow lands on the next row to step, as a SetGrid does: for an
 	// editor, where a change is heard the next time the playhead passes it.
-	AtNextRow ThemeAt = iota
+	AtNextRow At = iota
 	// AtNextGrid lands as the next grid starts.
 	AtNextGrid
 	// AtNextLoop lands as a ThenLoop theme next starts over: for a variation
 	// made ready during one pass and played on the next.
 	AtNextLoop
+	// AtNextPattern lands as the next pattern starts.
+	AtNextPattern
+	// AtOnce lands within a block, a few ms: the rest of what is playing is
+	// redone from the change.
+	AtOnce
 )
 
 // reviseCmd carries a ReviseTheme call to the audio thread; gen is the theme
 // it was meant for, the last PlayTheme before it.
 type reviseCmd struct {
 	t   *Theme
-	at  ThemeAt
+	at  At
 	gen int64
 }
 
@@ -147,9 +155,17 @@ func (s *Synth) PlayTheme(t *Theme) {
 // ReviseTheme applies to the theme started by the last PlayTheme before it,
 // and is ignored if that one has finished, or if t is nil or has no grids.
 // Safe to call from any goroutine.
-func (s *Synth) ReviseTheme(t *Theme, at ThemeAt) {
+func (s *Synth) ReviseTheme(t *Theme, at At) {
 	if t == nil || len(t.Grids) == 0 {
 		return
+	}
+	// a theme's own boundaries: its next row is as soon as it changes, and
+	// each of its grids is a pattern
+	switch at {
+	case AtOnce:
+		at = AtNextRow
+	case AtNextPattern:
+		at = AtNextGrid
 	}
 	c := &reviseCmd{
 		copyTheme(t), at, s.themeGen.Load(),

@@ -109,7 +109,7 @@ func (m *Music) Params() engine.Params {
 // a :bass that names no lead instrument the third.
 //
 // With now, the change is heard within a block rather than at the next
-// pattern boundary (engine.Synth.SetParametersNow).
+// pattern boundary (engine.AtOnce).
 func (m *Music) setParameters(v vm.Value, now bool) (vm.Value, error) {
 	lgm, ok := v.(*vm.PersistentMap)
 	if !ok {
@@ -129,9 +129,9 @@ func (m *Music) setParameters(v vm.Value, now bool) (vm.Value, error) {
 	case m.synth == nil:
 		m.nowWaiting = m.nowWaiting || now && m.starting
 	case now:
-		m.synth.SetParametersNow(m.params)
+		m.synth.SetParameters(m.params, engine.AtOnce)
 	default:
-		m.synth.SetParameters(m.params)
+		m.synth.SetParameters(m.params, engine.AtNextPattern)
 	}
 	return vm.NIL, nil
 }
@@ -441,9 +441,9 @@ func (m *Music) start(open func(io.Reader) (output, error)) vm.Value {
 	// undertone/position would report it pending for the whole first pattern.
 	switch {
 	case waited:
-		m.synth.SetParametersNow(m.params)
+		m.synth.SetParameters(m.params, engine.AtOnce)
 	case m.paramsGen != gen:
-		m.synth.SetParameters(m.params)
+		m.synth.SetParameters(m.params, engine.AtNextPattern)
 	}
 	// A play-theme during the wait replaces the one the synth opened with.
 	if m.theme != opening {
@@ -1115,6 +1115,6 @@ func (m *Music) SetParams(p engine.Params) {
 	m.params = p
 	m.paramsGen++
 	if m.synth != nil {
-		m.synth.SetParameters(p)
+		m.synth.SetParameters(p, engine.AtNextPattern)
 	}
 }

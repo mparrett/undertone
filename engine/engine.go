@@ -1256,7 +1256,7 @@ type Params struct {
 	// not gains, so that 0, the value of every caller that never sets one,
 	// plays exactly as before. They scale each note as it is struck rather
 	// than a voice at the mix, because the grid bass once played on the
-	// fifth's voice; SetParametersNow fades notes already sounding to the new
+	// fifth's voice; an AtOnce change fades notes already sounding to the new
 	// level.
 	LeadDB, PadDB, BassDB float64
 	// Feel plays authored notes, a grid's or a theme's lead and bass, less
@@ -1754,7 +1754,7 @@ type Synth struct {
 	reviseNow, reviseLater atomic.Pointer[reviseCmd]
 	revise                 *reviseCmd
 	silent                 bool
-	now                    atomic.Pointer[paramCmd] // staged for the next block (SetParametersNow)
+	now                    atomic.Pointer[paramCmd] // staged for the next block (AtOnce)
 	nframe                 int64                    // frames rendered, synthesis-side
 	frames                 atomic.Int64             // nframe as of the end of the last Read
 	rowLog                 rowLog
@@ -1774,6 +1774,10 @@ type Synth struct {
 	// the frame a Read ended inside: its last partN bytes are still unread
 	part  [4]byte
 	partN int
+
+	// sweep counts the boundary mailbox being emptied, twice each time, and
+	// swept is the pattern after the last boundary to do so (SetParameters)
+	sweep, swept atomic.Int64
 }
 
 // level is a mixer bus's gain. The caller sets a target from any goroutine;
@@ -1982,18 +1986,64 @@ func (s *Synth) SetSfxGain(g float64) { s.sfxLevel.set(g) }
 // GlideSfxGain is SetSfxGain over the given seconds.
 func (s *Synth) GlideSfxGain(g, seconds float64) { s.sfxLevel.glide(g, seconds) }
 
-// SetParameters stages a new parameter map; it takes effect at the next
-// pattern boundary (the undertone/set-parameters contract).
-func (s *Synth) SetParameters(p Params) { s.publish(&s.next, p) }
+// Landing is where a change will land, as the synth planned it when asked.
+type Landing struct {
+	// Pattern and Row are the first row to play the change, in Position's
+	// count.
+	Pattern, Row int
+	// At is the boundary it waits for: the one asked for, unless Bounded.
+	At At
+	// Bounded is whether the request was moved to a later boundary, the
+	// change having none of the kind asked for.
+	Bounded bool
+}
 
-// SetParametersNow applies p within nowBlock frames instead of at the next
-// pattern: for an editor, or a game switching scenes, where a mood change
-// should be heard at once. The rest of the pattern is redrawn from p, and
-// each track moves to the note p would be sounding by now, fading over
-// fadeFrames so the switch does not click. A change SetParameters staged
-// for the boundary is dropped, since p is newer and complete: otherwise it
-// would land at the boundary and undo p. Safe to call from any goroutine.
-func (s *Synth) SetParametersNow(p Params) { s.publish(&s.now, p) }
+// SetParameters changes the parameters, landing at the boundary asked for,
+// and says where that is. Safe to call from any goroutine.
+//
+// AtNextPattern takes effect as the next pattern starts (the
+// undertone/set-parameters contract). Parameters have no boundary between a
+// pattern's and at once, so AtNextRow, AtNextGrid and AtNextLoop are bounded
+// to AtNextPattern.
+//
+// AtOnce applies p within nowBlock frames: for an editor, or a game
+// switching scenes, where a mood change should be heard at once. The rest of
+// the pattern is redrawn from p, and each track moves to the note p would be
+// sounding by now, fading over fadeFrames so the switch does not click. A
+// change staged for the boundary is dropped, since p is newer and complete:
+// otherwise it would land at the boundary and undo p.
+//
+// The Landing is the plan as of the call. A newer change replaces one still
+// waiting, which then never lands. A Rewind or a theme starting cuts the
+// pattern short, so the change lands sooner, on the pattern the Landing
+// named. AtOnce's is the row sounding as of the call, which the block's few
+// ms may carry into the next.
+func (s *Synth) SetParameters(p Params, at At) Landing {
+	if at == AtOnce {
+		pos, _ := s.Position()
+		s.publish(&s.now, p)
+		return Landing{Pattern: pos.Pattern, Row: pos.Row, At: AtOnce}
+	}
+	l := Landing{At: AtNextPattern, Bounded: at != AtNextPattern}
+	c := s.publish(&s.next, p)
+	for {
+		// odd while the audio thread is taking what waits at a boundary:
+		// whether it found this change is not yet known
+		v := s.sweep.Load()
+		if v&1 != 0 {
+			continue
+		}
+		// the audio thread, taking it at a boundary, says which pattern
+		if n := c.landed.Load(); n != 0 {
+			l.Pattern = int(n - 1)
+			return l
+		}
+		l.Pattern = int(s.swept.Load()) // the pattern after the last boundary taken
+		if s.sweep.Load() == v {
+			return l
+		}
+	}
+}
 
 // paramCmd is one parameter change. The two mailboxes are separate, so seq
 // is what orders changes across them: the audio thread applies a change only
@@ -2002,21 +2052,23 @@ func (s *Synth) SetParametersNow(p Params) { s.publish(&s.now, p) }
 type paramCmd struct {
 	p   Params // sanitized, and owning its scale
 	seq uint64
+	// the pattern a boundary change landed on, plus one; 0 until it does
+	landed atomic.Int64
 }
 
 // publish stores p in slot unless a concurrent producer has already put a
 // newer change there. The copy and sanitizing happen here, on the caller's
 // goroutine, so the audio thread neither allocates for them nor shares a
 // slice the caller may go on editing.
-func (s *Synth) publish(slot *atomic.Pointer[paramCmd], p Params) {
+func (s *Synth) publish(slot *atomic.Pointer[paramCmd], p Params) *paramCmd {
 	c := &paramCmd{p: p.owned(), seq: s.paramSeq.Add(1)}
 	for {
 		old := slot.Load()
 		if old != nil && old.seq > c.seq {
-			return
+			return c
 		}
 		if slot.CompareAndSwap(old, c) {
-			return
+			return c
 		}
 	}
 }
@@ -2130,7 +2182,7 @@ func rotate(a []float64, k int) {
 	slices.Reverse(a)
 }
 
-// nowBlock is how often, in frames, the synth looks for a SetParametersNow:
+// nowBlock is how often, in frames, the synth looks for an AtOnce change:
 // about 3 ms, well inside one output buffer.
 const nowBlock = 128
 
@@ -2216,7 +2268,18 @@ func (s *Synth) step() {
 	s.cut = false
 	if s.row == 0 {
 		s.advanceTheme()
-		if c := s.next.Swap(nil); c != nil && s.landsAtBoundary(c) {
+		// sweep is odd from before the mailbox is emptied until the change
+		// taken, if any, knows its pattern: SetParameters answers from one
+		// side of that or the other, never from inside
+		s.sweep.Add(1)
+		c := s.next.Swap(nil)
+		lands := c != nil && s.landsAtBoundary(c)
+		if lands {
+			c.landed.Store(int64(s.pat) + 1)
+		}
+		s.swept.Store(int64(s.pat) + 1)
+		s.sweep.Add(1)
+		if lands {
 			s.apply(c)
 		}
 		s.touch, s.lateBy = [2][rows]touch{}, [2][rows]int{}

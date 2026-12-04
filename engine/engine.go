@@ -2505,6 +2505,20 @@ func writeWAV(path string, src io.Reader, frames int64) error {
 	return nil
 }
 
+// resolve settles the settings that come in layers, by one rule: the host's
+// where the host set one, else the mood's, and the host's off switch over
+// both. It is the one place the layers meet. After it Phrasing and Memory
+// are what plays, and nothing downstream reads the mood's copies or the
+// switches. (The trims are the other layered pair; they add, in trimGain.)
+func (p *Params) resolve() {
+	if p.Phrasing == nil && !p.NoPhrasing {
+		p.Phrasing = p.MoodPhrasing
+	}
+	if p.Memory == nil && !p.NoMemory {
+		p.Memory = p.MoodMemory
+	}
+}
+
 // sanitized makes p safe to play. Parameters arrive from lg code and pages,
 // and a bad one used to panic the synth (a scale under 5 notes indexes past
 // its end in the pad; a bpm of zero or NaN makes rows infinitely long), which
@@ -2559,12 +2573,7 @@ func (p Params) sanitized() Params {
 		p.Open = 0
 	}
 	p.Open = max(-1, min(p.Open, 1))
-	if p.Phrasing == nil && !p.NoPhrasing {
-		p.Phrasing = p.MoodPhrasing
-	}
-	if p.Memory == nil && !p.NoMemory {
-		p.Memory = p.MoodMemory
-	}
+	p.resolve()
 	if m := p.Memory; m != nil {
 		// a copy, so a caller's Memory is never changed under it
 		c := *m

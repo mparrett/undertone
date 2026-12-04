@@ -318,29 +318,30 @@ func (s *Synth) playingGrid() *Grid {
 }
 
 // writing is what the arc reads of the written layer at a pattern's
-// boundary: whether a grid owns the pattern, which grid of how many, and
-// whether they loop.
+// boundary: whether the pattern's lead is one a grid wrote for memory to
+// shape, which grid of how many the pattern plays, whether they loop, and
+// whether EndTheme ends them with this pattern.
 type writing struct {
-	owned bool
+	lead  bool
 	at, n int
 	loops bool
+	ends  bool
 }
 
 // passStarts and passEnds are whether this pattern begins or ends a pass
 // through a looping theme. Anything else has no pass to wait for.
 func (w writing) passStarts() bool { return !w.loops || w.at == 0 }
-func (w writing) passEnds() bool   { return !w.loops || w.at == w.n-1 }
+func (w writing) passEnds() bool   { return !w.loops || w.at == w.n-1 || w.ends }
 
 // writing is what is written for the pattern starting now. It runs once
 // advanceTheme has.
 func (s *Synth) writing() writing {
-	switch {
-	case s.theme != nil:
-		return writing{true, s.themeAt, len(s.theme.Grids), s.theme.Then == ThenLoop}
-	case s.silent:
-		return writing{}
+	w := writing{lead: s.shapedLead() != nil}
+	if s.theme != nil {
+		w.at, w.n, w.loops = s.themeAt, len(s.theme.Grids), s.theme.Then == ThenLoop
+		w.ends = s.themeEnds && s.themeEndAt <= (s.pat+1)*rows
 	}
-	return writing{owned: s.grid.Load() != nil}
+	return w
 }
 
 // advanceTheme moves to the next grid as a pattern starts, so the last grid

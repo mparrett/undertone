@@ -666,8 +666,9 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 		m.chord = chordDraw(*p, pat) // the generator's own
 	}
 	m.fresh = !m.have[m.slot]
+	// a lead the generator draws under a grid is still its slot's
 	m.line = m.slot
-	if w.owned {
+	if w.lead {
 		m.line = w.at % maxLines
 	}
 	m.prevLead, m.prevPad = m.leads[m.line], m.pads[m.slot]
@@ -773,7 +774,7 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 	m.leads[n], m.pads[k], m.wrote[n] = m.prevLead, m.prevPad, m.prevWrote
 	switch {
 	case fresh || m.fresh:
-		m.lastLead, m.lastPad = "repeat", "fresh"
+		m.lastLead, m.lastPad = "repeat", "repeat"
 		if fresh {
 			m.leads[n], m.wrote[n] = drawn.lead, leadLine{}
 			if written != nil {
@@ -783,6 +784,7 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 		}
 		if m.fresh {
 			m.pads[k] = drawn.pad
+			m.lastPad = "fresh"
 		}
 		m.have[k] = true
 		// a slot's first statement is its home line, so a return brings back

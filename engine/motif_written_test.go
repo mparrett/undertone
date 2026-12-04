@@ -287,3 +287,41 @@ func TestMemoryKeepsAWrittenLeadByItsGrid(t *testing.T) {
 		}
 	}
 }
+
+// A grid that does not let its lead be shaped leaves memory's lines for the
+// generator where they were, a slot each: with the grid gone, every slot of
+// the cycle has a lead to play.
+func TestAnUnshapedGridLeavesTheGeneratorsLines(t *testing.T) {
+	p, _ := DeriveMood("overworld", 7, 1, 0.2)
+	mem := NewMemory(0.2)
+	p.NoPhrasing, p.Memory = true, &mem
+	s := NewSynth(p)
+	g := Grid{Bed: true}
+	g.Lead[0] = 1
+	s.SetGrid(&g)
+	pattern := float64(rows*s.samplesPerRow) / SampleRate
+	playedRMS(s, 8*pattern)
+	s.SetGrid(nil)
+	playedRMS(s, 1.5*pattern) // past the pattern the grid left part-way
+	m := &s.motif
+	for range 2 * maxProg {
+		playedRMS(s, pattern)
+		if m.line != m.slot {
+			t.Fatalf("the generator's lead is kept at line %d, not its slot %d", m.line, m.slot)
+		}
+		if m.leads[m.line].count() == 0 {
+			t.Errorf("slot %d of %d has no lead once the grid is gone", m.slot, m.nProg)
+		}
+	}
+}
+
+// A looping theme that EndTheme ends part-way through a pass still gets its
+// fill: the pattern it ends with counts as the pass's last.
+func TestWritingEndsWithEndTheme(t *testing.T) {
+	if w := (writing{loops: true, at: 1, n: 4}); w.passEnds() {
+		t.Error("the second grid of four ended a pass")
+	}
+	if w := (writing{loops: true, at: 1, n: 4, ends: true}); !w.passEnds() {
+		t.Error("the pattern EndTheme ends the theme with did not end a pass")
+	}
+}

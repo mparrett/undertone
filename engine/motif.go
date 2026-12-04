@@ -465,9 +465,13 @@ func (s *Synth) generatedLead(pat, row int) {
 // waits for the boundary, where the arc starts afresh.
 func (s *Synth) motifNow(pat, row int) {
 	m := &s.motif
-	was := *m
-	if phr, mem := m.take(&s.params); phr != m.phr || mem != m.mem {
-		m.ph, m.me = was.ph, was.me
+	ph, me := m.ph, m.me
+	phr, mem := m.take(&s.params)
+	if phr != m.phr {
+		m.ph = ph
+	}
+	if mem != m.mem {
+		m.me = me
 	}
 	s.motifBuild(pat)
 	s.pushShade(row)
@@ -567,9 +571,14 @@ func (x *mixShade) run(l, r *float64, b *sends) {
 		}
 	}
 	x.tick++
-	x.lpL += (*l - x.lpL) * x.a
-	x.lpR += (*r - x.lpR) * x.a
-	*l, *r = x.lpL, x.lpR
+	if x.a == 1 {
+		// no lowpass: the filter's own sum would round, so pass it as it is
+		x.lpL, x.lpR = *l, *r
+	} else {
+		x.lpL += (*l - x.lpL) * x.a
+		x.lpR += (*r - x.lpR) * x.a
+		*l, *r = x.lpL, x.lpR
+	}
 	if x.wash > 0 {
 		b.verb += (*l + *r) * 0.5 * x.wash
 	} else {
@@ -1141,7 +1150,8 @@ type MotifState struct {
 
 // MotifTrace reports where the arc is and what the last boundary did to the
 // lead and pad lines. Under the identity phrasing, with or without memory, it
-// is phrase 0 in a hold. It reads the audio thread's state unsynchronised and
+// is phrase 0 in a hold, and the chord and tension are reported whether or
+// not either is set. It reads the audio thread's state unsynchronised and
 // allocates: for an offline render that calls it between Reads, not for a
 // live host.
 func (s *Synth) MotifTrace() MotifState {

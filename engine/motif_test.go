@@ -98,9 +98,8 @@ func motifPattern(m *motifState, p *Params, pat int) ([nTracks][rows]trackRow, [
 	drums := buildDrums(sp, pat)
 	m.reshape(&sp, pat, &l)
 	l.voice(&sp, &pats)
-	m.applyArc(&sp, &pats, &drums)
-	if m.fill {
-		fill(&sp, &drums)
+	for row := range rows {
+		m.arcRow(&sp, row, 0, &pats, &drums)
 	}
 	return pats, drums
 }
@@ -299,6 +298,9 @@ func TestPhrasingKeepsChordsAndLines(t *testing.T) {
 			for tr := range nTracks {
 				for i := range rows {
 					g, w := got[tr][i].note, want[tr][i].note
+					if tr == trackLead && w != 0 {
+						w += 12 * m.to.Lift // the section's register, which the arc gives the row
+					}
 					switch {
 					case g == w && g != 0:
 						kept++

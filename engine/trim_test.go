@@ -50,8 +50,8 @@ func TestTrimsScaleOnlyTheirLayer(t *testing.T) {
 	g.Lead[0], g.Bass[0] = 3, 1
 	sa, sb := NewSynth(p), NewSynth(tp)
 	sa.pats, sb.pats = buildPatterns(p, 0), buildPatterns(tp, 0)
-	sa.applyGrid(&g, 0)
-	sb.applyGrid(&g, 0)
+	sa.applyGridAt(&g, sa.pat, 0)
+	sb.applyGridAt(&g, sb.pat, 0)
 	scale[trackBass] = dbGain(-9)
 	check("theme row 0", sa.pats, sb.pats, scale)
 	if sa.pats[trackBass][0].gain != gridBassGain || sa.pats[trackLead][0].gain == 0 {
@@ -104,8 +104,8 @@ func TestMoodTrimsAddToGameTrims(t *testing.T) {
 	g.Lead[0] = 3
 	sa, sb := NewSynth(both), NewSynth(one)
 	sa.pats, sb.pats = buildPatterns(both, 0), buildPatterns(one, 0)
-	sa.applyGrid(&g, 0)
-	sb.applyGrid(&g, 0)
+	sa.applyGridAt(&g, sa.pat, 0)
+	sb.applyGridAt(&g, sb.pat, 0)
 	same("theme row 0", sa.pats, sb.pats)
 	if g := trimGain(12, 12); g != dbGain(12) {
 		t.Errorf("trimGain(12, 12) = %v, want +12 dB's %v", g, dbGain(12))

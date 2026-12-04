@@ -2146,10 +2146,8 @@ func (s *Synth) applyNow(c *paramCmd) {
 		s.drums = buildDrums(s.params, pat)
 	}
 	s.touch, s.lateBy = [2][rows]touch{}, [2][rows]int{}
-	if g := s.playingGrid(); g != nil {
-		for r := 0; r <= row; r++ {
-			s.applyGridAt(g, pat, r)
-		}
+	for r := 0; r <= row; r++ {
+		s.finishRow(pat, r)
 	}
 	s.redrawLate()
 	for t := range s.voices {
@@ -2218,9 +2216,7 @@ func (s *Synth) step() {
 	if s.params.motifOn() {
 		s.motifRow()
 	}
-	if g := s.playingGrid(); g != nil {
-		s.applyGrid(g, s.row)
-	}
+	s.finishRow(s.pat, s.row)
 	s.rowLog.add(s.nframe, s.row, s.pat, s.themeWord(), s.pat*rows+s.row-s.runFrom)
 	s.stepRow, s.stepPat = s.row, s.pat
 	s.stepDrums()

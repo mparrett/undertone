@@ -149,19 +149,16 @@ var gridBassVoiceGain = map[string]float64{
 	"bell": 0.52, "chime": 0.59, "clang": 1.14, "kalimba": 1.28, "reed": 1.08, "pluck": gridBassGain,
 }
 
-// applyGrid overwrites this row of the generated pattern with the grid's.
-func (s *Synth) applyGrid(g *Grid, row int) { s.applyGridAt(g, s.pat, row) }
-
-// applyGridAt is applyGrid for a row of pattern pat, which applyNow redraws
-// after the sequencer has moved on to the next: a chance step and a note's
-// touch are drawn by where they fall in the run, so they must be told.
+// applyGridAt overwrites a row of the generated pattern with the grid's. It
+// is told the pattern, which applyNow redraws after the sequencer has moved
+// on to the next: a chance step and a note's touch are drawn by where they
+// fall in the run.
 func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 	p := s.params
 	lead, bass := GridBases(p)
-	for _, t := range []int{0, trackFifth, 2, 4} {
+	for _, t := range bedTracks {
 		if g.Bed {
-			s.pats[t][row].gain *= gridBedScale
-			continue
+			continue // finishRow sets its level, after the arc
 		}
 		s.pats[t][row] = trackRow{}
 		// a held drone or pad from before the bed went off, at whatever row
@@ -196,8 +193,30 @@ func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 	if g.Pulse[row] {
 		s.pats[trackPulse][row] = trackRow{bass - 12, gridPulseGain, 1, p.Palette.Pulse}
 	}
-	if p.ArcLanes {
-		s.arcGridRow(row)
+}
+
+// gridLayers are the layers a grid writes itself.
+const gridLayers = LayerLead | LayerBass | LayerPulse | LayerDrums
+
+// finishRow completes row of pat, which the generator has drawn: a grid
+// writes its lanes over it, and the arc then shapes whatever is there. A
+// grid's lanes play as written unless Params.ArcLanes hands them to the arc.
+func (s *Synth) finishRow(pat, row int) {
+	g := s.playingGrid()
+	var asWritten Layers
+	if g != nil {
+		s.applyGridAt(g, pat, row)
+		if !s.params.ArcLanes {
+			asWritten = gridLayers
+		}
+	}
+	if s.params.motifOn() {
+		s.motif.arcRow(&s.params, row, asWritten, &s.pats, &s.drums)
+	}
+	if g != nil && g.Bed {
+		for _, t := range bedTracks {
+			s.pats[t][row].gain *= gridBedScale
+		}
 	}
 }
 

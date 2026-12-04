@@ -14,7 +14,7 @@ func bassUnder(t *testing.T, pl Palette) Patch {
 	g.Bass[0] = 1
 	s := NewSynth(p)
 	s.pats = buildPatterns(p, 0)
-	s.applyGrid(&g, 0)
+	s.applyGridAt(&g, s.pat, 0)
 	tr := s.pats[trackBass][0]
 	if tr.note == 0 {
 		t.Fatal("no bass note on row 0")

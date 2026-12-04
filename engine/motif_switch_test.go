@@ -3,7 +3,7 @@ package engine
 import "testing"
 
 // Spike: the arc's parts may be switched mid-pattern (the grid page's arc
-// button sends SetParametersNow), while the state planned at the last
+// button sends an AtOnce change), while the state planned at the last
 // boundary still says what was on. Every switch between off, phrasing,
 // memory and both must play on; phrasing to memory once took a nil Phrasing
 // into the layer drops.
@@ -40,7 +40,7 @@ func TestArcSwitchedMidPattern(t *testing.T) {
 	}
 }
 
-// A SetParametersNow that turns memory off and also changes phrasing's
+// An AtOnce change that turns memory off and also changes phrasing's
 // values takes the new phrasing at once: only what was switched waits for
 // the boundary.
 func TestNowTakesPhrasingValuesThoughMemoryToggles(t *testing.T) {

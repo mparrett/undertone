@@ -122,7 +122,7 @@ func TestMemoryStartsOverFromAnEditedLead(t *testing.T) {
 	}
 }
 
-// A SetParametersNow in the first pattern after a shaped lead is edited
+// An AtOnce change in the first pattern after a shaped lead is edited
 // redoes the pattern, and must decide as the boundary did: the new line.
 func TestEditedLeadSurvivesAMidPatternChange(t *testing.T) {
 	// several seeds: what memory does with a pattern is a draw

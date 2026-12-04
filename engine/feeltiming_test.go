@@ -138,7 +138,7 @@ func TestLateFitsTheRow(t *testing.T) {
 	}
 }
 
-// A SetParametersNow while a note waits leaves it waiting: it starts once,
+// An AtOnce change while a note waits leaves it waiting: it starts once,
 // when it was going to, and is not struck early by the redraw.
 func TestRedrawLeavesAWaitingNoteWaiting(t *testing.T) {
 	p := DeriveOverworld(3, 2, 0)

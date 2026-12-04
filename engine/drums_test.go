@@ -281,9 +281,9 @@ func TestDrumStrikeIsFresh(t *testing.T) {
 	}
 }
 
-// SetParametersNow switches the drums at once, as it does swing,
+// An AtOnce change switches the drums at once, as it does swing,
 // rather than leaving the old groove playing out its pattern.
-func TestSetParametersNowSwitchesDrums(t *testing.T) {
+func TestAtOnceSwitchesDrums(t *testing.T) {
 	village, _ := bareMood("village", 7, 5, 0)
 	aurora, _ := bareMood("aurora", 7, 1, 0)
 	hits := func(s *Synth) bool {

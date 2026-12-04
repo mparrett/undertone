@@ -61,7 +61,7 @@ func TestPositionAtFollowsTheHeardFrame(t *testing.T) {
 }
 
 // Pending is a SetParameters waiting for the next boundary: set by the call,
-// cleared by the pattern that takes it. A SetParametersNow never shows.
+// cleared by the pattern that takes it. An AtOnce change never shows.
 func TestPositionPendingUntilTheBoundary(t *testing.T) {
 	p := DeriveDungeon(1, 1, 0)
 	s := NewSynth(p)
@@ -81,7 +81,7 @@ func TestPositionPendingUntilTheBoundary(t *testing.T) {
 	s.SetParameters(DeriveDungeon(3, 1, 0), AtOnce)
 	render(s, nowBlock)
 	if got, _ := s.Position(); got.Pending {
-		t.Error("a SetParametersNow showed as pending")
+		t.Error("an AtOnce change showed as pending")
 	}
 }
 

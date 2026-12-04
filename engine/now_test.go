@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// A mood staged with SetParametersNow is heard within one block of the call,
+// A mood set AtOnce is heard within one block of the call,
 // mid-pattern or just after a pattern's last row has stepped, and the drone
 // has moved to the new mood's patch once the fades are done.
 func TestMoodChangeHeardWithinABlock(t *testing.T) {
@@ -196,9 +196,9 @@ func TestRetriggerOverASilentTailStartsAtOnce(t *testing.T) {
 }
 
 // A change staged for the boundary does not land after a newer
-// SetParametersNow and undo it: a game that eases tension down at the
+// AtOnce change and undo it: a game that eases tension down at the
 // boundary and jumps it up at once would otherwise hear the jump revert.
-func TestSetParametersNowDropsAStagedChange(t *testing.T) {
+func TestAtOnceDropsAStagedChange(t *testing.T) {
 	calm, _ := DeriveMood("dungeon", 7, 2, 0)
 	eased, _ := DeriveMood("dungeon", 7, 2, 0.2)
 	tense, _ := DeriveMood("dungeon", 7, 2, 1)

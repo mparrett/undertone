@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"runtime"
+	"testing"
+)
 
 // A change says where it will land, and lands there: on the first row of the
 // next pattern for AtNextPattern, whichever row it was asked on.
@@ -55,4 +58,41 @@ func TestSetParametersBeforeTheFirstRow(t *testing.T) {
 	if l := s.SetParameters(p, AtNextPattern); l.Pattern != 0 || l.Row != 0 {
 		t.Errorf("landing %+v before any row, want pattern 0 row 0", l)
 	}
+}
+
+// The landing holds while the audio thread runs beside the caller: each
+// change lands on the pattern it was told, however the call falls against a
+// boundary. Run with -race.
+func TestSetParametersLandingUnderARunningSynth(t *testing.T) {
+	p := DeriveDungeon(7, 2, 0)
+	p.BPM = 200 // short patterns, so boundaries come often
+	s := NewSynth(p)
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		buf := make([]byte, 256)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				s.Read(buf)
+			}
+		}
+	}()
+	for k := 1; k <= 40; k++ {
+		q := p
+		q.LeadDB = -float64(k) / 100 // a value to know this change by
+		l := s.SetParameters(q, AtNextPattern)
+		var c *paramCmd
+		for c = s.cur.Load(); c.p.LeadDB != q.LeadDB; c = s.cur.Load() {
+			runtime.Gosched()
+		}
+		if got := int(c.landed.Load()) - 1; got != l.Pattern {
+			t.Errorf("change %d landed on pattern %d, its landing said %d", k, got, l.Pattern)
+		}
+	}
+	close(stop)
+	<-done
 }

@@ -293,7 +293,7 @@ func TestTouchedNoteGlidesOverARingingOne(t *testing.T) {
 	}
 }
 
-// A SetParametersNow with nothing changed, landing in a pattern's last row,
+// An AtOnce change with nothing changed, landing in a pattern's last row,
 // leaves the note sounding there at its level: the redraw draws that note's
 // touch as the step did, by the pattern it is in, not the one coming.
 func TestFeelRedrawKeepsTheLastRowsNote(t *testing.T) {

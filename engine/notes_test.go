@@ -153,7 +153,7 @@ func TestNoteEventsReportRevoicing(t *testing.T) {
 		}
 	}
 	if n == 0 {
-		t.Error("no revoice events after a SetParametersNow mid-pattern")
+		t.Error("no revoice events after an AtOnce change mid-pattern")
 	}
 }
 

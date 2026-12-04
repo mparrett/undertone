@@ -138,8 +138,8 @@ func TestRoomChangeGlides(t *testing.T) {
 	}
 }
 
-// SetParametersNow changes the room as it changes everything else.
-func TestSetParametersNowChangesTheRoom(t *testing.T) {
+// An AtOnce change changes the room as it changes everything else.
+func TestAtOnceChangesTheRoom(t *testing.T) {
 	p, _ := DeriveMood("rust", 1, 0, 0)
 	s := NewSynth(p)
 	render(s, SampleRate/4)

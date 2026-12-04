@@ -1774,6 +1774,10 @@ type Synth struct {
 	// the frame a Read ended inside: its last partN bytes are still unread
 	part  [4]byte
 	partN int
+
+	// sweep counts the boundary mailbox being emptied, twice each time, and
+	// swept is the pattern after the last boundary to do so (SetParameters)
+	sweep, swept atomic.Int64
 }
 
 // level is a mixer bus's gain. The caller sets a target from any goroutine;
@@ -2010,9 +2014,10 @@ type Landing struct {
 // otherwise it would land at the boundary and undo p.
 //
 // The Landing is the plan as of the call. A newer change replaces one still
-// waiting, which then never lands, and a Rewind or a theme starting cuts the
-// pattern short, moving the count on by one. AtOnce's is the row sounding as
-// of the call, which the block's few ms may carry into the next.
+// waiting, which then never lands. A Rewind or a theme starting cuts the
+// pattern short, so the change lands sooner, on the pattern the Landing
+// named. AtOnce's is the row sounding as of the call, which the block's few
+// ms may carry into the next.
 func (s *Synth) SetParameters(p Params, at At) Landing {
 	if at == AtOnce {
 		pos, _ := s.Position()
@@ -2022,18 +2027,19 @@ func (s *Synth) SetParameters(p Params, at At) Landing {
 	l := Landing{At: AtNextPattern, Bounded: at != AtNextPattern}
 	c := s.publish(&s.next, p)
 	for {
+		// odd while the audio thread is taking what waits at a boundary:
+		// whether it found this change is not yet known
+		v := s.sweep.Load()
+		if v&1 != 0 {
+			continue
+		}
 		// the audio thread, taking it at a boundary, says which pattern
 		if n := c.landed.Load(); n != 0 {
 			l.Pattern = int(n - 1)
 			return l
 		}
-		pos, ok := s.Position()
-		if ok {
-			l.Pattern = pos.Pattern + 1
-		}
-		// a boundary crossed while this looked would make that the wrong
-		// pattern, so look again
-		if again, ok2 := s.Position(); ok2 == ok && again.Pattern == pos.Pattern && c.landed.Load() == 0 {
+		l.Pattern = int(s.swept.Load()) // the pattern after the last boundary taken
+		if s.sweep.Load() == v {
 			return l
 		}
 	}
@@ -2262,8 +2268,18 @@ func (s *Synth) step() {
 	s.cut = false
 	if s.row == 0 {
 		s.advanceTheme()
-		if c := s.next.Swap(nil); c != nil && s.landsAtBoundary(c) {
+		// sweep is odd from before the mailbox is emptied until the change
+		// taken, if any, knows its pattern: SetParameters answers from one
+		// side of that or the other, never from inside
+		s.sweep.Add(1)
+		c := s.next.Swap(nil)
+		lands := c != nil && s.landsAtBoundary(c)
+		if lands {
 			c.landed.Store(int64(s.pat) + 1)
+		}
+		s.swept.Store(int64(s.pat) + 1)
+		s.sweep.Add(1)
+		if lands {
 			s.apply(c)
 		}
 		s.touch, s.lateBy = [2][rows]touch{}, [2][rows]int{}

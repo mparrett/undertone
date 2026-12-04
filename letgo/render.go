@@ -140,9 +140,9 @@ func parseScript(v vm.Value, p engine.Params, seconds float64) ([]step, error) {
 			}
 			q := p
 			if op == "set-parameters" {
-				apply = func(s *engine.Synth) { s.SetParameters(q) }
+				apply = func(s *engine.Synth) { s.SetParameters(q, engine.AtNextPattern) }
 			} else {
-				apply = func(s *engine.Synth) { s.SetParametersNow(q) }
+				apply = func(s *engine.Synth) { s.SetParameters(q, engine.AtOnce) }
 			}
 		case "play-theme":
 			th, err := theme(arg)

@@ -141,7 +141,7 @@ func TestNoteEventsReportRevoicing(t *testing.T) {
 	s := NewSynth(DeriveDungeon(1, 2, 0))
 	render(s, 5*s.samplesPerRow+1)
 	rust, _ := DeriveMood("rust", 7, 2, 0)
-	s.SetParametersNow(rust)
+	s.SetParameters(rust, AtOnce)
 	render(s, nowBlock+1)
 	n := 0
 	for _, e := range events(s) {

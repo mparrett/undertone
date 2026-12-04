@@ -133,7 +133,7 @@ func TestParamsNowDuringARewindsFlamLeadDoesNotRevoiceTheCutPattern(t *testing.T
 	faster := p
 	faster.BPM = p.BPM + 20
 	s.Rewind()
-	s.SetParametersNow(faster)
+	s.SetParameters(faster, AtOnce)
 	render(s, 1)
 	if s.row != 0 || !s.cut {
 		t.Fatalf("a frame after Rewind: row %d about to step, cut %v; want row 0 held back by its flam", s.row, s.cut)

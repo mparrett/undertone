@@ -33,7 +33,7 @@ func TestArcSwitchedMidPattern(t *testing.T) {
 			t.Run(from.name+" to "+to.name, func(t *testing.T) {
 				s := NewSynth(with(from.phrasing, from.memory))
 				playedRMS(s, 5) // into a later pattern, partway through it
-				s.SetParametersNow(with(to.phrasing, to.memory))
+				s.SetParameters(with(to.phrasing, to.memory), AtOnce)
 				playedRMS(s, 12)
 			})
 		}
@@ -54,7 +54,7 @@ func TestNowTakesPhrasingValuesThoughMemoryToggles(t *testing.T) {
 	ph := *p.MoodPhrasing
 	ph.Ease = 0.75
 	p.Phrasing, p.NoMemory = &ph, true
-	s.SetParametersNow(p)
+	s.SetParameters(p, AtOnce)
 	playedRMS(s, 0.2*pattern)
 	if got := s.motif.ph.Ease; got != 0.75 {
 		t.Errorf("phrasing's ease is %v after the change, want 0.75 at once", got)

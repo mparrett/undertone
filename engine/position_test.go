@@ -69,7 +69,7 @@ func TestPositionPendingUntilTheBoundary(t *testing.T) {
 	if got, _ := s.Position(); got.Pending {
 		t.Fatal("pending before any change was staged")
 	}
-	s.SetParameters(DeriveDungeon(2, 1, 0))
+	s.SetParameters(DeriveDungeon(2, 1, 0), AtNextPattern)
 	render(s, 5*s.samplesPerRow)
 	if got, _ := s.Position(); !got.Pending || got.Pattern != 0 {
 		t.Errorf("mid-pattern after SetParameters: %+v, want pending in pattern 0", got)
@@ -78,7 +78,7 @@ func TestPositionPendingUntilTheBoundary(t *testing.T) {
 	if got, _ := s.Position(); got.Pending || got.Pattern != 1 || got.Row != 0 {
 		t.Errorf("after the boundary: %+v, want pattern 1 row 0, no longer pending", got)
 	}
-	s.SetParametersNow(DeriveDungeon(3, 1, 0))
+	s.SetParameters(DeriveDungeon(3, 1, 0), AtOnce)
 	render(s, nowBlock)
 	if got, _ := s.Position(); got.Pending {
 		t.Error("a SetParametersNow showed as pending")

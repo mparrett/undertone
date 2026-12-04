@@ -87,7 +87,7 @@ func TestRenderWAVScriptLandsOnItsFrames(t *testing.T) {
 	if d, ok := engine.DeriveMood("rust", 1, 0, 0); ok {
 		rust.Palette, rust.LeadName, rust.LeadGate = d.Palette, d.LeadName, d.LeadGate
 	}
-	s.SetParametersNow(rust)
+	s.SetParameters(rust, engine.AtOnce)
 	s.Read(pcm[at(2.0):])
 	if want := vm.String(digest(pcm)); got != want {
 		t.Errorf("scripted render %v, want the by-hand render %v", got, want)
@@ -230,7 +230,7 @@ func TestScriptedReadAnyLength(t *testing.T) {
 	mk := func() *scripted {
 		q := p
 		q.Root = p.Root + 5
-		return &scripted{s: engine.NewSynth(p), steps: []step{{frame: 3, apply: func(s *engine.Synth) { s.SetParametersNow(q) }}}}
+		return &scripted{s: engine.NewSynth(p), steps: []step{{frame: 3, apply: func(s *engine.Synth) { s.SetParameters(q, engine.AtOnce) }}}}
 	}
 	want := make([]byte, 4*600)
 	mk().Read(want)

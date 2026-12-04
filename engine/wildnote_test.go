@@ -145,7 +145,7 @@ func TestOutOfRangeHeldNoteIsNotRestarted(t *testing.T) {
 	p.FifthOffset = 300
 	s := NewSynth(p)
 	playedRMS(s, 1)
-	s.SetParametersNow(p)
+	s.SetParameters(p, AtOnce)
 	playedRMS(s, 2*nowBlock/float64(SampleRate))
 	if v := &s.voices[trackFifth]; v.pend.note != 0 || v.gainTo == 0 {
 		t.Errorf("the held fifth is being faded out for a restart (pending note %d, gain to %v)", v.pend.note, v.gainTo)

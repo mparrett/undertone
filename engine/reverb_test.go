@@ -144,7 +144,7 @@ func TestSetParametersNowChangesTheRoom(t *testing.T) {
 	s := NewSynth(p)
 	render(s, SampleRate/4)
 	p.Room = Room{Size: -1}
-	s.SetParametersNow(p)
+	s.SetParameters(p, AtOnce)
 	render(s, 2*nowBlock)
 	if s.verb.fbTo != 0.7 {
 		t.Errorf("feedback heading for %v, want 0.7", s.verb.fbTo)

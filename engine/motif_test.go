@@ -510,9 +510,9 @@ func TestTakenAwayMidPattern(t *testing.T) {
 		s := NewSynth(p)
 		for range 120 {
 			render(s, SampleRate)
-			s.SetParametersNow(q)
+			s.SetParameters(q, AtOnce)
 			render(s, SampleRate/4)
-			s.SetParametersNow(p)
+			s.SetParameters(p, AtOnce)
 		}
 	}
 }

@@ -284,7 +284,7 @@ func main() {
 				_ = json.Unmarshal([]byte(a[5].String()), &hear)
 				p.NoPhrasing, p.NoMemory = !hear.Phrasing, !hear.Memory
 			}
-			syn.SetParametersNow(p)
+			syn.SetParameters(p, engine.AtOnce)
 			return marshal(map[string]any{
 				"bpm": math.Round(p.BPM), "key": noteNames[((p.Root%12)+12)%12], "root": p.Root,
 				"scale": p.Scale, "lead": p.LeadName, "groove": p.Groove,

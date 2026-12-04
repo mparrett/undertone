@@ -44,7 +44,7 @@ func TestTempoChangeKeepsArmedDrumHits(t *testing.T) {
 		_, cursor, _ := s.NoteEvents(0, nil)
 		q := p
 		q.BPM = c.to
-		s.SetParametersNow(q)
+		s.SetParameters(q, AtOnce)
 		render(s, nowBlock)
 		render(s, s.rowLeft)
 		if got := kinds(s, cursor)[c.kind]; got != 1 {
@@ -78,7 +78,7 @@ func TestTempoChangeKeepsRatchetRepeats(t *testing.T) {
 	_, cursor, _ := s.NoteEvents(0, nil)
 	q := p
 	q.BPM = 240
-	s.SetParametersNow(q)
+	s.SetParameters(q, AtOnce)
 	render(s, nowBlock)
 	render(s, s.rowLeft)
 	if got := kinds(s, cursor)[DrumRatchet]; got != 3 {

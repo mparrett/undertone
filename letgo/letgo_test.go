@@ -118,7 +118,7 @@ func TestSetParametersNowReachesTheEngineAtOnce(t *testing.T) {
 	if got := m.Params(); got.BPM != 80 || got.Root != base.Root {
 		t.Fatalf("bpm %v root %v: want 80 and the root kept, as set-parameters merges", got.BPM, got.Root)
 	}
-	ref.SetParametersNow(m.Params())
+	ref.SetParameters(m.Params(), engine.AtOnce)
 	got, want := make([]byte, 4*4096), make([]byte, 4*4096)
 	m.synth.Read(got)
 	ref.Read(want)
@@ -149,7 +149,7 @@ func TestSetParametersNowDuringStartIsHeardAtOnce(t *testing.T) {
 	defer m.Stop()
 	ref := engine.NewSynth(base)
 	ref.Read(lead)
-	ref.SetParametersNow(m.Params())
+	ref.SetParameters(m.Params(), engine.AtOnce)
 	got, want := make([]byte, 4*4096), make([]byte, 4*4096)
 	m.synth.Read(got)
 	ref.Read(want)

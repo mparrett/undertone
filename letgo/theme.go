@@ -61,7 +61,7 @@ func (m *Music) reviseTheme(v, when vm.Value) (vm.Value, error) {
 // reviseArgs reads a revise-theme's theme and when. No theme is an error
 // here, where play-theme takes nil to stop one: a revision with nothing in
 // it would be ignored, which hides a bug in the game.
-func reviseArgs(v, when vm.Value) (*engine.Theme, engine.ThemeAt, error) {
+func reviseArgs(v, when vm.Value) (*engine.Theme, engine.At, error) {
 	t, err := theme(v)
 	if err != nil {
 		return nil, 0, err

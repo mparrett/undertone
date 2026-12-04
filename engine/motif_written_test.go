@@ -206,3 +206,84 @@ func TestShapedLeadEndsWithItsGrid(t *testing.T) {
 		t.Fatal("no lead note after the grid went: the test checked nothing")
 	}
 }
+
+// arcStep is what the arc did at one pattern of arcUnderTheme.
+type arcStep struct {
+	grid   int
+	sec    section
+	lead   string
+	varied bool // the lead played is not the one the grid wrote
+}
+
+// arcUnderTheme plays a looping theme of n grids, each with a lead of its
+// own that memory may shape, and reports what the arc did at each pattern.
+func arcUnderTheme(n, patterns int, set func(*Params)) []arcStep {
+	p, _ := DeriveMood("overworld", 7, 1, 0.2)
+	set(&p)
+	th := &Theme{Then: ThenLoop}
+	for g := range n {
+		gr := Grid{Bed: true, Shaped: LayerLead}
+		for i := 0; i < Steps; i += 2 {
+			gr.Lead[i] = 1 + (i/2+g)%Degrees
+		}
+		th.Grids = append(th.Grids, gr)
+	}
+	s := NewSynth(p)
+	s.PlayTheme(th)
+	var out []arcStep
+	buf := make([]byte, 4*64)
+	for last := -1; len(out) < patterns; {
+		s.Read(buf)
+		if s.stepPat == last || s.theme == nil {
+			continue
+		}
+		last = s.stepPat
+		m := &s.motif
+		out = append(out, arcStep{s.themeAt, m.sec, m.lastLead, m.leads[m.line] != th.Grids[s.themeAt].leadLine()})
+	}
+	return out
+}
+
+// Under a theme that loops, the arc turns where the written music does: a
+// section gives way to the next only as a pass begins.
+func TestSectionsWaitForAPassToBegin(t *testing.T) {
+	steps := arcUnderTheme(3, 60, func(p *Params) {})
+	changes := 0
+	for i := 1; i < len(steps); i++ {
+		if steps[i].sec == steps[i-1].sec {
+			continue
+		}
+		changes++
+		if steps[i].grid != 0 {
+			t.Errorf("pattern %d: %v gave way to %v at grid %d of the pass", i, steps[i-1].sec, steps[i].sec, steps[i].grid)
+		}
+	}
+	if changes < 3 {
+		t.Fatalf("the arc changed section %d times in %d patterns: nothing to test", changes, len(steps))
+	}
+}
+
+// Memory keeps a written lead by its grid, so each grid of a chain is stated
+// once and varied from there, whatever the chord cycle's length is against
+// the chain's. Five grids never line up with a cycle of two to four.
+func TestMemoryKeepsAWrittenLeadByItsGrid(t *testing.T) {
+	restless := NewMemory(0.9)
+	steps := arcUnderTheme(5, 50, func(p *Params) { p.NoPhrasing, p.Memory = true, &restless })
+	fresh, varied := [5]int{}, [5]int{}
+	for _, st := range steps {
+		if st.lead == "fresh" {
+			fresh[st.grid]++
+		}
+		if st.varied {
+			varied[st.grid]++
+		}
+	}
+	for g := range 5 {
+		if fresh[g] != 1 {
+			t.Errorf("grid %d's lead was stated afresh %d times, want once", g, fresh[g])
+		}
+		if varied[g] == 0 {
+			t.Errorf("grid %d's lead was never varied in %d passes", g, len(steps)/5)
+		}
+	}
+}

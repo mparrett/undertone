@@ -47,6 +47,8 @@ type Grid struct {
 	Drums [DrumLanes]string
 	Bed   bool
 	// Shaped is the lanes the arc may shape; none, and all play as written.
+	// Memory keeps its version of a shaped lead with the grid, so each grid
+	// of a theme is varied on its own from pass to pass.
 	Shaped Layers
 }
 
@@ -245,7 +247,7 @@ func (s *Synth) shapedLead() *leadLine {
 // starts over from the new line at the next.
 func (s *Synth) remembersLead(g *Grid) bool {
 	m := &s.motif
-	return m.started && m.playsWritten && g.Shaped&LayerLead != 0 && g.leadLine() == m.wrote[m.slot]
+	return m.started && m.playsWritten && g.Shaped&LayerLead != 0 && g.leadLine() == m.wrote[m.line]
 }
 
 // GridLayers are the layers a grid writes itself: its lanes.

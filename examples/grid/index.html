@@ -1860,7 +1860,7 @@
     $("dial-" + k).oninput = (e) => { arcDials[k] = k === "phrase" ? +e.target.value : e.target.value / 100; store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
   }
   $("dial-reset").onclick = () => { arcDials = noDials(); store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
-  $("arclanesbtn").onclick = () => { arcLanes = !arcLanes; store(ARCKEY + "-lanes", arcLanes ? "1" : "0"); showArc(); pushParams(); };
+  $("arclanesbtn").onclick = () => { arcLanes = !arcLanes; store(ARCKEY + "-lanes", arcLanes ? "1" : "0"); showArc(); pushParams(); pushGrid(); pushChain(); };
   $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
   $("arcbtn").onclick = () => { arc = ARCS[(ARCS.indexOf(arc) + 1) % ARCS.length]; store(ARCKEY, arc); showArc(); pushParams(); };
   showArc();

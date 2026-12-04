@@ -1263,16 +1263,10 @@ type Params struct {
 	// evenly, 0..1 (feel.go): louder on the strong beats, a harder note
 	// brighter and longer, each note a little different in tone and tuning,
 	// and each starting a little after its row by an amount that wanders. 0
-	// plays every note alike and on its row, as before Feel. Generated music
-	// is not touched.
+	// plays every note alike and on its row, as before Feel. It reaches the
+	// lead and the bass, whether a grid wrote the note or the generator drew
+	// it.
 	Feel float64
-
-	// ArcLanes lets the phrase arc reach authored notes too: a grid's or a
-	// theme's lead, bass, pulse and drums come down with their layers as the
-	// sections drop them, and the lead takes the section's lift. Every note
-	// stays as written; the arc only says when a lane is heard. Off, the
-	// arc shapes the bed alone and the lanes play note for note. Spike.
-	ArcLanes bool
 
 	// MoodLeadDB and MoodPadDB are the mood's own trims, which a derive sets.
 	// They add to LeadDB and PadDB rather than sharing them, so a mood's

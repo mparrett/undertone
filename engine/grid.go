@@ -29,6 +29,12 @@ const DrumLanes = nDrums
 // in | loops at its own length instead (polymetric). With Bed set, the
 // generator keeps playing drone, fifth, pad and air underneath.
 //
+// A grid's lanes play as written. Shaped names the ones the phrase arc may
+// shape as it shapes generated music (of GridLayers): such a lane comes down
+// with its layer when a section drops it, and a shaped lead takes the
+// section's lift. Every note is still one the grid wrote; the arc only says
+// when a lane is heard.
+//
 // Degree n is the scale's nth tone, wrapping into the next octave: degree 6
 // is the octave in a five-note scale, and degree 8 in a seven-note one.
 type Grid struct {
@@ -37,6 +43,8 @@ type Grid struct {
 	Pulse [Steps]bool
 	Drums [DrumLanes]string
 	Bed   bool
+	// Shaped is the lanes the arc may shape; none, and all play as written.
+	Shaped Layers
 }
 
 const (
@@ -175,7 +183,6 @@ func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 			gain = 0.55 // a voice added without measuring it
 		}
 		s.pats[trackLead][row] = trackRow{degreeNote(p, lead, d), gain * trimGain(p.LeadDB, p.MoodLeadDB), p.LeadGate, p.Palette.Lead}
-		s.feel(laneLead, pat, row)
 	}
 	s.pats[trackBass][row] = trackRow{}
 	if d := g.Bass[row]; d > 0 {
@@ -187,7 +194,6 @@ func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 			gain = gridBassGain
 		}
 		s.pats[trackBass][row] = trackRow{degreeNote(p, bass, d), gain * dbGain(p.BassDB), 2, patch}
-		s.feel(laneBass, pat, row)
 	}
 	s.pats[trackPulse][row] = trackRow{}
 	if g.Pulse[row] {
@@ -195,19 +201,23 @@ func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 	}
 }
 
-// gridLayers are the layers a grid writes itself.
-const gridLayers = LayerLead | LayerBass | LayerPulse | LayerDrums
+// GridLayers are the layers a grid writes itself: its lanes.
+const GridLayers = LayerLead | LayerBass | LayerPulse | LayerDrums
 
 // finishRow completes row of pat, which the generator has drawn: a grid
-// writes its lanes over it, and the arc then shapes whatever is there. A
-// grid's lanes play as written unless Params.ArcLanes hands them to the arc.
+// writes its lanes over it, each lead and bass note takes its touch, and the
+// arc then shapes whatever is there. A grid's lanes play as written, but for
+// those it names in Shaped.
 func (s *Synth) finishRow(pat, row int) {
 	g := s.playingGrid()
 	var asWritten Layers
 	if g != nil {
 		s.applyGridAt(g, pat, row)
-		if !s.params.ArcLanes {
-			asWritten = gridLayers
+		asWritten = GridLayers &^ g.Shaped
+	}
+	for lane, t := range laneTrack {
+		if s.pats[t][row].note != 0 {
+			s.feel(lane, pat, row)
 		}
 	}
 	if s.params.motifOn() {

@@ -373,13 +373,15 @@ mood changes and each mood keeps its own correction.
 (undertone/set-parameters-now {:lead-db -3 :bass-db 2})
 ```
 
-`:feel`, 0 to 1, plays a theme's or a grid's lead and bass less evenly. At 0,
-the default, every authored note is struck alike. Raised, a note's level
+`:feel`, 0 to 1, plays the lead and the bass less evenly, whether a theme or
+grid wrote the note or the generator drew it. At 0, the default, every note is
+struck alike. Raised, a note's level
 follows its place in the bar (at 1 a downbeat is about 3 dB up and an offbeat
 2 dB down), a harder note is brighter and rings longer, and each note differs
 a little from the last in level, tone and tuning (6 cents at most). It is
 seeded, so a render repeats, and it holds across mood changes as the trims do.
-Generated music is not touched.
+The rest of the generated bed (drone, fifth, pad, air, pulse, drums) is not
+touched.
 
 Timing loosens with it. A note with feel starts a little after its row, never
 before: at 1, between 0 and 25 ms after. The amount wanders from note to note

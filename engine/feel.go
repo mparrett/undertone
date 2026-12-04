@@ -61,7 +61,7 @@ func feelRng(seed uint64, lane, at int) *rng {
 
 const feelSalt = 0x66_65_65_6c // "feel"
 
-// feel gives the note applyGrid has just written to lane at row of pat its touch:
+// feel gives the note at row of pat in lane its touch:
 // it scales the note's gain and records how it is to be struck. With Feel 0
 // it does nothing, and the note's gain is the float it always was.
 func (s *Synth) feel(lane, pat, row int) {

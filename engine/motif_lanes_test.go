@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Spike: the arc over a grid's own lanes (Params.ArcLanes). A grid going
+// The arc over a grid's own lanes (Grid.Shaped). A grid going
 // round is a fixed generator, so the arc can treat its lanes as it treats the
 // generator's layers: off, every authored note plays in every section; on, a
 // section that drops the lead's layer takes the grid's lead out with it, and
@@ -25,9 +25,12 @@ func TestArcOverAGridsLanesSpike(t *testing.T) {
 		p, _ := DeriveMood("dungeon", 7, 1, 0.3)
 		p.NoMemory = true
 		ph := tm.Phrasing
-		p.Phrasing, p.ArcLanes = &ph, lanes
+		p.Phrasing = &ph
 		s := NewSynth(p)
 		g := Grid{Bed: true}
+		if lanes {
+			g.Shaped = GridLayers
+		}
 		for i := 0; i < Steps; i += 2 {
 			g.Lead[i] = 1 + i/2
 		}

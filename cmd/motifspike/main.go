@@ -115,7 +115,6 @@ func main() {
 		}
 		// a derived mood plays its own temperament: turn off what this
 		// render isn't asking for
-		p.ArcLanes = *lanes
 		p.NoPhrasing = !*temper || !usePhrasing
 		p.NoMemory = !*temper || !useMemory
 		if *temper {
@@ -153,6 +152,11 @@ func main() {
 
 	s := engine.NewSynth(params(from))
 	if theme != nil {
+		if *lanes {
+			for i := range theme.Grids {
+				theme.Grids[i].Shaped = engine.GridLayers
+			}
+		}
 		s.PlayTheme(theme)
 	}
 	total := int(*dur * engine.SampleRate)

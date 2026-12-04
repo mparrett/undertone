@@ -2350,7 +2350,7 @@ func (s *Synth) frame() (int16, int16) {
 	if s.nframe%layerFold == 0 {
 		s.layers.fold(layerFoldDecay)
 	}
-	if s.motif.started && s.motif.phr {
+	if s.motif.started {
 		s.motif.mix.run(&l, &r, &s.bus)
 	}
 	if g := s.musicLevel.next(); g != 1 {

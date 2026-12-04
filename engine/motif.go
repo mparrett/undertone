@@ -148,12 +148,35 @@ var phrasingPresets = []PhrasingPreset{
 // phrasing reports whether p's phrasing is other than the identity.
 func (p *Params) phrasing() bool { return p.Phrasing != nil && p.Phrasing.PhraseMax > 0 }
 
-// shadeOf is a section's colour under p's phrasing; the identity has none.
-func shadeOf(p *Params, sec section) Shade {
-	if !p.phrasing() {
-		return Shade{}
+// shade is a section's colour under the phrasing in force; with none, no
+// colour.
+func (m *motifState) shade(sec section) Shade {
+	return m.ph.Shade[sec].scaled(1 - m.ph.Ease)
+}
+
+// take reads p's phrasing and memory as values, and says whether each is
+// set. None of either is the zero value, which plays as any other does: no
+// section has a colour or drops a layer, and no line changes. The rest of
+// the arc reads these and never p's own, so what a pattern was planned with
+// is what it plays with.
+func (m *motifState) take(p *Params) (phr, mem bool) {
+	m.ph, m.me = Phrasing{}, Memory{}
+	if phr = p.phrasing(); phr {
+		m.ph = *p.Phrasing
 	}
-	return p.Phrasing.Shade[sec].scaled(1 - p.Phrasing.Ease)
+	if mem = p.Memory != nil; mem {
+		m.me = *p.Memory
+	}
+	return phr, mem
+}
+
+// drawChord is the chord a pattern is drawn on: the cycle's with memory,
+// and the generator's own draw (-1) without.
+func (m *motifState) drawChord() int {
+	if m.mem {
+		return m.chord
+	}
+	return -1
 }
 
 // scaled is s at depth d, 0..1: the continuous offsets in proportion, and the
@@ -400,6 +423,10 @@ type motifState struct {
 	fill                 bool // this pattern ends in a fill into the next section
 	held                 bool // tension held off this phrase's break
 
+	// phrasing and memory as the last boundary took them (take)
+	ph Phrasing
+	me Memory
+
 	sp       Params // the params shaded for this pattern
 	from, to Shade  // the colour gliding out and the one gliding in
 	glideIn  bool   // this pattern is the section's first: glide over its rows
@@ -410,17 +437,15 @@ type motifState struct {
 	lastLead, lastPad string
 }
 
-// motifRow runs at every row with phrasing or memory set: at a pattern
-// boundary it moves the arc on and builds the pattern; at every row, with
-// phrasing, it pushes the section's colour to the voices.
+// motifRow runs at every row: at a pattern boundary it moves the arc on and
+// builds the pattern; at every row it pushes the section's colour to the
+// voices.
 func (s *Synth) motifRow() {
 	if s.row == 0 {
 		s.motif.advance(&s.params, s.pat)
 		s.motifBuild(s.pat)
 	}
-	if s.motif.phr {
-		s.pushShade(s.row)
-	}
+	s.pushShade(s.row)
 }
 
 // generatedLead puts the generator's lead back in the pattern from row on,
@@ -430,38 +455,32 @@ func (s *Synth) motifRow() {
 func (s *Synth) generatedLead(pat, row int) {
 	m := &s.motif
 	m.playsWritten = false
-	chord := -1
-	if m.mem {
-		chord = m.chord
-	}
-	pats, l := drawPattern(m.sp, pat, chord)
+	pats, l := drawPattern(m.sp, pat, m.drawChord())
 	l.voice(&m.sp, &pats)
 	copy(s.pats[trackLead][row:], pats[trackLead][row:])
 }
 
-// motifNow redoes the pattern for a SetParametersNow mid-pattern.
+// motifNow redoes the pattern for a SetParametersNow mid-pattern. New
+// phrasing or memory values are taken at once; turning either on or off
+// waits for the boundary, where the arc starts afresh.
 func (s *Synth) motifNow(pat, row int) {
-	s.motifBuild(pat)
-	if s.motif.phr {
-		s.pushShade(row)
+	m := &s.motif
+	was := *m
+	if phr, mem := m.take(&s.params); phr != m.phr || mem != m.mem {
+		m.ph, m.me = was.ph, was.me
 	}
+	s.motifBuild(pat)
+	s.pushShade(row)
 }
 
 // motifBuild builds the pattern: on the cycle's chord with memory, the
-// generator's own without; with the section's colour only under phrasing,
-// since the identity's must not run at all to stay bit-exact.
+// generator's own without; in the section's colour, which with no phrasing
+// is none and leaves the params as they are, bit for bit.
 func (s *Synth) motifBuild(pat int) {
 	m := &s.motif
-	m.sp = s.params
-	if m.phr {
-		m.sp = m.shaded(s.params)
-	}
-	chord := -1
-	if m.mem {
-		chord = m.chord
-	}
+	m.sp = m.shaded(s.params)
 	var l lines
-	s.pats, l = drawPattern(m.sp, pat, chord)
+	s.pats, l = drawPattern(m.sp, pat, m.drawChord())
 	s.drums = buildDrums(m.sp, pat)
 	m.reshape(&m.sp, pat, &l, s.shapedLead())
 	m.playsWritten = l.lead.written
@@ -514,8 +533,9 @@ func clamp(x, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, x)) }
 
 // mixShade is the mix stage the section colours: a lowpass over the music
 // (Dark), a send of it to the reverb or a cut of the patches' own reverb
-// sends (Wash), and a scale on the delay sends (Echo). It runs only with
-// phrasing, so a render without is untouched.
+// sends (Wash), and a scale on the delay sends (Echo). With no colour it
+// passes the music through bit for bit, which the reference renders hold it
+// to.
 type mixShade struct {
 	dark, wash, echo       float64
 	darkTo, washTo, echoTo float64
@@ -562,12 +582,14 @@ func (x *mixShade) run(l, r *float64, b *sends) {
 func (m *motifState) advance(p *Params, pat int) {
 	T := clamp(p.PulseGain, 0, 1)
 	secWas := m.sec
-	first := !m.started || m.phr != p.phrasing() || m.mem != (p.Memory != nil)
+	started, wasPhr, wasMem := m.started, m.phr, m.mem
+	phr, mem := m.take(p)
+	first := !started || wasPhr != phr || wasMem != mem
 	if first {
 		// a host turning phrasing or memory on or off starts the arc afresh
-		*m = motifState{started: true, phr: p.phrasing(), mem: p.Memory != nil, tension: T, prevTension: T}
+		*m = motifState{started: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T}
 		m.plan(p, pat, true)
-		m.from, m.to = shadeOf(p, m.sec), shadeOf(p, m.sec)
+		m.from, m.to = m.shade(m.sec), m.shade(m.sec)
 	} else {
 		m.prevTension, m.tension = m.tension, T
 		m.secPos++
@@ -582,7 +604,7 @@ func (m *motifState) advance(p *Params, pat int) {
 				r := m.rng(p.Seed, uint64(m.phrase), 0x7a11)
 				// a mood may let its theme wander between phrases: the lines
 				// stay, under a new cycle of chords
-				m.plan(p, pat, r.f() < m.churn(p))
+				m.plan(p, pat, r.f() < m.churn())
 				continue
 			}
 			m.sec++
@@ -605,7 +627,7 @@ func (m *motifState) advance(p *Params, pat int) {
 	// the cycle drifts in a hold or thin: at its start, one chord may change
 	if (m.sec == secHold || m.sec == secThin) && m.slot == 0 && m.cyc > 0 && m.nProg > 1 {
 		r := m.rng(p.Seed, uint64(pat), 0xc40d)
-		if r.f() < m.restless(p)*change[m.sec]*0.4 {
+		if r.f() < m.restless()*change[m.sec]*0.4 {
 			k := 1 + r.n(m.nProg-1)
 			was := m.prog[k]
 			m.prog[k] = int8(chordDraw(*p, pat+k))
@@ -630,7 +652,7 @@ func (m *motifState) advance(p *Params, pat int) {
 	if !first {
 		m.glideIn = m.sec != secWas || m.secPos == 0
 		if m.glideIn {
-			m.from, m.to = m.cur, shadeOf(p, m.sec)
+			m.from, m.to = m.cur, m.shade(m.sec)
 		}
 	}
 	// a fill into the next section, on the last pattern of this one
@@ -638,7 +660,7 @@ func (m *motifState) advance(p *Params, pat int) {
 	if next == secBreak && (m.tension-m.prevTension > risingBy || m.tension >= breakTension) {
 		next = secReturn // the break will be held off
 	}
-	m.fill = m.secPos == m.lens[m.sec]-1 && shadeOf(p, next).Fill
+	m.fill = m.secPos == m.lens[m.sec]-1 && m.shade(next).Fill
 }
 
 // nextSection is the section after this one, skipping those planned empty.
@@ -652,38 +674,16 @@ func (m *motifState) nextSection() section {
 }
 
 // restless is how often a line changes now; without memory nothing does.
-func (m *motifState) restless(p *Params) float64 {
-	if p.Memory == nil {
-		return 0
-	}
-	return min(1, p.Memory.Restlessness*(1+m.tension))
+func (m *motifState) restless() float64 {
+	return min(1, m.me.Restlessness*(1+m.tension))
 }
 
 // churn is the chance the next phrase brings a new chord cycle; without
 // memory the cycle is never played, so it never changes.
-func (m *motifState) churn(p *Params) float64 {
-	if p.Memory == nil {
-		return 0
-	}
+func (m *motifState) churn() float64 {
 	// capped after the knob, where the old 0.6 × restless() capped before
 	// it: the two differ only when Restlessness × (1+tension) passes 1
-	return min(1, p.Memory.CycleChurn*(1+m.tension))
-}
-
-// leap and returnDrift are p's knobs, 0 without memory, so no caller
-// depends on having checked p.Memory itself.
-func leap(p *Params) float64 {
-	if p.Memory == nil {
-		return 0
-	}
-	return p.Memory.Leap
-}
-
-func returnDrift(p *Params) float64 {
-	if p.Memory == nil {
-		return 0
-	}
-	return p.Memory.ReturnDrift
+	return min(1, m.me.CycleChurn*(1+m.tension))
 }
 
 func (m *motifState) saveHome() {
@@ -718,10 +718,7 @@ func (m *motifState) shaded(p Params) Params {
 // drawn lead would. It only reads the arc, so a mid-pattern call (applyNow)
 // decides the same.
 func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
-	// m.mem is what advance last saw; a mid-pattern SetParametersNow can
-	// take memory away before the next boundary resyncs it, and then this
-	// pattern's rest is the generator's
-	if !m.mem || p.Memory == nil {
+	if !m.mem {
 		m.lastLead, m.lastPad = "gen", "gen"
 		// The generator's own pad takes a second strike only above a first.
 		// A remembered one takes it regardless; the two are kept apart so
@@ -743,9 +740,9 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 	r := m.rng(p.Seed, uint64(pat), 0x5eed)
 	mult := change[m.sec]
 	if m.sec == secReturn {
-		mult = returnDrift(p)
+		mult = m.me.ReturnDrift
 	}
-	rate := m.restless(p) * mult
+	rate := m.restless() * mult
 	k := m.slot
 	m.leads[k], m.pads[k], m.wrote[k] = m.prevLead, m.prevPad, m.prevWrote
 	switch {
@@ -833,7 +830,7 @@ func (m *motifState) plan(p *Params, pat int, newCycle bool) {
 		m.sec, m.secPos, m.cyc = secHold, 0, 0
 		return
 	}
-	t := p.Phrasing
+	t := &m.ph
 	lo, hi := max(t.PhraseMin, 5), max(t.PhraseMax, t.PhraseMin, 5)
 	n := lo + r.n(hi-lo+1)
 	n = max(6, int(math.Round(float64(n)*(1-0.4*m.tension))))
@@ -920,9 +917,7 @@ func (m *motifState) arcRow(p *Params, row int, asWritten Layers, pats *[nTracks
 			continue
 		}
 		n.gain *= g
-		// m.phr is the arc as planned at the last boundary, which is when
-		// the section's colour was chosen
-		if tr == trackLead && m.phr {
+		if tr == trackLead {
 			n.note += 12 * m.to.Lift
 		}
 	}
@@ -943,12 +938,7 @@ func (m *motifState) arcRow(p *Params, row int, asWritten Layers, pats *[nTracks
 // arcLevel is the level this section leaves layer l at: 1 where the arc
 // leaves it alone.
 func (m *motifState) arcLevel(p *Params, l Layers) float64 {
-	// m.phr is the arc as planned at the last boundary; params set since
-	// (SetParametersNow, mid-pattern) may have turned phrasing off
-	if !m.phr || !p.phrasing() {
-		return 1
-	}
-	t := p.Phrasing
+	t := &m.ph
 	k := len(t.Drop)
 	out, half := 0, 0
 	switch m.sec {
@@ -978,7 +968,7 @@ func (m *motifState) arcLevel(p *Params, l Layers) float64 {
 func (m *motifState) decideLead(p *Params, drawn *leadLine, r *rng, rate float64) string {
 	x := r.f()
 	switch {
-	case x < rate*leap(p):
+	case x < rate*m.me.Leap:
 		m.leads[m.slot] = *drawn
 		return "redraw"
 	case x < rate:
@@ -997,7 +987,7 @@ func (m *motifState) decidePad(p *Params, drawn *padLine, r *rng, rate float64) 
 	pad := &m.pads[m.slot]
 	x := r.f()
 	switch {
-	case x < rate*leap(p):
+	case x < rate*m.me.Leap:
 		*pad = *drawn
 		return "redraw"
 	case x < rate:

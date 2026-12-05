@@ -65,6 +65,10 @@ type Grid struct {
 	// Memory keeps its version of such a lead with the grid, so each grid of
 	// a theme is varied on its own from pass to pass.
 	Varies Layers
+	// LeadOctave moves the lead lane an octave down (-1) or up (1) from
+	// where it sits; anything past that is taken as one. A theme can then
+	// answer a phrase in another register, or lift its last grid.
+	LeadOctave int
 }
 
 // BedLayers are the generator's sustained layers, which no grid writes: with
@@ -213,7 +217,7 @@ func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 	if g.writes(LayerLead) && !s.remembersLead(g) {
 		s.pats[trackLead][row] = trackRow{}
 		if d := g.Lead[row]; d > 0 {
-			s.pats[trackLead][row] = gridLeadRow(&p, d)
+			s.pats[trackLead][row] = gridLeadRow(&p, d, g.leadOctave())
 		}
 	}
 	if g.writes(LayerBass) {
@@ -237,19 +241,24 @@ func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 	}
 }
 
-// gridLeadRow is a grid's lead note at degree d (1-based).
-func gridLeadRow(p *Params, d int) trackRow {
+// gridLeadRow is a grid's lead note at degree d (1-based), octave octaves
+// from where the lane sits.
+func gridLeadRow(p *Params, d, octave int) trackRow {
 	lead, _ := GridBases(*p)
 	gain, ok := gridLeadGain[p.LeadName]
 	if !ok {
 		gain = 0.55 // a voice added without measuring it
 	}
-	return trackRow{degreeNote(*p, lead, d), gain * trimGain(p.LeadDB, p.MoodLeadDB), p.LeadGate, p.Palette.Lead}
+	return trackRow{degreeNote(*p, lead, d) + 12*octave, gain * trimGain(p.LeadDB, p.MoodLeadDB), p.LeadGate, p.Palette.Lead}
 }
+
+// leadOctave is LeadOctave within what a grid may ask: one octave either
+// way. Two down would put the lead on the bass lane's notes.
+func (g *Grid) leadOctave() int { return max(-1, min(g.LeadOctave, 1)) }
 
 // leadLine is the grid's lead as a line.
 func (g *Grid) leadLine() leadLine {
-	l := leadLine{written: true}
+	l := leadLine{written: true, octave: int8(g.leadOctave())}
 	for i, d := range g.Lead {
 		if d > 0 {
 			l.on[i], l.deg[i] = true, int8(d-1)

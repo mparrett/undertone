@@ -76,7 +76,7 @@ func TestAGridLeavesItsDrumsToTheGenerator(t *testing.T) {
 	if drums != gen {
 		t.Errorf("with the drums left to the generator, the hits are not the generator's")
 	}
-	if got, want := pats[trackLead][0].note, gridLeadRow(&p, 3).note; got != want {
+	if got, want := pats[trackLead][0].note, gridLeadRow(&p, 3, 0).note; got != want {
 		t.Errorf("the written lead did not play beside the generator's drums: note %d, want %d", got, want)
 	}
 }
@@ -162,5 +162,50 @@ func TestArcAndVariesAreApart(t *testing.T) {
 	}
 	if empty, strange := read(play(LayerLead, 0), written); empty == 0 || strange != 0 {
 		t.Errorf("levelled and not varied: %d patterns had no lead (want some), and %d notes were not the grid's (want none)", empty, strange)
+	}
+}
+
+// A grid's LeadOctave moves its lead lane an octave, one at most either way,
+// and memory's version of the lead stays in the register the grid chose.
+func TestAGridsLeadOctave(t *testing.T) {
+	p, _ := DeriveMood("overworld", 7, 1, 0.2)
+	base, _ := GridBases(p)
+	g := Grid{Generated: BedLayers}
+	g.Lead[0] = 3
+	for octave, want := range map[int]int{0: 0, 1: 12, -1: -12, 5: 12, -5: -12} {
+		g.LeadOctave = octave
+		pats, _ := finished(p, g)
+		if got := pats[trackLead][0].note - degreeNote(p, base, 3); got != want {
+			t.Errorf("LeadOctave %d moved the lead %d semitones, want %d", octave, got, want)
+		}
+	}
+	restless := NewMemory(0.9)
+	p.NoPhrasing, p.Memory = true, &restless
+	g = Grid{Generated: BedLayers, Varies: LayerLead, LeadOctave: 1}
+	for i := 0; i < Steps; i += 2 {
+		g.Lead[i] = 1 + i/2
+	}
+	s := NewSynth(p)
+	s.SetGrid(&g)
+	var cursor uint64
+	lo, hi, lines := 999, 0, map[string]bool{}
+	for range 30 {
+		playedRMS(s, float64(rows*s.samplesPerRow)/SampleRate)
+		var evs []NoteEvent
+		evs, cursor, _ = s.NoteEvents(cursor, nil)
+		var line string
+		for _, e := range evs {
+			if e.Kind == NoteOn && e.Layer == 3 {
+				lo, hi = min(lo, e.Note), max(hi, e.Note)
+				line += fmt.Sprintf("%d:%d ", e.Row, e.Note)
+			}
+		}
+		lines[line] = true
+	}
+	if len(lines) < 3 {
+		t.Fatalf("memory played %d different lines in 30 patterns: the test checked nothing", len(lines))
+	}
+	if top := degreeNote(p, base, Degrees); lo < base+12 || hi > top+12 {
+		t.Errorf("the varied lead ran %d..%d, outside the grid's degrees an octave up, %d..%d", lo, hi, base+12, top+12)
 	}
 }

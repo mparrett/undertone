@@ -1545,6 +1545,10 @@ type leadLine struct {
 	on      [rows]bool
 	deg     [rows]int8
 	written bool
+	// octave is a written line's register, from its grid (Grid.LeadOctave):
+	// it travels with the line so memory's version of it sounds where the
+	// grid put it.
+	octave int8
 }
 
 // count is how many notes the line holds.
@@ -1592,7 +1596,7 @@ func (l *lines) voice(p *Params, out *[nTracks][rows]trackRow) {
 		switch {
 		case !l.lead.on[i]:
 		case l.lead.written:
-			out[3][i] = gridLeadRow(p, int(l.lead.deg[i])+1)
+			out[3][i] = gridLeadRow(p, int(l.lead.deg[i])+1, int(l.lead.octave))
 		default:
 			out[3][i] = trackRow{chord + scaleTone(p.Scale, int(l.lead.deg[i])) + p.LeadLift, g, p.LeadGate, p.Palette.Lead}
 		}

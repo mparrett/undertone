@@ -11,7 +11,8 @@ import (
 // playTheme starts an authored theme, given as
 // {:grids [grid ...] :then :generate|:silence|:loop :bass :reed}, where each
 // grid is
-// {:lead [degrees] :bass [degrees] :pulse [bools] :drums ["X.x." ...] :bed true},
+// {:lead [degrees] :bass [degrees] :pulse [bools] :drums ["X.x." ...] :bed true
+// :octave 1} (:octave moves the lead an octave down, -1, or up, 1),
 // :then defaults to :generate, and :bass names the lead instrument the bass
 // lane plays for as long as the theme does (engine.Theme.Bass), absent
 // keeping the palette's. nil or no grids stops a theme. Before
@@ -241,6 +242,13 @@ func grid(v vm.Value) (engine.Grid, error) {
 	}
 	if vm.IsTruthy(at(m, "bed")) {
 		g.Generated = engine.BedLayers
+	}
+	if o := at(m, "octave"); o != vm.NIL {
+		n, ok := o.(vm.Int)
+		if !ok || n < -1 || n > 1 {
+			return g, fmt.Errorf(":octave must be -1, 0 or 1")
+		}
+		g.LeadOctave = int(n)
 	}
 	return g, nil
 }

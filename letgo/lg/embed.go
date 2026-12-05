@@ -9,6 +9,9 @@ import _ "embed"
 //go:embed ambience.lg
 var ambience string
 
+//go:embed tension.lg
+var tension string
+
 // Source is one embedded namespace: its dotted name and its text.
 type Source struct {
 	Name string
@@ -20,4 +23,5 @@ type Source struct {
 // follows its own :require forms.
 var Sources = []Source{
 	{"undertone.ambience", ambience},
+	{"undertone.tension", tension},
 }

@@ -1,0 +1,135 @@
+;; tension.lg — a driver: the game says how tense things are, and the music
+;; follows.
+;;
+;; A driver sits between a game and undertone/set-parameters. The game gives
+;; it something it knows (here one number, 0 calm to 1 tense, once a turn);
+;; the driver decides what the music's parameters should be and when they
+;; should be heard. With one, a game needs two calls and no parameter maps:
+;;
+;;   (tension/place! {:mood :dungeon :seed 7 :level 2})   ; where the player is
+;;   (tension/step! 0.8)                                  ; each turn
+;;
+;; What this one does, each step:
+;;   1. envelope   tension rises to the target at once and falls a little
+;;                 each step: danger lands, relief is earned
+;;   2. quantize   to 1/32, and nothing is sent when that has not moved
+;;   3. derive     undertone.ambience turns place and tension into parameters
+;;   4. when       a rise or a new place is heard now; a fall waits for the
+;;                 next pattern
+;;
+;; The game steps it, so its clock is the game's: a turn, a tick, a frame.
+;; Nothing here reads the audio clock, and the same calls give the same
+;; music.
+;;
+;; `advance` is the whole driver as a pure function, and the two calls above
+;; only keep its state and send what it says. A game's own driver is the same
+;; shape: a function from its state and an input to a new state and, when the
+;; music should change, the parameters and their when.
+
+(ns undertone.tension
+  (:require [undertone.ambience :as ambience]))
+
+(def defaults
+  "decay: what a falling tension keeps each step; 0.9 halves it in about
+  seven. steps: how finely tension is heard; a move smaller than one step
+  sends nothing."
+  {:decay 0.9 :steps 32})
+
+(def fresh
+  "A driver that has heard nothing: calm, in no place, nothing sent."
+  {:tension 0.0 :place nil :sent nil :options defaults})
+
+(defn envelope
+  "The next tension: the target if it is higher, else the last one decayed
+  one step."
+  [prev target decay]
+  (max (double target) (* (double prev) decay)))
+
+(defn quantize
+  "t to the nearest of `steps` steps. A falling envelope reaches exactly 0
+  this way, and stops asking for changes nobody would hear."
+  [t steps]
+  (/ (double (int (+ 0.5 (* (double t) steps)))) (double steps)))
+
+(defn urgent?
+  "Whether a change should be heard now and not at the next pattern, which
+  can be seconds away. prev and k are [place tension] as last sent and as
+  wanted: the first of a run is urgent, and so are a new place and a rise.
+  A fall is relief, which the envelope already spreads over steps, so it
+  waits."
+  [prev k]
+  (or (nil? prev)
+      (not= (first prev) (first k))
+      (> (second k) (second prev))))
+
+(defn params-for
+  "The parameters for a place at a tension. A place names a :mood, or
+  carries a mood entry itself as :spec (a designer's export); :seed and
+  :level are the derivation's."
+  [place t]
+  (let [seed (or (:seed place) 0) level (or (:level place) 0)]
+    (if (:spec place)
+      (ambience/derive-spec (:spec place) seed level t)
+      (ambience/derive-mood (or (:mood place) :dungeon) seed level t))))
+
+(defn- send-for
+  "What to send for state, if anything: nil while there is no place or
+  nothing audible moved."
+  [state]
+  (when-let [place (:place state)]
+    (let [k [place (quantize (:tension state) (:steps (:options state)))]]
+      (when (not= k (:sent state))
+        {:key k
+         :params (params-for place (second k))
+         :when (if (urgent? (:sent state) k) :now :pattern)}))))
+
+(defn advance
+  "One step of the driver, pure: state and an input to [state' send]. The
+  input is {:target t} for a turn, {:place p} for a new place, or both.
+  send is nil, or {:params m :when :now|:pattern} for set-parameters."
+  [state input]
+  (let [state (if (contains? input :place) (assoc state :place (:place input)) state)
+        state (if (contains? input :target)
+                (assoc state :tension (envelope (:tension state) (:target input) (:decay (:options state))))
+                state)
+        send (send-for state)]
+    [(if send (assoc state :sent (:key send)) state)
+     (when send (dissoc send :key))]))
+
+;; ---- the driver a game calls ----
+;; One driver, kept here: a game has one music. Both calls answer nil, so a
+;; game cannot come to depend on whether anything was heard.
+
+(def ^:private state (atom fresh))
+
+(defn- drive! [input]
+  (let [[s send] (advance @state input)]
+    (reset! state s)
+    (when send
+      (undertone/set-parameters (:params send) (:when send)))
+    nil))
+
+(defn place!
+  "Say where the player is: {:mood :dungeon :seed 7 :level 2}, or :spec for
+  a mood entry. A new place is heard now, at the tension so far."
+  [place]
+  (drive! {:place place}))
+
+(defn step!
+  "Say how tense things are this turn, 0 to 1."
+  [target]
+  (drive! {:target target}))
+
+(defn restart!
+  "Forget the tension, the place and what was sent, as for a new run.
+  Options given replace the defaults: (restart! {:decay 0.8})."
+  ([] (restart! {}))
+  ([options]
+   (reset! state (assoc fresh :options (merge defaults options)))
+   nil))
+
+(defn current
+  "The driver's state, for a meter or a debug view: :tension is the envelope,
+  and the tension last sent is (second (:sent state))."
+  []
+  @state)

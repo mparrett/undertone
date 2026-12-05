@@ -805,7 +805,9 @@ const XSOFY_TITLE = TITLE;
 const XSOFY_BED = { mood: "dungeon", level: 1, tension: 0, seed: "-2288356883509901239" };
 const NOTES_ONLY = "the xsofy title's notes (Title, v1) over whatever bed is set above. The game plays them on its own seed, which sets the tempo, key and lead: the button loads that bed";
 let themeName = "the xsofy title theme", themeLabel = "xsofy title", themeThen = "generate", themeAlone = false;
-const themeJSON = () => JSON.stringify({ grids: themeAlone ? TITLE.map((g) => ({ ...g, bed: false })) : TITLE, then: themeThen });
+// alone is without the bed however a grid asks for it: by :bed, or by naming its layers in :generated
+const BED = ["drone", "fifth", "pad", "air"];
+const themeJSON = () => JSON.stringify({ grids: themeAlone ? TITLE.map((g) => ({ ...g, bed: false, ...(g.generated ? { generated: g.generated.filter((n) => !BED.includes(n)) } : {}) })) : TITLE, then: themeThen });
 let themeWatch = 0;  // clears ♫'s outline when the theme ends
 let linkedTail = 0;  // stops what a linked theme's button started, once its last notes have rung
 // Whatever is played or chosen while those notes ring is the user's, so the
@@ -1568,12 +1570,16 @@ $("guide").addEventListener("toggle", () => { if (!$("guide").open) showGuide(fa
 // [layer]}. Only grids is required. It lands in the THEME box.
 let take = null;
 const digits = (s) => [...s].map(Number);
+// A grid's sets of layers, each a list of layer names: who plays, what the
+// arc may level, what memory may vary. The Go side checks the names.
+const SETS = ["generated", "arc", "varies"];
 // The theme as the map undertone/play-theme takes, a grid to a line.
 function themeEDN() {
   const g1 = (g) => `{:lead [${digits(g.lead.padEnd(16, "0")).join(" ")}]\n          :bass [${digits(g.bass.padEnd(16, "0")).join(" ")}]`
     + (g.pulse && g.pulse.includes("1") ? `\n          :pulse [${[...g.pulse.padEnd(16, "0")].map((c) => c === "1").join(" ")}]` : "")
     + (g.drums && g.drums.length ? `\n          :drums [${g.drums.map((d) => JSON.stringify(d)).join(" ")}]` : "")
-    + `\n          :bed ${!!g.bed}` + (g.octave ? ` :octave ${g.octave}` : "") + "}";
+    + `\n          :bed ${!!g.bed}` + (g.octave ? ` :octave ${g.octave}` : "")
+    + SETS.map((k) => g[k] ? ` :${k} [${g[k].map((n) => ":" + n).join(" ")}]` : "").join("") + "}";
   return `{:grids [${TITLE.map(g1).join("\n         ")}]\n :then :${themeThen}}`;
 }
 // Read a theme: the map play-theme takes, a bare vector of grids, or a form
@@ -1601,7 +1607,14 @@ function themeOf(text) {
     const octave = g[":octave"] ?? 0;
     if (![-1, 0, 1].includes(octave)) throw new Error(`EDN: grid ${n} :octave must be -1, 0 or 1`);
     // as lg reads :bed, where only nil and false are not true
-    return { lead: lane(":lead"), bass: lane(":bass"), pulse: pulse.map((p) => p != null && p !== false ? "1" : "0").join(""), drums, bed: g[":bed"] != null && g[":bed"] !== false, ...(octave ? { octave } : {}) };
+    const sets = {};
+    for (const k of SETS) {
+      const v = g[":" + k];
+      if (v == null) continue;
+      if (!Array.isArray(v) || v.some((n) => typeof n !== "string")) throw new Error(`EDN: grid ${n} :${k} must be a vector of layer names`);
+      sets[k] = v.map((name) => name.replace(/^:/, ""));
+    }
+    return { lead: lane(":lead"), bass: lane(":bass"), pulse: pulse.map((p) => p != null && p !== false ? "1" : "0").join(""), drums, bed: g[":bed"] != null && g[":bed"] !== false, ...(octave ? { octave } : {}), ...sets };
   });
   return { grids, then };
 }
@@ -1641,7 +1654,9 @@ function openTheme(text, note = "from the link, over the bed it set above; click
   const str = (v) => typeof v === "string" ? v : "";
   // lanes padded to the grid, as themeOf pads them: ♫ on a shot times its notes by their place in the lane
   const grids = t.grids.map((g) => ({ lead: str(g.lead).padEnd(16, "0"), bass: str(g.bass).padEnd(16, "0"), pulse: str(g.pulse),
-                                      drums: Array.isArray(g.drums) ? g.drums : [], bed: !!g.bed }));
+                                      drums: Array.isArray(g.drums) ? g.drums : [], bed: !!g.bed,
+                                      // the octave and the sets as they came: the check below reads them first, as given
+                                      ...(g.octave ? { octave: g.octave } : {}), ...Object.fromEntries(SETS.filter((k) => g[k]?.length).map((k) => [k, g[k]])) }));
   const bad = checkTheme({ grids: t.grids, then }) || checkTheme({ grids, then }); if (bad) return say(`theme: ${bad}`, true);
   if (t.mood != null && ![...$("mood").options].some((o) => o.value === t.mood)) return say(`theme: no mood ${t.mood}`, true);
   for (const id of ["level", "tension"]) {

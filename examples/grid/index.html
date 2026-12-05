@@ -239,6 +239,8 @@
   .drums .c.ch.fired::after { animation: struckch .6s ease-out; }
   @media (prefers-reduced-motion: reduce) { .drums .c.fired::after { animation-duration: .25s; animation-timing-function: steps(1, end); } }
   .c.on.head::after { filter: brightness(1.35); }
+  .grid.given .c.on::after { opacity: .35; } /* the generator plays this layer: the lane's notes are there, and rest */
+  .gens { display: inline-flex; align-items: center; gap: 4px; }
   .grid.silent .c.on::after { opacity: .35; } /* the lane's voice is none: its notes are there, and unheard */
   /* a lane's voice just changed: its lit cells flare in the lane's colour and settle, so the eye lands on what will sound different */
   @keyframes voiced { 0%, 20% { filter: brightness(1.6); box-shadow: 0 0 10px 1px var(--glow); } 100% { box-shadow: 0 0 10px 1px transparent; } }
@@ -423,6 +425,10 @@
   <label class="listen" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">vol <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
     <datalist id="listenmarks"><option value="-12"></option></datalist>
   </div>
+  <!-- what this grid says of itself past its notes: a row of its own, so the backing row keeps its line -->
+  <div class="toolbar"><div class="bar"><span class="lab">grid</span>
+    <span class="gens" title="the generator plays this layer in place of the lane written here, whose cells then rest; this grid's :generated, saved in the link"><span class="lab">generator</span><button class="bed" data-gen="lead">lead</button><button class="bed" data-gen="bass" title="the generator has no bass of its own: handed over, the bass lane rests and nothing plays in its place">bass</button><button class="bed" data-gen="pulse">pulse</button><button class="bed" data-gen="drums">drums</button></span>
+    <span class="gens" title="the lead an octave down or up, for this grid alone; this grid's :octave, saved in the link"><span class="lab">octave</span><button class="bed" id="octdown">-1</button><button class="bed" id="octup">+1</button></span></div></div>
   <!-- each lane's voice: a chip in the lane's colour that drops its choices over the page; a row of their own, to wrap as they need -->
   <div class="picks">
     <div class="pick lead"><span class="lab">lead</span><button class="pickbtn" title="the lead's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="voices"></div></div>
@@ -447,7 +453,8 @@
 
   <div id="arcstrip" hidden>
     <div id="arcdials">
-      <button class="bed" id="arclanesbtn" hidden title="let the arc shape the grid's own lanes, not only the bed. With phrasing, a lane comes down with its layer when a section drops it (a break can take your lead out) and the lead takes the section's lift. With memory, the lead you wrote is varied from pass to pass by a note or two, and comes back as written when a phrase returns. The grid itself never changes. Off, every lane plays as written. Not saved in the link.">arc on lanes</button>
+      <button class="bed" id="arclanesbtn" hidden title="let the arc's sections level this grid's own lanes, not only the bed: a lane comes down with its layer when a section drops it (a break can take your lead out) and the lead takes the section's lift. Heard with phrasing. Off, every lane plays at its own level. This grid's :arc, saved in the link.">arc on lanes</button>
+      <button class="bed" id="variesbtn" hidden title="let memory vary the lead written here: from pass to pass it changes by a note or two, and comes back as written when a phrase returns. The grid itself never changes. Heard with memory. This grid's :varies, saved in the link.">memory on lead</button>
       <label id="arcdepthbox" hidden title="spike: how much of the arc's sections is heard. At 0 every section plays as a hold; at 100 they play in full. Not saved in the link.">depth <input type="range" id="arcdepth" min="0" max="100" step="5" value="100"> <span id="arcdepthv">100</span></label>
       <label data-for="memory" title="memory: how often a line changes at a phrase boundary. At 0 the first lines repeat forever; tension raises it.">restless <input type="range" id="dial-restless" min="0" max="100" step="5"> <span></span></label>
       <label data-for="memory" title="memory: the share of a line's changes that redraw it whole; the rest change one thing (move, add or drop a note, turn the line). At 0 a line only ever changes a little.">leap <input type="range" id="dial-leap" min="0" max="100" step="5"> <span></span></label>
@@ -498,7 +505,8 @@
       <li>A pick in the header opens its choices; <kbd>&larr;</kbd> <kbd>&rarr;</kbd> step through them while it is open, and <kbd>esc</kbd> closes it.</li>
       <li>A bass voice plays at the level of the pluck it replaces.</li>
       <li>Every note echoes 3 steps later, and again every 3, each fainter: an echo can sound like a note of its own.</li>
-      <li>With <b>bed</b> on, the mood's drone, fifth and pad play under the grid, and their chord moves each pass (tonic, then VI or iv) while the grid's rows stay on the key's root, so one loop can sound different from pass to pass.</li></ul></div>
+      <li>With <b>bed</b> on, the mood's drone, fifth and pad play under the grid, and their chord moves each pass (tonic, then VI or iv) while the grid's rows stay on the key's root, so one loop can sound different from pass to pass.</li>
+      <li><b>generator</b> hands a lane's layer to the generator for this grid: its cells dim and rest, and the mood's own lead, pulse or drums play there (it has no bass, so a bass handed over only rests). <b>octave</b> moves this grid's lead an octave down or up. With <b>arc</b> on, <b>arc on lanes</b> lets its sections level the lanes and <b>memory on lead</b> lets memory vary the lead. All four are the grid's own, so they show in its EDN and each slot of a chain keeps its own.</li></ul></div>
     <div><h3>seeing</h3><ul>
       <li>A lane's name (LEAD, BASS, …) folds its cells away and opens them again; its strip stays, and the lanes left open grow into the room.</li>
       <li>Each lane's strip follows the playhead: ticks are note starts, over the lane's level before the echo; the last pass stays dim.</li>
@@ -554,13 +562,12 @@
   // State lives here; the wasm side only hears about changes.
   // bassVoice "" is the mood's own bass; bass is the lane's notes
   // busy: the chance each ? drum step plays, 0..1, or null for the mood's own
-  let st = { bpm: 110, mood: "overworld", voice: "kalimba", bassVoice: "", seed: 1, bed: true, busy: null, tension: 0, feel: 0,
+  let st = { bpm: 110, mood: "overworld", voice: "kalimba", bassVoice: "", seed: 1, bed: true, octave: 0, generated: [], arc: [], varies: [], busy: null, tension: 0, feel: 0,
              lead: Array(STEPS).fill(0), bass: Array(STEPS).fill(0), pulse: Array(STEPS).fill(false), drums: lanes() };
   let playing = false, ready = false, linkHasDrums = false;
   // Spike: the motif spike's arc for the bed, "" (off), "phrasing", "memory" or "both". Not in the link.
   const ARCS = ["", "phrasing", "memory", "both"], ARCKEY = "undertone-grid-arc";
-  let arc = "", arcDepth = 1, arcLanes = false;
-  try { arcLanes = localStorage.getItem(ARCKEY + "-lanes") === "1"; } catch {}
+  let arc = "", arcDepth = 1;
   // each dial null for the mood's own value
   const DIALS = ["restless", "leap", "drift", "churn", "breaks", "phrase"], noDials = () => Object.fromEntries(DIALS.map((k) => [k, null]));
   let arcDials = noDials();
@@ -604,13 +611,24 @@
   //             the engine is up. In a chain these are the chain's.
   //   lanes     lead, bass, pulse, the three drum strings (null where the
   //             link has none that can be played), the bed, and g and dc.
+  // What else a grid says, beside its lanes and the bed: its lead's octave and
+  // three sets of layer names, as undertone/play-theme reads them. generated
+  // is the layers the generator plays past the bed's four, arc the lanes the
+  // arc may level, varies the lanes memory may vary. A link carries them as
+  // oc, gn, ar and vr, and only when they say something, so a link from before
+  // them reads and writes as it did.
+  const LAYERS = ["drone", "fifth", "pad", "lead", "air", "pulse", "drums", "bass"], BED = ["drone", "fifth", "pad", "air"], WRITTEN = ["lead", "bass", "pulse", "drums"];
+  const SETS = { generated: LAYERS, arc: WRITTEN, varies: WRITTEN };
+  const named = (a, among) => among.filter((n) => (a || []).includes(n)); // in one order, so two grids alike spell alike
+  const extras = (l) => ({ octave: l.octave === 1 || l.octave === -1 ? l.octave : 0,
+                           generated: named(l.generated, LAYERS.filter((n) => !l.bed || !BED.includes(n))), arc: named(l.arc, WRITTEN), varies: named(l.varies, WRITTEN) });
   const SETKEYS = ["t", "m", "v", "bv", "s", "bz", "tn", "fl"];
   const SLOTS = 8; // the slots kept, and so the most a chain's link is read for
   const pct = (x) => String(Math.round(x * 100));
   const current = () => ({
     settings: { t: String(st.bpm), m: st.mood, v: st.voice, bv: st.bassVoice || null, s: String(st.seed),
                 bz: st.busy == null ? null : pct(st.busy), tn: st.tension ? pct(st.tension) : null, fl: st.feel ? pct(st.feel) : null },
-    lanes: { lead: [...st.lead], bass: [...st.bass], pulse: [...st.pulse], drums: drumStrings(), bed: st.bed, g: groove || null, dc: drumsChosen ? null : "0" },
+    lanes: { lead: [...st.lead], bass: [...st.bass], pulse: [...st.pulse], drums: drumStrings(), bed: st.bed, ...extras(st), g: groove || null, dc: drumsChosen ? null : "0" },
   });
   // null for what is not a link
   function readLink(h) {
@@ -625,20 +643,21 @@
     const drums = D.length === DRUMS.length && D.every((s) => /^[Xxo.?f]*$|^[Xxo.?f]+\|$/.test(s)) ? D : null;
     const settings = {};
     for (const k of SETKEYS) settings[k] = kv[k] ?? null;
-    return { settings, lanes: { lead: L, bass: B, pulse: [...Array(STEPS)].map((_, i) => !!(p & (1 << i))), drums, bed: kv.bed !== "0", g: kv.g ?? null, dc: kv.dc ?? null } };
+    return { settings, lanes: { lead: L, bass: B, pulse: [...Array(STEPS)].map((_, i) => !!(p & (1 << i))), drums, bed: kv.bed !== "0", ...extras({ bed: kv.bed !== "0", octave: +kv.oc, generated: kv.gn?.split(","), arc: kv.ar?.split(","), varies: kv.vr?.split(",") }), g: kv.g ?? null, dc: kv.dc ?? null } };
   }
   // in one order always, so that two patterns are the same when their links are
   const lanesKV = (l) => ({ bed: +l.bed, L: l.lead.join(""), B: l.bass.join(""), P: l.pulse.reduce((n, on, i) => n | (on ? 1 << i : 0), 0).toString(16),
-                            D: l.drums && l.drums.join(","), g: l.g, dc: l.dc });
+                            D: l.drums && l.drums.join(","), g: l.g, dc: l.dc,
+                            oc: l.octave || null, gn: l.generated?.join(",") || null, ar: l.arc?.join(",") || null, vr: l.varies?.join(",") || null });
   const spell = (kv, keys) => keys.filter((k) => kv[k] != null).map((k) => `${k}=${kv[k]}`).join(";");
   function writeLink({ settings: c, lanes: l }) {
-    return "#v1;" + spell({ ...c, ...lanesKV(l) }, ["t", "m", "v", "bv", "s", "bed", "L", "B", "P", "D", "g", "dc", "bz", "tn", "fl"]);
+    return "#v1;" + spell({ ...c, ...lanesKV(l) }, ["t", "m", "v", "bv", "s", "bed", "L", "B", "P", "D", "g", "dc", "oc", "gn", "ar", "vr", "bz", "tn", "fl"]);
   }
   // A chain's link: #v1;<the settings>/<a slot's lanes>/<the next slot's>...
   // The settings come once, as they are the chain's, and each / starts a
   // slot's lanes, in the keys a pattern's link gives them. Empty slots are
   // left out, so the link's slots are 1, 2, 3 wherever they came from.
-  const LANEKEYS = ["bed", "L", "B", "P", "D", "g", "dc"];
+  const LANEKEYS = ["bed", "L", "B", "P", "D", "g", "dc", "oc", "gn", "ar", "vr"];
   const writeChain = (c) => "#v1;" + spell(c.settings, SETKEYS) + c.slots.filter(Boolean).map((l) => "/" + spell(lanesKV(l), LANEKEYS)).join("");
   // readChain is the patterns of a chain's link, each under its settings;
   // null for what is not one. A slot that cannot be read is left out.
@@ -655,14 +674,14 @@
   // lanesGrid is a pattern's lanes as the engine takes a grid, for a slot
   // the chain plays without loading it. A link from before links carried
   // drums plays none here: its drums were the mood's, drawn when it was opened.
-  const lanesGrid = (l) => l && { lead: l.lead, bass: l.bass, pulse: l.pulse, drums: l.drums || DRUMS.map(() => ""), bed: l.bed };
+  const lanesGrid = (l) => l && { lead: l.lead, bass: l.bass, pulse: l.pulse, drums: l.drums || DRUMS.map(() => ""), bed: l.bed, ...extras(l) };
   // lanesOnly takes the notes, drums and bed and leaves the settings as they
   // are: in a chain they are the chain's, not each slot's.
   function applyPattern({ settings: kv, lanes: l }, lanesOnly) {
     linkHasDrums = !!l.drums;
     drumsChosen = linkHasDrums && l.dc !== "0";
     groove = linkHasDrums && ready && JSON.parse(undertoneGrid.grooves()).includes(l.g) ? l.g : "";
-    st = { ...st, lead: [...l.lead], bass: [...l.bass], pulse: [...l.pulse], drums: lanes(l.drums), bed: l.bed };
+    st = { ...st, lead: [...l.lead], bass: [...l.bass], pulse: [...l.pulse], drums: lanes(l.drums), bed: l.bed, ...extras(l) };
     if (lanesOnly) return;
     st = { ...st,
            bpm: Math.min(160, Math.max(60, +kv.t || 110)), mood: (kv.m?.length === 1 ? LINK_MOODS.find((m) => m[0] === kv.m) : MOODS.find((m) => m === kv.m)) || "overworld",
@@ -802,6 +821,10 @@
     mp.textContent = st.mood; lp.textContent = st.voice; bp.textContent = st.bassVoice || "pluck"; dp.textContent = groove || "mood's";
     $("lead").classList.toggle("silent", st.voice === NONE); $("bass").classList.toggle("silent", st.bassVoice === NONE);
     $("bed").classList.toggle("on", st.bed);
+    for (const b of document.querySelectorAll("[data-gen]")) b.classList.toggle("on", st.generated.includes(b.dataset.gen));
+    for (const k of WRITTEN) $(k).classList.toggle("given", st.generated.includes(k));
+    $("octdown").classList.toggle("on", st.octave === -1); $("octup").classList.toggle("on", st.octave === 1);
+    $("arclanesbtn").classList.toggle("on", st.arc.length > 0); $("variesbtn").classList.toggle("on", st.varies.includes("lead"));
     $("bpm").value = st.bpm; $("bpmv").textContent = st.bpm;
     if (!seedDirty) $("seed").value = st.seed; // not over a seed half typed
     showEDN();
@@ -812,10 +835,13 @@
   // :grids, so it pastes into a theme or the studio's THEME box as it is. The
   // settings are not part of a grid, and get a map of their own to look at.
   const PAT_HINT = "Edit it, or paste a grid in; the cells follow after a pause.";
+  // a grid's octave and sets, each on a line of its own after nl, and only when it says something
+  const ednExtras = (g, nl) => (g.octave ? `${nl}:octave ${g.octave}` : "") +
+    Object.keys(SETS).map((k) => g[k]?.length ? `${nl}:${k} [${g[k].map((n) => ":" + n).join(" ")}]` : "").join("");
   const patternEDN = () => {
     const v = (a) => `[${a.join(" ")}]`;
     return `{:lead  ${v(st.lead)}\n :bass  ${v(st.bass)}\n :pulse ${v(st.pulse)}\n` +
-           ` :drums [${drumStrings().map((d) => JSON.stringify(d)).join("\n         ")}]\n :bed   ${st.bed}}`;
+           ` :drums [${drumStrings().map((d) => JSON.stringify(d)).join("\n         ")}]\n :bed   ${st.bed}${ednExtras(st, "\n ")}}`;
   };
   const settingsEDN = () =>
     `{:mood       :${st.mood}\n :bpm        ${st.bpm}\n :seed       ${st.seed}\n :lead-voice :${st.voice}\n :bass-voice :${st.bassVoice || "pluck"}${st.busy == null ? "" : `\n :drum-busy  ${st.busy}`}${st.tension ? `\n :tension    ${st.tension}` : ""}${st.feel ? `\n :feel       ${st.feel}` : ""}}`;
@@ -833,7 +859,7 @@
     if (!chainSlots.length || !document.documentElement.classList.contains("edn")) return;
     const v = (a) => `[${a.join(" ")}]`;
     const one = (g) => `{:lead  ${v(g.lead)}\n          :bass  ${v(g.bass)}\n          :pulse ${v(g.pulse)}` +
-      (g.drums.some(Boolean) ? `\n          :drums [${g.drums.map((d) => JSON.stringify(d)).join(" ")}]` : "") + `\n          :bed   ${g.bed}}`;
+      (g.drums.some(Boolean) ? `\n          :drums [${g.drums.map((d) => JSON.stringify(d)).join(" ")}]` : "") + `\n          :bed   ${g.bed}${ednExtras(g, "\n          ")}}`;
     $("chainedn").innerHTML = highlightEDN(`{:grids [${chainGrids().grids.map(one).join("\n         ")}]\n :then :loop}`);
   }
   function patHint(err) {
@@ -879,9 +905,20 @@
       else break;
     }
     if (!isMap(m)) throw new Error("no grid here: it should be a map like {:lead [...] :bass [...]}");
-    const known = [":lead", ":bass", ":pulse", ":drums", ":bed"];
+    const known = [":lead", ":bass", ":pulse", ":drums", ":bed", ":octave", ":generated", ":arc", ":varies"];
     for (const k of Object.keys(m)) if (!known.includes(k)) throw new Error(`${k} is not part of a grid; the keys are ${known.join(" ")}`);
-    const g = { bed: m[":bed"] === true };
+    const g = { bed: m[":bed"] === true, octave: m[":octave"] ?? 0 };
+    if (![-1, 0, 1].includes(g.octave)) throw new Error(":octave should be -1, 0 or 1: the lead an octave down, as written, or up");
+    for (const [k, among] of Object.entries(SETS)) {
+      const a = m[":" + k] ?? [];
+      if (!Array.isArray(a)) throw new Error(`:${k} should be a vector of layer names, like [:lead]`);
+      const names = a.map((n) => String(n).replace(/^:/, ""));
+      const bad = names.find((n) => !among.includes(n));
+      if (bad != null) throw new Error(`:${k} cannot name ${bad}; it takes ${among.map((n) => ":" + n).join(" ")}`);
+      g[k] = names;
+    }
+    if (BED.every((n) => g.generated.includes(n))) g.bed = true; // the bed's four layers spelled out are the bed
+    Object.assign(g, extras(g));
     for (const lane of ["lead", "bass"]) {
       const a = m[":" + lane] ?? [];
       if (!Array.isArray(a) || a.length > STEPS) throw new Error(`:${lane} should be a vector of at most ${STEPS} degrees`);
@@ -912,7 +949,7 @@
     const drums = lanes(g.drums);
     // an edit to the drum lanes is a choice of them; one to the notes leaves a mood free to bring its groove
     if (drums.map(laneString).join() !== drumStrings().join()) { drumsChosen = true; groove = ""; }
-    st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = drums; st.bed = g.bed;
+    st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = drums; st.bed = g.bed; Object.assign(st, extras(g));
     ednApplying = true; // the text stays as typed while the cursor is in it
     try { paint(); pushGrid(); } finally { ednApplying = false; }
   }
@@ -1016,9 +1053,9 @@
     remember();
     pushChain(); // after remember: the picked slot is kept by then, should it have been empty
   };
-  const liveGrid = () => ({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed });
+  const liveGrid = () => ({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed, ...extras(st) });
   const pushParams = () => {
-    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc, arcDepth, arcLanes, arcRestless: arcDials.restless, arcLeap: arcDials.leap, arcDrift: arcDials.drift, arcChurn: arcDials.churn, arcBreak: arcDials.breaks, arcPhrase: arcDials.phrase })); showArcDials(); showKey(); showBusy(); showTension(); showFeel(); }
+    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc, arcDepth, arcRestless: arcDials.restless, arcLeap: arcDials.leap, arcDrift: arcDials.drift, arcChurn: arcDials.churn, arcBreak: arcDials.breaks, arcPhrase: arcDials.phrase })); showArcDials(); showKey(); showBusy(); showTension(); showFeel(); }
     history.replaceState(null, "", encode());
     remember();
   };
@@ -1219,7 +1256,12 @@
     if (wait <= 0) sendFeel(); else if (!feelTimer) feelTimer = setTimeout(sendFeel, wait);
   };
   $("feel").onchange = sendFeel;
-  $("bed").onclick = () => { st.bed = !st.bed; paint(); pushGrid(); };
+  $("bed").onclick = () => { st.bed = !st.bed; Object.assign(st, extras(st)); paint(); pushGrid(); };
+  for (const b of document.querySelectorAll("[data-gen]")) {
+    b.onclick = () => { const n = b.dataset.gen; st.generated = st.generated.includes(n) ? st.generated.filter((x) => x !== n) : named([...st.generated, n], LAYERS); paint(); pushGrid(); };
+  }
+  $("octdown").onclick = () => { st.octave = st.octave === -1 ? 0 : -1; paint(); pushGrid(); };
+  $("octup").onclick = () => { st.octave = st.octave === 1 ? 0 : 1; paint(); pushGrid(); };
   // The MIX strip is a way of looking, not part of the pattern: it stays out
   // of the link and is remembered by this browser, where storage allows.
   function showMix(on) {
@@ -1290,7 +1332,8 @@
     const mute = [...(st.voice === NONE ? ["lead"] : []), ...(st.bassVoice === NONE ? ["bass"] : [])];
     const theme = {
       name: `grid: ${st.mood}, seed ${st.seed}`,
-      grids: (chainSlots.length ? chainGrids().grids : [liveGrid()]).map((g) => ({ lead: g.lead.join(""), bass: g.bass.join(""), pulse: g.pulse.map((p) => (p ? "1" : "0")).join(""), drums: g.drums, bed: g.bed })),
+      grids: (chainSlots.length ? chainGrids().grids : [liveGrid()]).map((g) => ({ lead: g.lead.join(""), bass: g.bass.join(""), pulse: g.pulse.map((p) => (p ? "1" : "0")).join(""), drums: g.drums, bed: g.bed, ...(g.octave ? { octave: g.octave } : {}),
+                                                                                    ...Object.fromEntries(Object.keys(SETS).filter((k) => g[k]?.length).map((k) => [k, g[k]])) })),
       mood, level, tension: st.tension, seed: st.seed, mute,
     };
     return new URL(`../studio/#theme=${encodeURIComponent(JSON.stringify(theme))}`, location.href).href;
@@ -1854,7 +1897,7 @@
     $("arcbtn").textContent = arc ? `arc: ${arc}` : "arc off"; $("arcbtn").classList.toggle("on", !!arc);
     // depth scales the sections, which memory alone doesn't have
     $("arcdepthbox").hidden = !arc || arc === "memory";
-    $("arclanesbtn").hidden = !arc; $("arclanesbtn").classList.toggle("on", arcLanes);
+    $("arclanesbtn").hidden = $("variesbtn").hidden = !arc;
     $("arcdepth").value = Math.round(arcDepth * 100); $("arcdepthv").textContent = Math.round(arcDepth * 100);
     showArcDials();
   };
@@ -1862,7 +1905,9 @@
     $("dial-" + k).oninput = (e) => { arcDials[k] = k === "phrase" ? +e.target.value : e.target.value / 100; store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
   }
   $("dial-reset").onclick = () => { arcDials = noDials(); store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
-  $("arclanesbtn").onclick = () => { arcLanes = !arcLanes; store(ARCKEY + "-lanes", arcLanes ? "1" : "0"); showArc(); pushParams(); pushGrid(); pushChain(); };
+  // the arc levels all four lanes or none; memory varies the lead, the one lane it keeps lines for
+  $("arclanesbtn").onclick = () => { st.arc = st.arc.length ? [] : [...WRITTEN]; paint(); pushGrid(); };
+  $("variesbtn").onclick = () => { st.varies = st.varies.length ? [] : ["lead"]; paint(); pushGrid(); };
   $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
   $("arcbtn").onclick = () => { arc = ARCS[(ARCS.indexOf(arc) + 1) % ARCS.length]; store(ARCKEY, arc); showArc(); pushParams(); };
   showArc();

@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"fmt"
+	"math/bits"
 	"slices"
 	"sync/atomic"
 )
@@ -80,6 +82,22 @@ const BedLayers = LayerDrone | LayerFifth | LayerPad | LayerAir
 
 // GridLanes are the layers a grid can write itself: its lanes.
 const GridLanes = LayerLead | LayerBass | LayerPulse | LayerDrums
+
+// Check reports a set that names a layer it cannot hold: Arc and Varies are
+// about lanes the grid writes, so a layer with no lane is a mistake there,
+// where the engine would read it as nothing. For a format's reader.
+func (g *Grid) Check() error {
+	// in one order, so a grid wrong twice over says the same thing each time
+	for _, s := range []struct {
+		name string
+		set  Layers
+	}{{"arc", g.Arc}, {"varies", g.Varies}} {
+		if extra := s.set &^ GridLanes; extra != 0 {
+			return fmt.Errorf("%s names %s, which a grid does not write (lead, bass, pulse and drums are its lanes)", s.name, LayerNames()[bits.TrailingZeros8(uint8(extra))])
+		}
+	}
+	return nil
+}
 
 // writes is whether g plays its own lane for layer l.
 func (g *Grid) writes(l Layers) bool { return GridLanes&l != 0 && g.Generated&l == 0 }

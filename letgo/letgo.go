@@ -735,10 +735,13 @@ func at(m *vm.PersistentMap, k string) vm.Value {
 // muteLayers reads :mute, a vector of layer names; [] mutes none. An
 // unknown name is an error rather than ignored, since a typo would leave
 // the layer playing that the caller meant to silence.
-func muteLayers(v vm.Value) (engine.Layers, error) {
+func muteLayers(v vm.Value) (engine.Layers, error) { return layerSet("mute", v) }
+
+// layerSet reads key's value, a vector of layer names, as the set of them.
+func layerSet(key string, v vm.Value) (engine.Layers, error) {
 	vec, ok := asVec(v)
 	if !ok {
-		return 0, fmt.Errorf(":mute wants a vector of layer names, got %v", v)
+		return 0, fmt.Errorf(":%s wants a vector of layer names, got %v", key, v)
 	}
 	var m engine.Layers
 	for _, e := range vec {
@@ -753,7 +756,7 @@ func muteLayers(v vm.Value) (engine.Layers, error) {
 		if !ok {
 			// from LayerNames, so a layer added to the engine shows up here
 			names := engine.LayerNames()
-			return 0, fmt.Errorf(":mute: unknown layer %v (%s)", e, strings.Join(names[:], " "))
+			return 0, fmt.Errorf(":%s: unknown layer %v (%s)", key, e, strings.Join(names[:], " "))
 		}
 		m |= l
 	}

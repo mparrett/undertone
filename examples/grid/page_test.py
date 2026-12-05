@@ -208,7 +208,7 @@ def links(browser, url):
     """A link read and written is the same link, and the page opens on the one it was given."""
     opened = link(90, "1000000000000000", "x..|")
     # every key a link may carry, in the order the page writes them
-    full = "#v1;t=100;m=dungeon;v=kalimba;bv=none;s=7;bed=0;L=1234567812345678;B=0000111100002222;P=a5a5;D=x..|,....o...,?f?f;g=four;dc=0;bz=40;tn=20;fl=30"
+    full = "#v1;t=100;m=dungeon;v=kalimba;bv=none;s=7;bed=0;L=1234567812345678;B=0000111100002222;P=a5a5;D=x..|,....o...,?f?f;g=four;dc=0;oc=-1;gn=pad,pulse,drums;ar=lead,bass;vr=lead;bz=40;tn=20;fl=30"
     with Page(browser, url, [opened]) as p:
         check("the address is the slot's link", p.js("location.hash") == opened, p.js("location.hash"))
         check("the pattern on screen writes that link", p.js("encode()") == opened, p.js("encode()"))
@@ -409,6 +409,51 @@ def layout(browser, url):
         check("no page errors (phone)", not p.errors, p.errors)
 
 
+def grid_sets(browser, url):
+    """A grid's octave and its three sets of layers: the controls, the link and the EDN say the same."""
+    opened = link(90, "1000000000000000", "x..|")
+    with Page(browser, url, [opened]) as p:
+        check("a grid starts with no octave and empty sets", p.js("[st.octave, st.generated, st.arc, st.varies]") == [0, [], [], []], p.js("[st.octave, st.generated, st.arc, st.varies]"))
+        check("the arc's two buttons wait for the arc", p.js("arclanesbtn.hidden && variesbtn.hidden"))
+        p.pg.click("[data-gen=drums]")
+        p.pg.click("#octup")
+        p.pg.click("#arcbtn")
+        p.pg.click("#arclanesbtn")
+        p.pg.click("#variesbtn")
+        p.settle()
+        got = p.js("[st.octave, st.generated, st.arc, st.varies]")
+        check("the controls set them", got == [1, ["drums"], ["lead", "bass", "pulse", "drums"], ["lead"]], got)
+        check("a lane the generator plays is dimmed", p.js("drums.classList.contains('given') && !lead.classList.contains('given')"))
+        p.pg.click("[data-gen=bass]")
+        check("the bass too, which then rests", p.js("bass.classList.contains('given') && st.generated.join() === 'drums,bass'"), p.js("st.generated"))
+        p.pg.click("[data-gen=bass]")
+        check("the link carries them", "oc=1;gn=drums;ar=lead,bass,pulse,drums;vr=lead" in p.js("location.hash"), p.js("location.hash"))
+        g = p.js("liveGrid()")
+        check("and so does the grid the engine is sent", [g["octave"], g["generated"], g["arc"], g["varies"], g["bed"]] == [1, ["drums"], ["lead", "bass", "pulse", "drums"], ["lead"], True], g)
+        edn = p.js("patternEDN()")
+        check("the EDN spells them", all(x in edn for x in (":octave 1", ":generated [:drums]", ":arc [:lead :bass :pulse :drums]", ":varies [:lead]")), edn)
+        back = p.js("(() => { const g = gridOf(patternEDN()); return [g.octave, g.generated, g.arc, g.varies, g.bed]; })()")
+        check("and reads them back", back == [1, ["drums"], ["lead", "bass", "pulse", "drums"], ["lead"], True], back)
+        spelled = p.js("(() => { const g = gridOf('{:lead [1] :generated [:drums :air :pad :fifth :drone]}'); return [g.bed, g.generated]; })()")
+        check("the bed's four layers spelled out are the bed", spelled == [True, ["drums"]], spelled)
+        for bad in ("{:lead [1] :arc [:pad]}", "{:lead [1] :generated [:drumz]}", "{:lead [1] :varies :lead}", "{:lead [1] :octave 2}"):
+            threw = p.js(f"(() => {{ try {{ gridOf({json.dumps(bad)}); return false; }} catch (e) {{ return true; }} }})()")
+            check(f"{bad} is refused", threw)
+        p.pg.click("#octup")
+        p.pg.click("[data-gen=drums]")
+        p.pg.click("#arclanesbtn")
+        p.pg.click("#variesbtn")
+        p.settle()
+        check("turned off again, the link is as it began", p.js("location.hash") == opened, p.js("location.hash"))
+        check("no page errors (grid sets)", not p.errors, p.errors)
+    # each slot of a chain keeps its own, and the chain's theme says so
+    kept = opened + ";oc=-1;vr=lead"
+    with Page(browser, url, [kept.replace(";bz", ";bz"), opened], chain=2) as p:
+        gs = p.js("chainGrids().grids.map((g) => [g.octave, g.varies])")
+        check("each slot of a chain keeps its own", gs == [[-1, ["lead"]], [0, []]], gs)
+        check("no page errors (grid sets in a chain)", not p.errors, p.errors)
+
+
 def main():
     began = time.time()
     site = tempfile.mkdtemp(prefix="undertone-grid-")
@@ -418,7 +463,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

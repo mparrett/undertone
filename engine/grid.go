@@ -26,17 +26,26 @@ const DrumLanes = nDrums
 // (flam) or . (rest), and the generator's chance steps, ? (a soft hit at
 // DrumBusy) and f (a fill at the tension's chance), drawn afresh each time
 // they come round; a short lane rests for the remainder, and a lane ending
-// in | loops at its own length instead (polymetric). With Bed set, the
-// generator keeps playing drone, fifth, pad and air underneath.
+// in | loops at its own length instead (polymetric).
 //
-// A grid's lanes play as written. Shaped names the ones (of GridLayers) that
-// may be shaped as generated music is. The phrase arc brings such a lane down
-// with its layer when a section drops it, and a shaped lead takes the
-// section's lift. Memory varies a shaped lead from pattern to pattern: a note
-// moved a step, dropped, added, the line turned or mirrored, always within
-// the grid's eight degrees, and back as written when a phrase returns home.
-// The grid itself is never changed, and with no memory set every note heard
-// is one it wrote.
+// A grid says three things about the layers, each a set of them, and none
+// set is the plain case: its lanes play as written with nothing under them.
+//
+// Generated is who plays. The generator plays the layers named, and a lane
+// of one is ignored: BedLayers keeps drone, fifth, pad and air under the
+// grid, and adding LayerDrums leaves the drumming to the generator too. A
+// layer not named plays its lane, or nothing where it has none.
+//
+// Arc and Varies are what may be done to a lane the grid does write. The
+// phrase arc brings a lane named in Arc down with its layer when a section
+// drops it, and a lead named there takes the section's lift. Memory varies a
+// lead named in Varies from pattern to pattern: a note moved a step, dropped,
+// added, the line turned or mirrored, always within the grid's eight
+// degrees, and back as written when a phrase returns home. They are apart
+// because a tune may want one without the other: stated plainly from its
+// first bar and still varied on later passes, or dropped for a break and
+// never altered. The grid itself is never changed, and with no memory set
+// every note heard is one it wrote.
 //
 // Degree n is the scale's nth tone, wrapping into the next octave: degree 6
 // is the octave in a five-note scale, and degree 8 in a seven-note one.
@@ -45,12 +54,27 @@ type Grid struct {
 	Bass  [Steps]int
 	Pulse [Steps]bool
 	Drums [DrumLanes]string
-	Bed   bool
-	// Shaped is the lanes the arc may shape; none, and all play as written.
-	// Memory keeps its version of a shaped lead with the grid, so each grid
-	// of a theme is varied on its own from pass to pass.
-	Shaped Layers
+	// Generated is the layers the generator plays under or in place of the
+	// grid's own.
+	Generated Layers
+	// Arc is the written lanes the arc may level; none, and all play at the
+	// level they were written.
+	Arc Layers
+	// Varies is the written lanes memory may vary; only the lead is read.
+	// Memory keeps its version of such a lead with the grid, so each grid of
+	// a theme is varied on its own from pass to pass.
+	Varies Layers
 }
+
+// BedLayers are the generator's sustained layers, which no grid writes: with
+// these in Generated a grid plays over the mood, and with none it plays alone.
+const BedLayers = LayerDrone | LayerFifth | LayerPad | LayerAir
+
+// GridLanes are the layers a grid can write itself: its lanes.
+const GridLanes = LayerLead | LayerBass | LayerPulse | LayerDrums
+
+// writes is whether g plays its own lane for layer l.
+func (g *Grid) writes(l Layers) bool { return GridLanes&l != 0 && g.Generated&l == 0 }
 
 const (
 	trackFifth = 1
@@ -58,7 +82,7 @@ const (
 	trackPulse = 5
 	// The bass once took over the fifth's track, which cost nothing while a
 	// grid replaced the whole generator but dropped the fifth from the bed
-	// under every theme once Bed kept it playing.
+	// under every theme once the bed kept playing.
 	trackBass = 6
 )
 
@@ -170,7 +194,7 @@ func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 	p := s.params
 	_, bass := GridBases(p)
 	for _, t := range bedTracks {
-		if g.Bed {
+		if g.Generated&trackLayers(t) != 0 {
 			continue // finishRow sets its level, after the arc
 		}
 		s.pats[t][row] = trackRow{}
@@ -178,30 +202,37 @@ func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 		// it did: SetGrid promises the next row, not the next pattern
 		s.voices[t].gate = false
 	}
-	for d, lane := range g.Drums {
-		s.drums[d][row] = gridHit(lane, d, row, pat*rows+row-s.runFrom, &p)
+	// a lane the grid leaves to the generator keeps what the generator drew
+	if g.writes(LayerDrums) {
+		for d, lane := range g.Drums {
+			s.drums[d][row] = gridHit(lane, d, row, pat*rows+row-s.runFrom, &p)
+		}
 	}
 	// a lead that memory is varying is already in the pattern, as voiced
-	if !s.remembersLead(g) {
+	if g.writes(LayerLead) && !s.remembersLead(g) {
 		s.pats[trackLead][row] = trackRow{}
 		if d := g.Lead[row]; d > 0 {
 			s.pats[trackLead][row] = gridLeadRow(&p, d)
 		}
 	}
-	s.pats[trackBass][row] = trackRow{}
-	if d := g.Bass[row]; d > 0 {
-		patch, gain := p.Palette.bass(), p.Palette.bassGain
-		if t := s.theme; t != nil && t.bass != nil {
-			patch, gain = t.bass, t.bassGain
+	if g.writes(LayerBass) {
+		s.pats[trackBass][row] = trackRow{}
+		if d := g.Bass[row]; d > 0 {
+			patch, gain := p.Palette.bass(), p.Palette.bassGain
+			if t := s.theme; t != nil && t.bass != nil {
+				patch, gain = t.bass, t.bassGain
+			}
+			if gain == 0 {
+				gain = gridBassGain
+			}
+			s.pats[trackBass][row] = trackRow{degreeNote(p, bass, d), gain * dbGain(p.BassDB), 2, patch}
 		}
-		if gain == 0 {
-			gain = gridBassGain
-		}
-		s.pats[trackBass][row] = trackRow{degreeNote(p, bass, d), gain * dbGain(p.BassDB), 2, patch}
 	}
-	s.pats[trackPulse][row] = trackRow{}
-	if g.Pulse[row] {
-		s.pats[trackPulse][row] = trackRow{bass - 12, gridPulseGain, 1, p.Palette.Pulse}
+	if g.writes(LayerPulse) {
+		s.pats[trackPulse][row] = trackRow{}
+		if g.Pulse[row] {
+			s.pats[trackPulse][row] = trackRow{bass - 12, gridPulseGain, 1, p.Palette.Pulse}
+		}
 	}
 }
 
@@ -226,12 +257,12 @@ func (g *Grid) leadLine() leadLine {
 	return l
 }
 
-// shapedLead is the lead the playing grid wrote, where the grid lets it be
-// shaped (Grid.Shaped) and it holds a note: memory may then vary it from
+// variedLead is the lead the playing grid wrote, where the grid lets memory
+// vary it (Grid.Varies) and it holds a note: memory may then vary it from
 // pattern to pattern as it varies a lead the generator drew. Nil otherwise.
-func (s *Synth) shapedLead() *leadLine {
+func (s *Synth) variedLead() *leadLine {
 	g := s.playingGrid()
-	if g == nil || g.Shaped&LayerLead == 0 {
+	if g == nil || !g.varies(LayerLead) {
 		return nil
 	}
 	l := g.leadLine()
@@ -247,25 +278,27 @@ func (s *Synth) shapedLead() *leadLine {
 // starts over from the new line at the next.
 func (s *Synth) remembersLead(g *Grid) bool {
 	m := &s.motif
-	return m.started && m.playsWritten && g.Shaped&LayerLead != 0 && g.leadLine() == m.wrote[m.line]
+	return m.started && m.playsWritten && g.varies(LayerLead) && g.leadLine() == m.wrote[m.line]
 }
 
-// GridLayers are the layers a grid writes itself: its lanes.
-const GridLayers = LayerLead | LayerBass | LayerPulse | LayerDrums
+// varies is whether memory may vary g's own lane for layer l.
+func (g *Grid) varies(l Layers) bool { return g.Varies&l != 0 && g.writes(l) }
 
 // finishRow completes row of pat, which the generator has drawn: a grid
 // writes its lanes over it, each lead and bass note takes its touch, and the
-// arc then shapes whatever is there. A grid's lanes play as written, but for
-// those it names in Shaped.
+// arc then shapes whatever is there: the generator's layers always, and of
+// a grid's own lanes those it names in Arc.
 func (s *Synth) finishRow(pat, row int) {
 	g := s.playingGrid()
 	var asWritten Layers
-	if g == nil && s.motif.playsWritten {
+	// memory's version of a written lead is in the pattern, and what is
+	// playing now has no lead of its own to write over it
+	if (g == nil || !g.writes(LayerLead)) && s.motif.playsWritten {
 		s.generatedLead(pat, row)
 	}
 	if g != nil {
 		s.applyGridAt(g, pat, row)
-		asWritten = GridLayers &^ g.Shaped
+		asWritten = GridLanes &^ g.Generated &^ g.Arc
 	}
 	for lane, t := range laneTrack {
 		if s.pats[t][row].note != 0 {
@@ -273,9 +306,11 @@ func (s *Synth) finishRow(pat, row int) {
 		}
 	}
 	s.motif.arcRow(&s.params, row, asWritten, &s.pats, &s.drums)
-	if g != nil && g.Bed {
+	if g != nil {
 		for _, t := range bedTracks {
-			s.pats[t][row].gain *= gridBedScale
+			if g.Generated&trackLayers(t) != 0 {
+				s.pats[t][row].gain *= gridBedScale
+			}
 		}
 	}
 }
@@ -287,7 +322,7 @@ func (s *Synth) finishRow(pat, row int) {
 // point.
 func SeedGrid(p Params) Grid {
 	r := rng{p.Seed*0x9e3779b97f4a7c15 | 1}
-	g := Grid{Bed: true}
+	g := Grid{Generated: BedLayers}
 	density := max(0.35, min(p.LeadDensity*2, 0.7))
 	d := 3 + r.n(4)
 	for i := range g.Lead {

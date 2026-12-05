@@ -46,7 +46,7 @@ func TestTrimsScaleOnlyTheirLayer(t *testing.T) {
 
 	// under a theme: the grid's lead takes LeadDB, its bass (on a track of its
 	// own) BassDB, and the bed's pad keeps its trim under gridBedScale
-	g := Grid{Bed: true}
+	g := Grid{Generated: BedLayers}
 	g.Lead[0], g.Bass[0] = 3, 1
 	sa, sb := NewSynth(p), NewSynth(tp)
 	sa.pats, sb.pats = buildPatterns(p, 0), buildPatterns(tp, 0)
@@ -100,7 +100,7 @@ func TestMoodTrimsAddToGameTrims(t *testing.T) {
 	for pat := range 8 {
 		same(fmt.Sprintf("pattern %d", pat), buildPatterns(both, pat), buildPatterns(one, pat))
 	}
-	g := Grid{Bed: true}
+	g := Grid{Generated: BedLayers}
 	g.Lead[0] = 3
 	sa, sb := NewSynth(both), NewSynth(one)
 	sa.pats, sb.pats = buildPatterns(both, 0), buildPatterns(one, 0)

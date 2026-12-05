@@ -7,10 +7,10 @@ import (
 
 // Memory varies a lead a grid wrote, where the grid lets it be shaped: some
 // passes differ from the written line, every note stays within the grid's
-// eight degrees, and the grid's other lanes play as written. Without Shaped,
+// eight degrees, and the grid's other lanes play as written. Without Varies,
 // or without memory, every pass is the written line.
 func TestMemoryVariesAShapedLead(t *testing.T) {
-	g := Grid{Bed: true}
+	g := Grid{Generated: BedLayers}
 	for i := 0; i < Steps; i += 2 {
 		g.Lead[i] = 1 + i/2
 	}
@@ -23,7 +23,7 @@ func TestMemoryVariesAShapedLead(t *testing.T) {
 		p.NoPhrasing, p.NoMemory, p.Memory = true, mem == nil, mem
 		s := NewSynth(p)
 		g := g
-		g.Shaped = shaped
+		g.Arc, g.Varies = shaped, shaped
 		s.SetGrid(&g)
 		var cursor uint64
 		lo, hi = 999, 0
@@ -86,14 +86,14 @@ func TestMemoryStartsOverFromAnEditedLead(t *testing.T) {
 	restless := NewMemory(0.9)
 	p.NoPhrasing, p.Memory = true, &restless
 	s := NewSynth(p)
-	g := Grid{Bed: true, Shaped: LayerLead}
+	g := Grid{Generated: BedLayers, Arc: LayerLead, Varies: LayerLead}
 	for i := 0; i < Steps; i += 2 {
 		g.Lead[i] = 1 + i/2
 	}
 	s.SetGrid(&g)
 	pattern := float64(rows*s.samplesPerRow) / SampleRate
 	playedRMS(s, 20*pattern)
-	edit := Grid{Bed: true, Shaped: LayerLead}
+	edit := Grid{Generated: BedLayers, Arc: LayerLead, Varies: LayerLead}
 	edit.Lead[0], edit.Lead[4], edit.Lead[8] = 8, 8, 8
 	s.SetGrid(&edit)
 	playedRMS(s, 1.5*pattern) // into the next pattern, past any note of the old line
@@ -136,14 +136,14 @@ func editedLeadSurvives(t *testing.T, seed uint64) {
 	restless := NewMemory(0.9)
 	p.NoPhrasing, p.Memory = true, &restless
 	s := NewSynth(p)
-	g := Grid{Bed: true, Shaped: LayerLead}
+	g := Grid{Generated: BedLayers, Arc: LayerLead, Varies: LayerLead}
 	for i := 0; i < Steps; i += 2 {
 		g.Lead[i] = 1 + i/2
 	}
 	s.SetGrid(&g)
 	pattern := float64(rows*s.samplesPerRow) / SampleRate
 	playedRMS(s, 20.5*pattern)
-	edit := Grid{Bed: true, Shaped: LayerLead}
+	edit := Grid{Generated: BedLayers, Arc: LayerLead, Varies: LayerLead}
 	edit.Lead[0], edit.Lead[4], edit.Lead[8], edit.Lead[12] = 8, 8, 8, 8
 	s.SetGrid(&edit)
 	playedRMS(s, 0.7*pattern) // a little into the first pattern built from the edit
@@ -180,7 +180,7 @@ func TestShapedLeadEndsWithItsGrid(t *testing.T) {
 	p.NoPhrasing, p.Memory = true, &restless
 	p.LeadDensity = 1 // the generator plays a lead note on every row
 	s := NewSynth(p)
-	g := Grid{Bed: true, Shaped: LayerLead}
+	g := Grid{Generated: BedLayers, Arc: LayerLead, Varies: LayerLead}
 	for i := range g.Lead {
 		g.Lead[i] = 1 + i%8
 	}
@@ -222,7 +222,7 @@ func arcUnderTheme(n, patterns int, set func(*Params)) []arcStep {
 	set(&p)
 	th := &Theme{Then: ThenLoop}
 	for g := range n {
-		gr := Grid{Bed: true, Shaped: LayerLead}
+		gr := Grid{Generated: BedLayers, Arc: LayerLead, Varies: LayerLead}
 		for i := 0; i < Steps; i += 2 {
 			gr.Lead[i] = 1 + (i/2+g)%Degrees
 		}
@@ -296,7 +296,7 @@ func TestAnUnshapedGridLeavesTheGeneratorsLines(t *testing.T) {
 	mem := NewMemory(0.2)
 	p.NoPhrasing, p.Memory = true, &mem
 	s := NewSynth(p)
-	g := Grid{Bed: true}
+	g := Grid{Generated: BedLayers}
 	g.Lead[0] = 1
 	s.SetGrid(&g)
 	pattern := float64(rows*s.samplesPerRow) / SampleRate

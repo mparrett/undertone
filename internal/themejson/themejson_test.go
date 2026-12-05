@@ -33,7 +33,7 @@ func write(t *engine.Theme) string {
 				j.Pulse += "0"
 			}
 		}
-		j.Drums, j.Bed = g.Drums[:], g.Bed
+		j.Drums, j.Bed = g.Drums[:], g.Generated == engine.BedLayers
 		out.Grids = append(out.Grids, j)
 	}
 	b, _ := json.Marshal(out)
@@ -42,7 +42,7 @@ func write(t *engine.Theme) string {
 
 func TestParseRoundTrips(t *testing.T) {
 	want := &engine.Theme{Then: engine.ThenSilence, Grids: []engine.Grid{
-		{Lead: [engine.Steps]int{1, 0, 3, 0, 5, 0, 0, 8}, Bass: [engine.Steps]int{1, 0, 0, 0, 5}, Bed: true,
+		{Lead: [engine.Steps]int{1, 0, 3, 0, 5, 0, 0, 8}, Bass: [engine.Steps]int{1, 0, 0, 0, 5}, Generated: engine.BedLayers,
 			Pulse: [engine.Steps]bool{true, false, false, false, true}, Drums: [engine.DrumLanes]string{"x...x...", "", "..x."}},
 		{Lead: [engine.Steps]int{8, 7, 6, 5}},
 	}}
@@ -62,7 +62,7 @@ func TestParseForms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(th.Grids) != 2 || th.Then != engine.ThenGenerate || th.Grids[0].Lead != [engine.Steps]int{1, 2} || th.Grids[0].Bed {
+	if len(th.Grids) != 2 || th.Then != engine.ThenGenerate || th.Grids[0].Lead != [engine.Steps]int{1, 2} || th.Grids[0].Generated != 0 {
 		t.Errorf("a vector read as %+v", th)
 	}
 	for then, want := range map[string]engine.ThemeEnd{"generate": engine.ThenGenerate, "silence": engine.ThenSilence, "loop": engine.ThenLoop} {

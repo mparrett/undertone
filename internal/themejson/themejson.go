@@ -82,7 +82,9 @@ func Parse(data string) (*engine.Theme, error) {
 			return nil, fmt.Errorf("grid %d: %d drum lanes, at most %d", i, len(g.Drums), engine.DrumLanes)
 		}
 		copy(out.Drums[:], g.Drums)
-		out.Bed = g.Bed
+		if g.Bed {
+			out.Generated = engine.BedLayers
+		}
 		t.Grids = append(t.Grids, out)
 	}
 	return t, nil

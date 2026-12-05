@@ -274,22 +274,31 @@ func (s *Synth) endThemeAt() {
 	}
 	s.theme = nil
 	s.finishTheme(s.themeOf)
-	if s.row != 0 && !g.Bed && !s.silent {
-		s.resumeBed()
+	if s.row != 0 && !s.silent {
+		s.resumeBed(g.Generated)
 	}
 }
 
 // bedTracks are the generator's tracks a grid without a bed silences.
 var bedTracks = []int{0, trackFifth, 2, 4}
 
+// trackLayers is track t's layer, as a set of one.
+func trackLayers(t int) Layers { return Layers(1) << trackLayer[t] }
+
 // resumeBed re-sounds, from the row about to step, the generator's bed notes
 // that would still be held there. The drone and fifth trigger only at row 0
 // and the pad at rows 0 and 8, and a grid without a bed blanked those rows,
 // so without this a mid-pattern hand-back leaves them out until the next
 // pattern: a dropout right where the music changes hands.
-func (s *Synth) resumeBed() {
+func (s *Synth) resumeBed(playing Layers) {
+	if playing&BedLayers == BedLayers {
+		return
+	}
 	gen := buildPatterns(s.params, s.pat)
 	for _, t := range bedTracks {
+		if playing&trackLayers(t) != 0 {
+			continue // it never stopped: the grid left it to the generator
+		}
 		if s.pats[t][s.row].note != 0 {
 			continue // the generator starts a note here anyway
 		}
@@ -336,7 +345,7 @@ func (w writing) passEnds() bool   { return !w.loops || w.at == w.n-1 || w.ends 
 // writing is what is written for the pattern starting now. It runs once
 // advanceTheme has.
 func (s *Synth) writing() writing {
-	w := writing{lead: s.shapedLead() != nil}
+	w := writing{lead: s.variedLead() != nil}
 	if s.theme != nil {
 		w.at, w.n, w.loops = s.themeAt, len(s.theme.Grids), s.theme.Then == ThenLoop
 		w.ends = s.themeEnds && s.themeEndAt <= (s.pat+1)*rows

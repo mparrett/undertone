@@ -10,11 +10,11 @@ func bassUnder(t *testing.T, pl Palette) Patch {
 	t.Helper()
 	p := DeriveOverworld(1, 2, 0)
 	p.Palette = pl
-	g := Grid{Bed: true}
+	g := Grid{Generated: BedLayers}
 	g.Bass[0] = 1
 	s := NewSynth(p)
 	s.pats = buildPatterns(p, 0)
-	s.applyGrid(&g, 0)
+	s.applyGridAt(&g, s.pat, 0)
 	tr := s.pats[trackBass][0]
 	if tr.note == 0 {
 		t.Fatal("no bass note on row 0")

@@ -4,7 +4,7 @@ import "sync/atomic"
 
 // Theme is authored music: grids played in order, one per pattern (two bars
 // each), then Then. A theme is written in scale degrees, so it plays in
-// whatever key and tempo the params set; set them with SetParametersNow
+// whatever key and tempo the params set; set them with SetParameters, AtOnce,
 // alongside PlayTheme. Its degrees count the tones of the scale playing, so
 // the same theme climbs about 1.6 octaves over 8 degrees in a five-note mood.
 type Theme struct {
@@ -44,6 +44,8 @@ const (
 	// PlayTheme. For an outro.
 	ThenSilence
 	// ThenLoop plays the theme again from its first grid. For a boss phrase.
+	// The arc's sections change only where a pass begins, so each lasts a
+	// whole number of passes.
 	ThenLoop
 )
 
@@ -85,25 +87,33 @@ type themeCmd struct {
 	gen int64
 }
 
-// ThemeAt is when a ReviseTheme lands.
-type ThemeAt int
+// At is when a change may land: the boundary a caller asks the synth to wait
+// for. A call honours the ones that make sense for what it changes and
+// bounds the rest to the nearest later one it has, always the same way
+// (SetParameters says which in its Landing).
+type At int
 
 const (
 	// AtNextRow lands on the next row to step, as a SetGrid does: for an
 	// editor, where a change is heard the next time the playhead passes it.
-	AtNextRow ThemeAt = iota
+	AtNextRow At = iota
 	// AtNextGrid lands as the next grid starts.
 	AtNextGrid
 	// AtNextLoop lands as a ThenLoop theme next starts over: for a variation
 	// made ready during one pass and played on the next.
 	AtNextLoop
+	// AtNextPattern lands as the next pattern starts.
+	AtNextPattern
+	// AtOnce lands within a block, a few ms: the rest of what is playing is
+	// redone from the change.
+	AtOnce
 )
 
 // reviseCmd carries a ReviseTheme call to the audio thread; gen is the theme
 // it was meant for, the last PlayTheme before it.
 type reviseCmd struct {
 	t   *Theme
-	at  ThemeAt
+	at  At
 	gen int64
 }
 
@@ -147,9 +157,17 @@ func (s *Synth) PlayTheme(t *Theme) {
 // ReviseTheme applies to the theme started by the last PlayTheme before it,
 // and is ignored if that one has finished, or if t is nil or has no grids.
 // Safe to call from any goroutine.
-func (s *Synth) ReviseTheme(t *Theme, at ThemeAt) {
+func (s *Synth) ReviseTheme(t *Theme, at At) {
 	if t == nil || len(t.Grids) == 0 {
 		return
+	}
+	// a theme's own boundaries: its next row is as soon as it changes, and
+	// each of its grids is a pattern
+	switch at {
+	case AtOnce:
+		at = AtNextRow
+	case AtNextPattern:
+		at = AtNextGrid
 	}
 	c := &reviseCmd{
 		copyTheme(t), at, s.themeGen.Load(),
@@ -256,22 +274,31 @@ func (s *Synth) endThemeAt() {
 	}
 	s.theme = nil
 	s.finishTheme(s.themeOf)
-	if s.row != 0 && !g.Bed && !s.silent {
-		s.resumeBed()
+	if s.row != 0 && !s.silent {
+		s.resumeBed(g.Generated)
 	}
 }
 
 // bedTracks are the generator's tracks a grid without a bed silences.
 var bedTracks = []int{0, trackFifth, 2, 4}
 
+// trackLayers is track t's layer, as a set of one.
+func trackLayers(t int) Layers { return Layers(1) << trackLayer[t] }
+
 // resumeBed re-sounds, from the row about to step, the generator's bed notes
 // that would still be held there. The drone and fifth trigger only at row 0
 // and the pad at rows 0 and 8, and a grid without a bed blanked those rows,
 // so without this a mid-pattern hand-back leaves them out until the next
 // pattern: a dropout right where the music changes hands.
-func (s *Synth) resumeBed() {
+func (s *Synth) resumeBed(playing Layers) {
+	if playing&BedLayers == BedLayers {
+		return
+	}
 	gen := buildPatterns(s.params, s.pat)
 	for _, t := range bedTracks {
+		if playing&trackLayers(t) != 0 {
+			continue // it never stopped: the grid left it to the generator
+		}
 		if s.pats[t][s.row].note != 0 {
 			continue // the generator starts a note here anyway
 		}
@@ -297,6 +324,33 @@ func (s *Synth) playingGrid() *Grid {
 		return &silence
 	}
 	return s.grid.Load()
+}
+
+// writing is what the arc reads of the written layer at a pattern's
+// boundary: whether the pattern's lead is one a grid wrote for memory to
+// shape, which grid of how many the pattern plays, whether they loop, and
+// whether EndTheme ends them with this pattern.
+type writing struct {
+	lead  bool
+	at, n int
+	loops bool
+	ends  bool
+}
+
+// passStarts and passEnds are whether this pattern begins or ends a pass
+// through a looping theme. Anything else has no pass to wait for.
+func (w writing) passStarts() bool { return !w.loops || w.at == 0 }
+func (w writing) passEnds() bool   { return !w.loops || w.at == w.n-1 || w.ends }
+
+// writing is what is written for the pattern starting now. It runs once
+// advanceTheme has.
+func (s *Synth) writing() writing {
+	w := writing{lead: s.variedLead() != nil}
+	if s.theme != nil {
+		w.at, w.n, w.loops = s.themeAt, len(s.theme.Grids), s.theme.Then == ThenLoop
+		w.ends = s.themeEnds && s.themeEndAt <= (s.pat+1)*rows
+	}
+	return w
 }
 
 // advanceTheme moves to the next grid as a pattern starts, so the last grid

@@ -57,7 +57,11 @@ func TestConcurrentCallsWhilePlaying(t *testing.T) {
 
 	controls := []func(i int){
 		func(i int) {
-			m.setParameters(kwMap(kw("mood"), kw(moods[i%len(moods)]), kw("bpm"), vm.Float(60+float64(i%40))), i%2 == 0)
+			when := vm.Value(vm.NIL)
+			if i%2 == 0 {
+				when = kw("now")
+			}
+			m.setParameters(kwMap(kw("mood"), kw(moods[i%len(moods)]), kw("bpm"), vm.Float(60+float64(i%40))), when)
 		},
 		func(i int) {
 			m.trigger(vm.NewArrayVector([]vm.Value{

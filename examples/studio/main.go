@@ -213,7 +213,12 @@ func main() {
 		if len(a) > 1 && a[1].Type() == js.TypeNumber {
 			secs = a[1].Float()
 		}
-		return engine.Take{Params: cur, MusicGain: g, Shots: shots, Seconds: secs}, true
+		// The bed is the mood's full mix, without its arc: a take is a few
+		// seconds from the start, and with the arc that is the build, which
+		// a game plays only once. A shot is measured against the mood.
+		bed := cur
+		bed.NoPhrasing, bed.NoMemory = true, true
+		return engine.Take{Params: bed, MusicGain: g, Shots: shots, Seconds: secs}, true
 	}
 	pcm := func(t engine.Take) []int16 {
 		if t.Seconds != 0 {
@@ -349,7 +354,7 @@ func main() {
 			for _, l := range r.Muted {
 				p.Mute |= layers[l]
 			}
-			syn.SetParametersNow(p)
+			syn.SetParameters(p, engine.AtOnce)
 			gain = 1
 			if r.MusicGain != nil {
 				gain = *r.MusicGain

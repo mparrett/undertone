@@ -1256,15 +1256,16 @@ type Params struct {
 	// not gains, so that 0, the value of every caller that never sets one,
 	// plays exactly as before. They scale each note as it is struck rather
 	// than a voice at the mix, because the grid bass once played on the
-	// fifth's voice; SetParametersNow fades notes already sounding to the new
+	// fifth's voice; an AtOnce change fades notes already sounding to the new
 	// level.
 	LeadDB, PadDB, BassDB float64
 	// Feel plays authored notes, a grid's or a theme's lead and bass, less
 	// evenly, 0..1 (feel.go): louder on the strong beats, a harder note
 	// brighter and longer, each note a little different in tone and tuning,
 	// and each starting a little after its row by an amount that wanders. 0
-	// plays every note alike and on its row, as before Feel. Generated music
-	// is not touched.
+	// plays every note alike and on its row, as before Feel. It reaches the
+	// lead and the bass, whether a grid wrote the note or the generator drew
+	// it.
 	Feel float64
 
 	// MoodLeadDB and MoodPadDB are the mood's own trims, which a derive sets.
@@ -1273,6 +1274,23 @@ type Params struct {
 	// lead down keeps each mood's correction, and a mood change replaces
 	// the mood's trims without resetting the game's.
 	MoodLeadDB, MoodPadDB float64
+
+	// Phrasing and Memory, when set, turn on the phrase arc and motif memory
+	// (motif.go), each without the other: a spike, off by default, so nil
+	// plays as before.
+	Phrasing *Phrasing
+	Memory   *Memory
+
+	// MoodPhrasing and MoodMemory are the mood's own, which a derive sets.
+	// They play where Phrasing or Memory is nil, unless a host turns them
+	// off with NoPhrasing and NoMemory. Like the trims, the mood's and the
+	// host's are kept apart, so a mood change brings its own temperament
+	// without undoing what the host turned off. Off is the zero value's
+	// opposite so that a mood plays its temperament unless asked not to.
+	MoodPhrasing *Phrasing
+	MoodMemory   *Memory
+	NoPhrasing   bool
+	NoMemory     bool
 }
 
 // dbGain is a trim in dB as a gain factor; 0 dB returns exactly 1, so an
@@ -1512,11 +1530,94 @@ type trackRow struct {
 // Chord drifts between tonic, VI, and iv each pattern; the lead walks the
 // scale — per-pattern reseeding is the gradual-mutation mechanism.
 func buildPatterns(p Params, pat int) [nTracks][rows]trackRow {
-	var out [nTracks][rows]trackRow
+	out, l := drawPattern(p, pat, -1)
+	l.voice(&p, &out)
+	return out
+}
+
+// leadLine is a lead's line for a pattern, as scale tones. One the generator
+// drew counts from the chord, so a repeat follows the chord the pattern
+// draws. One a grid wrote counts from the grid's lead base, tone 0 being
+// degree 1, and is voiced as a grid's lead is: the two sit in different
+// registers at different levels, the generator's in the bed and a written
+// one in front of it.
+type leadLine struct {
+	on      [rows]bool
+	deg     [rows]int8
+	written bool
+	// octave is a written line's register, from its grid (Grid.LeadOctave):
+	// it travels with the line so memory's version of it sounds where the
+	// grid put it.
+	octave int8
+}
+
+// count is how many notes the line holds.
+func (l *leadLine) count() (n int) {
+	for _, on := range l.on {
+		if on {
+			n++
+		}
+	}
+	return n
+}
+
+// padLine is the pad's two strikes, at rows 0 and 8, as an index into the
+// stacked tones 0, 2, 4.
+type padLine struct {
+	on    [2]bool
+	voice [2]int8
+}
+
+// lines is a pattern's melody before it is voiced: the chord it stands on,
+// 0..3 as the generator draws it, and the lead's and pad's lines. The
+// generator draws them, memory (motif.go) repeats and varies them, and voice
+// turns whichever it is given into notes.
+type lines struct {
+	chord int
+	lead  leadLine
+	pad   padLine
+}
+
+// voice writes the lead's and pad's notes into a pattern.
+func (l *lines) voice(p *Params, out *[nTracks][rows]trackRow) {
+	chord := chordAt(*p, l.chord)
+	for k, row := range []int{0, 8} {
+		out[2][row] = trackRow{}
+		if l.pad.on[k] {
+			// Every other tone: a triad in seven tones. In five it is the
+			// open voicing pentatonic music uses: root, third and sixth in
+			// major pentatonic, a stack of fourths in minor.
+			out[2][row] = trackRow{chord + p.Scale[2*l.pad.voice[k]], 0.7 * trimGain(p.PadDB, p.MoodPadDB), 6, p.Palette.Pad}
+		}
+	}
+	g := 0.55 * leadGain(p.LeadName) * trimGain(p.LeadDB, p.MoodLeadDB)
+	for i := range rows {
+		out[3][i] = trackRow{}
+		switch {
+		case !l.lead.on[i]:
+		case l.lead.written:
+			out[3][i] = gridLeadRow(p, int(l.lead.deg[i])+1, int(l.lead.octave))
+		default:
+			out[3][i] = trackRow{chord + scaleTone(p.Scale, int(l.lead.deg[i])) + p.LeadLift, g, p.LeadGate, p.Palette.Lead}
+		}
+	}
+}
+
+// drawPattern is the generator: the pattern's drone, fifth, air and pulse as
+// notes, and its lead and pad as lines for voice. chordIdx chooses the chord,
+// 0..3, or leaves it to the pattern's own draw for -1. The draw is taken
+// either way, so the rest of the pattern draws the same numbers (motif.go's
+// chord cycles).
+func drawPattern(p Params, pat, chordIdx int) (out [nTracks][rows]trackRow, l lines) {
 	r := rng{p.Seed ^ uint64(pat)*0x9e3779b97f4a7c15 | 1}
 	// VI and iv are the tones two and four degrees below the root, which a
 	// five-note scale also has: in major pentatonic they are V and II.
-	chord := p.Root + []int{0, 0, scaleTone(p.Scale, -2), scaleTone(p.Scale, -4)}[r.n(4)]
+	k := r.n(4)
+	if chordIdx >= 0 {
+		k = chordIdx
+	}
+	l.chord = k
+	chord := chordAt(p, k)
 
 	if p.DroneGain > 0.01 { // aurora has none; don't run a silent voice
 		out[0][0] = trackRow{chord - 12, p.DroneGain, rows, p.Palette.Drone}
@@ -1526,13 +1627,9 @@ func buildPatterns(p Params, pat int) [nTracks][rows]trackRow {
 		// thicken with depth, not brighten
 		out[1][0] = trackRow{chord + p.FifthOffset, p.FifthGain, rows, p.Palette.Fifth}
 	}
-	for _, row := range []int{0, 8} {
+	for k := range l.pad.on {
 		if r.f() < p.PadDensity {
-			// Every other tone: a triad in seven tones. In five it is the
-			// open voicing pentatonic music uses: root, third and sixth in
-			// major pentatonic, a stack of fourths in minor.
-			deg := []int{0, 2, 4}[r.n(3)]
-			out[2][row] = trackRow{chord + p.Scale[deg], 0.7 * trimGain(p.PadDB, p.MoodPadDB), 6, p.Palette.Pad}
+			l.pad.on[k], l.pad.voice[k] = true, int8(r.n(3))
 		}
 	}
 	// The lead starts an octave above the chord and walks between the
@@ -1544,13 +1641,13 @@ func buildPatterns(p Params, pat int) [nTracks][rows]trackRow {
 		if r.f() < p.LeadDensity {
 			deg += r.n(5) - 2
 			deg = max(3, min(deg, 2*n+3))
-			out[3][i] = trackRow{chord + scaleTone(p.Scale, deg) + p.LeadLift, 0.55 * leadGain(p.LeadName) * trimGain(p.LeadDB, p.MoodLeadDB), p.LeadGate, p.Palette.Lead}
+			l.lead.on[i], l.lead.deg[i] = true, int8(deg)
 		}
 	}
 	// Without a lead the walk is still drawn, so the pulse below draws the
 	// same numbers, but nothing strikes.
 	if p.LeadName == "" {
-		out[3] = [rows]trackRow{}
+		l.lead = leadLine{}
 	}
 	if pat%2 == 0 {
 		out[4][0] = trackRow{45, p.AirGain, 10, p.Palette.Air}
@@ -1575,7 +1672,7 @@ func buildPatterns(p Params, pat int) [nTracks][rows]trackRow {
 			}
 		}
 	}
-	return out
+	return out, l
 }
 
 // ---- synth: io.Reader producing 16-bit LE stereo ----
@@ -1661,11 +1758,12 @@ type Synth struct {
 	reviseNow, reviseLater atomic.Pointer[reviseCmd]
 	revise                 *reviseCmd
 	silent                 bool
-	now                    atomic.Pointer[paramCmd] // staged for the next block (SetParametersNow)
+	now                    atomic.Pointer[paramCmd] // staged for the next block (AtOnce)
 	nframe                 int64                    // frames rendered, synthesis-side
 	frames                 atomic.Int64             // nframe as of the end of the last Read
 	rowLog                 rowLog
 	notes                  noteRing // notes started, for a host to draw (notes.go)
+	motif                  motifState
 	// the row stepped last, which the drum countdowns fire within: not
 	// s.row-1 after a theme cuts the pattern short
 	stepRow, stepPat int
@@ -1680,6 +1778,10 @@ type Synth struct {
 	// the frame a Read ended inside: its last partN bytes are still unread
 	part  [4]byte
 	partN int
+
+	// sweep counts the boundary mailbox being emptied, twice each time, and
+	// swept is the pattern after the last boundary to do so (SetParameters)
+	sweep, swept atomic.Int64
 }
 
 // level is a mixer bus's gain. The caller sets a target from any goroutine;
@@ -1888,18 +1990,64 @@ func (s *Synth) SetSfxGain(g float64) { s.sfxLevel.set(g) }
 // GlideSfxGain is SetSfxGain over the given seconds.
 func (s *Synth) GlideSfxGain(g, seconds float64) { s.sfxLevel.glide(g, seconds) }
 
-// SetParameters stages a new parameter map; it takes effect at the next
-// pattern boundary (the undertone/set-parameters contract).
-func (s *Synth) SetParameters(p Params) { s.publish(&s.next, p) }
+// Landing is where a change will land, as the synth planned it when asked.
+type Landing struct {
+	// Pattern and Row are the first row to play the change, in Position's
+	// count.
+	Pattern, Row int
+	// At is the boundary it waits for: the one asked for, unless Bounded.
+	At At
+	// Bounded is whether the request was moved to a later boundary, the
+	// change having none of the kind asked for.
+	Bounded bool
+}
 
-// SetParametersNow applies p within nowBlock frames instead of at the next
-// pattern: for an editor, or a game switching scenes, where a mood change
-// should be heard at once. The rest of the pattern is redrawn from p, and
-// each track moves to the note p would be sounding by now, fading over
-// fadeFrames so the switch does not click. A change SetParameters staged
-// for the boundary is dropped, since p is newer and complete: otherwise it
-// would land at the boundary and undo p. Safe to call from any goroutine.
-func (s *Synth) SetParametersNow(p Params) { s.publish(&s.now, p) }
+// SetParameters changes the parameters, landing at the boundary asked for,
+// and says where that is. Safe to call from any goroutine.
+//
+// AtNextPattern takes effect as the next pattern starts (the
+// undertone/set-parameters contract). Parameters have no boundary between a
+// pattern's and at once, so AtNextRow, AtNextGrid and AtNextLoop are bounded
+// to AtNextPattern.
+//
+// AtOnce applies p within nowBlock frames: for an editor, or a game
+// switching scenes, where a mood change should be heard at once. The rest of
+// the pattern is redrawn from p, and each track moves to the note p would be
+// sounding by now, fading over fadeFrames so the switch does not click. A
+// change staged for the boundary is dropped, since p is newer and complete:
+// otherwise it would land at the boundary and undo p.
+//
+// The Landing is the plan as of the call. A newer change replaces one still
+// waiting, which then never lands. A Rewind or a theme starting cuts the
+// pattern short, so the change lands sooner, on the pattern the Landing
+// named. AtOnce's is the row sounding as of the call, which the block's few
+// ms may carry into the next.
+func (s *Synth) SetParameters(p Params, at At) Landing {
+	if at == AtOnce {
+		pos, _ := s.Position()
+		s.publish(&s.now, p)
+		return Landing{Pattern: pos.Pattern, Row: pos.Row, At: AtOnce}
+	}
+	l := Landing{At: AtNextPattern, Bounded: at != AtNextPattern}
+	c := s.publish(&s.next, p)
+	for {
+		// odd while the audio thread is taking what waits at a boundary:
+		// whether it found this change is not yet known
+		v := s.sweep.Load()
+		if v&1 != 0 {
+			continue
+		}
+		// the audio thread, taking it at a boundary, says which pattern
+		if n := c.landed.Load(); n != 0 {
+			l.Pattern = int(n - 1)
+			return l
+		}
+		l.Pattern = int(s.swept.Load()) // the pattern after the last boundary taken
+		if s.sweep.Load() == v {
+			return l
+		}
+	}
+}
 
 // paramCmd is one parameter change. The two mailboxes are separate, so seq
 // is what orders changes across them: the audio thread applies a change only
@@ -1908,21 +2056,23 @@ func (s *Synth) SetParametersNow(p Params) { s.publish(&s.now, p) }
 type paramCmd struct {
 	p   Params // sanitized, and owning its scale
 	seq uint64
+	// the pattern a boundary change landed on, plus one; 0 until it does
+	landed atomic.Int64
 }
 
 // publish stores p in slot unless a concurrent producer has already put a
 // newer change there. The copy and sanitizing happen here, on the caller's
 // goroutine, so the audio thread neither allocates for them nor shares a
 // slice the caller may go on editing.
-func (s *Synth) publish(slot *atomic.Pointer[paramCmd], p Params) {
+func (s *Synth) publish(slot *atomic.Pointer[paramCmd], p Params) *paramCmd {
 	c := &paramCmd{p: p.owned(), seq: s.paramSeq.Add(1)}
 	for {
 		old := slot.Load()
 		if old != nil && old.seq > c.seq {
-			return
+			return c
 		}
 		if slot.CompareAndSwap(old, c) {
-			return
+			return c
 		}
 	}
 }
@@ -2036,7 +2186,7 @@ func rotate(a []float64, k int) {
 	slices.Reverse(a)
 }
 
-// nowBlock is how often, in frames, the synth looks for a SetParametersNow:
+// nowBlock is how often, in frames, the synth looks for an AtOnce change:
 // about 3 ms, well inside one output buffer.
 const nowBlock = 128
 
@@ -2058,13 +2208,15 @@ func (s *Synth) applyNow(c *paramCmd) {
 	if row < 0 {
 		pat, row = pat-1, rows-1
 	}
-	s.pats = buildPatterns(s.params, pat)
-	s.drums = buildDrums(s.params, pat)
+	if s.motif.started {
+		s.motifNow(pat, row)
+	} else {
+		s.pats = buildPatterns(s.params, pat)
+		s.drums = buildDrums(s.params, pat)
+	}
 	s.touch, s.lateBy = [2][rows]touch{}, [2][rows]int{}
-	if g := s.playingGrid(); g != nil {
-		for r := 0; r <= row; r++ {
-			s.applyGridAt(g, pat, r)
-		}
+	for r := 0; r <= row; r++ {
+		s.finishRow(pat, r)
 	}
 	s.redrawLate()
 	for t := range s.voices {
@@ -2120,16 +2272,24 @@ func (s *Synth) step() {
 	s.cut = false
 	if s.row == 0 {
 		s.advanceTheme()
-		if c := s.next.Swap(nil); c != nil && s.landsAtBoundary(c) {
+		// sweep is odd from before the mailbox is emptied until the change
+		// taken, if any, knows its pattern: SetParameters answers from one
+		// side of that or the other, never from inside
+		s.sweep.Add(1)
+		c := s.next.Swap(nil)
+		lands := c != nil && s.landsAtBoundary(c)
+		if lands {
+			c.landed.Store(int64(s.pat) + 1)
+		}
+		s.swept.Store(int64(s.pat) + 1)
+		s.sweep.Add(1)
+		if lands {
 			s.apply(c)
 		}
-		s.pats = buildPatterns(s.params, s.pat)
-		s.drums = buildDrums(s.params, s.pat)
 		s.touch, s.lateBy = [2][rows]touch{}, [2][rows]int{}
 	}
-	if g := s.playingGrid(); g != nil {
-		s.applyGrid(g, s.row)
-	}
+	s.motifRow()
+	s.finishRow(s.pat, s.row)
 	s.rowLog.add(s.nframe, s.row, s.pat, s.themeWord(), s.pat*rows+s.row-s.runFrom)
 	s.stepRow, s.stepPat = s.row, s.pat
 	s.stepDrums()
@@ -2256,6 +2416,9 @@ func (s *Synth) frame() (int16, int16) {
 	}
 	if s.nframe%layerFold == 0 {
 		s.layers.fold(layerFoldDecay)
+	}
+	if s.motif.started {
+		s.motif.mix.run(&l, &r, &s.bus)
 	}
 	if g := s.musicLevel.next(); g != 1 {
 		l, r = l*g, r*g
@@ -2409,6 +2572,20 @@ func writeWAV(path string, src io.Reader, frames int64) error {
 	return nil
 }
 
+// resolve settles the settings that come in layers, by one rule: the host's
+// where the host set one, else the mood's, and the host's off switch over
+// both. It is the one place the layers meet. After it Phrasing and Memory
+// are what plays, and nothing downstream reads the mood's copies or the
+// switches. (The trims are the other layered pair; they add, in trimGain.)
+func (p *Params) resolve() {
+	if p.Phrasing == nil && !p.NoPhrasing {
+		p.Phrasing = p.MoodPhrasing
+	}
+	if p.Memory == nil && !p.NoMemory {
+		p.Memory = p.MoodMemory
+	}
+}
+
 // sanitized makes p safe to play. Parameters arrive from lg code and pages,
 // and a bad one used to panic the synth (a scale under 5 notes indexes past
 // its end in the pad; a bpm of zero or NaN makes rows infinitely long), which
@@ -2463,6 +2640,20 @@ func (p Params) sanitized() Params {
 		p.Open = 0
 	}
 	p.Open = max(-1, min(p.Open, 1))
+	p.resolve()
+	if m := p.Memory; m != nil {
+		// a copy, so a caller's Memory is never changed under it
+		c := *m
+		for _, x := range []*float64{&c.Restlessness, &c.Leap, &c.ReturnDrift, &c.CycleChurn} {
+			if !(*x >= 0) {
+				*x = 0
+			}
+			*x = min(*x, 1)
+		}
+		if c != *m {
+			p.Memory = &c
+		}
+	}
 	for _, x := range []*float64{&p.Room.Size, &p.Room.Damp} {
 		if math.IsNaN(*x) {
 			*x = 0

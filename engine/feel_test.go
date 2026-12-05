@@ -46,16 +46,55 @@ func TestFeelIsDeterministicAndHeard(t *testing.T) {
 	}
 }
 
-// Generated music has no authored notes, so Feel leaves it bit for bit.
-func TestFeelLeavesGeneratedMusicAlone(t *testing.T) {
+// Feel reaches a lead the generator drew as it reaches one a grid wrote: the
+// same notes on the same rows, struck unevenly. Every other layer is the
+// generator's, note for note.
+func TestFeelReachesTheGeneratedLead(t *testing.T) {
+	heard := 0
 	for _, mood := range MoodNames() {
 		p, _ := DeriveMood(mood, 5, 2, 0.5)
-		a, _ := renderFeel(p, 0, nil)
-		b, _ := renderFeel(p, 1, nil)
-		if !bytes.Equal(a, b) {
-			t.Errorf("%s: feel changed generated music", mood)
+		_, plain := renderFeel(p, 0, nil)
+		_, felt := renderFeel(p, 1, nil)
+		if len(plain) != len(felt) {
+			t.Errorf("%s: %d notes at feel 0, %d at feel 1", mood, len(plain), len(felt))
+			continue
+		}
+		moved := false
+		for i, a := range plain {
+			b := felt[i]
+			if a.Layer != b.Layer || a.Note != b.Note || a.Row != b.Row || a.Pattern != b.Pattern {
+				t.Errorf("%s: note %d is %+v at feel 0, %+v at feel 1", mood, i, a, b)
+				break
+			}
+			if a.Layer != 3 {
+				if a.Gain != b.Gain || a.Frame != b.Frame {
+					t.Errorf("%s: feel touched layer %d: %+v, was %+v", mood, a.Layer, b, a)
+					break
+				}
+				continue
+			}
+			if b.Frame < a.Frame {
+				t.Errorf("%s: a lead note started before its row: frame %d, the row's %d", mood, b.Frame, a.Frame)
+			}
+			moved = moved || a.Gain != b.Gain || a.Frame != b.Frame
+			heard++
+		}
+		if !moved && slicesContainLead(plain) {
+			t.Errorf("%s: feel 1 left the generated lead as it was", mood)
 		}
 	}
+	if heard == 0 {
+		t.Fatal("no mood played a lead note: the test checked nothing")
+	}
+}
+
+func slicesContainLead(evs []NoteEvent) bool {
+	for _, e := range evs {
+		if e.Layer == 3 {
+			return true
+		}
+	}
+	return false
 }
 
 // A note's level follows its place in the bar: at Feel 1 every downbeat is
@@ -254,7 +293,7 @@ func TestTouchedNoteGlidesOverARingingOne(t *testing.T) {
 	}
 }
 
-// A SetParametersNow with nothing changed, landing in a pattern's last row,
+// An AtOnce change with nothing changed, landing in a pattern's last row,
 // leaves the note sounding there at its level: the redraw draws that note's
 // touch as the step did, by the pattern it is in, not the one coming.
 func TestFeelRedrawKeepsTheLastRowsNote(t *testing.T) {

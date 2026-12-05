@@ -112,8 +112,8 @@ func TestParamsNowDuringARewindsFlamLeadDoesNotRevoiceTheCutPattern(t *testing.T
 	s := NewSynth(p)
 	var g Grid
 	g.Lead[0], g.Lead[5], g.Lead[14] = 3, 6, 7
-	g.Drums[0] = "g" // a flam on the first sixteenth holds row 0 back
-	g.Bed = true     // so the generator's tracks have notes to move
+	g.Drums[0] = "g"        // a flam on the first sixteenth holds row 0 back
+	g.Generated = BedLayers // so the generator's tracks have notes to move
 	s.SetGrid(&g)
 	render(s, 5*s.samplesPerRow+77)
 	for s.nframe%nowBlock != 0 {
@@ -133,7 +133,7 @@ func TestParamsNowDuringARewindsFlamLeadDoesNotRevoiceTheCutPattern(t *testing.T
 	faster := p
 	faster.BPM = p.BPM + 20
 	s.Rewind()
-	s.SetParametersNow(faster)
+	s.SetParameters(faster, AtOnce)
 	render(s, 1)
 	if s.row != 0 || !s.cut {
 		t.Fatalf("a frame after Rewind: row %d about to step, cut %v; want row 0 held back by its flam", s.row, s.cut)

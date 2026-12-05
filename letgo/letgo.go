@@ -4,7 +4,7 @@
 //
 // Importing the package registers the namespace (see init below), so an lg
 // runtime that links it needs no generated interop: lg code calls
-// undertone/set-parameters, undertone/set-parameters-now,
+// undertone/set-parameters,
 // undertone/music-start, undertone/music-stop,
 // undertone/set-music-gain, undertone/glide-music-gain, undertone/set-sfx-gain,
 // undertone/glide-sfx-gain, undertone/set-queue,
@@ -48,7 +48,7 @@ type Music struct {
 	// starting guards the window between opening the device and the unlock
 	// gesture arriving, so a second Start cannot open a second context.
 	starting bool
-	// nowWaiting is a set-parameters-now that came during that window; the
+	// nowWaiting is a set-parameters with :now that came during that window; the
 	// catch-up applies it at once rather than at the first boundary.
 	nowWaiting bool
 	// paused is a Pause not yet resumed: the output has stopped reading, so
@@ -108,9 +108,17 @@ func (m *Music) Params() engine.Params {
 // name that isn't one is another, so a typo can't leave a layer playing, and
 // a :bass that names no lead instrument the third.
 //
-// With now, the change is heard within a block rather than at the next
-// pattern boundary (engine.Synth.SetParametersNow).
-func (m *Music) setParameters(v vm.Value, now bool) (vm.Value, error) {
+// when is the boundary the change waits for: :pattern, the next pattern
+// boundary, which nil is too; or :now, heard within a block
+// (engine.AtOnce). The answer is where the change will land, as
+// engine.Landing gives it, or nil while the music is stopped or still
+// starting (a browser's wait for a gesture), when it lands as the music
+// starts and there is no row yet to name.
+func (m *Music) setParameters(v, when vm.Value) (vm.Value, error) {
+	at, err := paramsWhen(when)
+	if err != nil {
+		return vm.NIL, fmt.Errorf("undertone/set-parameters: %w", err)
+	}
 	lgm, ok := v.(*vm.PersistentMap)
 	if !ok {
 		return vm.NIL, nil
@@ -118,22 +126,39 @@ func (m *Music) setParameters(v vm.Value, now bool) (vm.Value, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := mergeParams(&m.params, lgm); err != nil {
-		fn := "set-parameters"
-		if now {
-			fn += "-now"
-		}
-		return vm.NIL, fmt.Errorf("undertone/%s: %w", fn, err)
+		return vm.NIL, fmt.Errorf("undertone/set-parameters: %w", err)
 	}
 	m.paramsGen++
-	switch {
-	case m.synth == nil:
-		m.nowWaiting = m.nowWaiting || now && m.starting
-	case now:
-		m.synth.SetParametersNow(m.params)
-	default:
-		m.synth.SetParameters(m.params)
+	if m.synth == nil {
+		m.nowWaiting = m.nowWaiting || at == engine.AtOnce && m.starting
+		return vm.NIL, nil
 	}
-	return vm.NIL, nil
+	return landing(m.synth.SetParameters(m.params, at)), nil
+}
+
+// paramsWhen reads set-parameters' when.
+func paramsWhen(when vm.Value) (engine.At, error) {
+	switch when {
+	case vm.NIL, vm.Keyword("pattern"):
+		return engine.AtNextPattern, nil
+	case vm.Keyword("now"):
+		return engine.AtOnce, nil
+	}
+	return 0, fmt.Errorf("when must be :pattern or :now, got %v", when)
+}
+
+// landing is an engine.Landing as the map set-parameters answers with.
+func landing(l engine.Landing) vm.Value {
+	at := "pattern"
+	if l.At == engine.AtOnce {
+		at = "now"
+	}
+	return vm.NewPersistentMap([]vm.Value{
+		vm.Keyword("pattern"), vm.Int(l.Pattern),
+		vm.Keyword("row"), vm.Int(l.Row),
+		vm.Keyword("at"), vm.Keyword(at),
+		vm.Keyword("bounded?"), vm.Boolean(l.Bounded),
+	})
 }
 
 // mergeParams merges a partial lg map over p. Unknown keys are ignored
@@ -156,6 +181,31 @@ func mergeParams(p *engine.Params, lgm *vm.PersistentMap) error {
 	if err != nil {
 		return err
 	}
+	// The mood's temperament, as derive-spec hands it on: present and nil is
+	// a mood with none, absent keeps the current one. Read before p changes,
+	// like :palette, so a bad entry leaves nothing behind.
+	phr, setPhr := p.MoodPhrasing, lgm.Contains(vm.Keyword("mood-phrasing")) == vm.TRUE
+	if setPhr {
+		var err error
+		if phr, err = phrasingOf(at(lgm, "mood-phrasing")); err != nil {
+			return err
+		}
+	}
+	mem, setMem := p.MoodMemory, lgm.Contains(vm.Keyword("mood-memory")) == vm.TRUE
+	if setMem {
+		var err error
+		if mem, err = memoryOf(at(lgm, "mood-memory")); err != nil {
+			return err
+		}
+	}
+	// :phrasing and :memory say whether to play the mood's; the fields say
+	// whether not to
+	off := map[string]*bool{"phrasing": &p.NoPhrasing, "memory": &p.NoMemory}
+	for k := range off {
+		if v := at(lgm, k); v != vm.NIL && v != vm.TRUE && v != vm.FALSE {
+			return fmt.Errorf(":%s must be true or false", k)
+		}
+	}
 	mute, setMute := p.Mute, false
 	if v := at(lgm, "mute"); v != vm.NIL { // absent keeps the current mute, as every key does
 		m, err := muteLayers(v)
@@ -173,6 +223,15 @@ func mergeParams(p *engine.Params, lgm *vm.PersistentMap) error {
 			// gate come too; a :lead below still overrides all three.
 			p.Palette = d.Palette
 			p.LeadName, p.LeadGate = d.LeadName, d.LeadGate
+			// and its temperament, which plays by default: the last mood's
+			// under this one's palette would be neither. An explicit
+			// :mood-phrasing or :mood-memory in the same map still wins.
+			if !setPhr {
+				phr = d.MoodPhrasing
+			}
+			if !setMem {
+				mem = d.MoodMemory
+			}
 		}
 	}
 	// :palette names a bank directly, for a mood the host has no row for. The
@@ -216,6 +275,13 @@ func mergeParams(p *engine.Params, lgm *vm.PersistentMap) error {
 	flt(lgm, "mood-pad-db", &p.MoodPadDB)
 	if setMute {
 		p.Mute = mute
+	}
+	p.MoodPhrasing, p.MoodMemory = phr, mem
+	// the game's switches for the mood's temperament; absent keeps them
+	for k, dst := range off {
+		if v := at(lgm, k); v != vm.NIL {
+			*dst = v == vm.FALSE
+		}
 	}
 	if s, ok := kwStr(lgm, "lead"); ok {
 		if s == "none" {
@@ -400,9 +466,9 @@ func (m *Music) start(open func(io.Reader) (output, error)) vm.Value {
 	// undertone/position would report it pending for the whole first pattern.
 	switch {
 	case waited:
-		m.synth.SetParametersNow(m.params)
+		m.synth.SetParameters(m.params, engine.AtOnce)
 	case m.paramsGen != gen:
-		m.synth.SetParameters(m.params)
+		m.synth.SetParameters(m.params, engine.AtNextPattern)
 	}
 	// A play-theme during the wait replaces the one the synth opened with.
 	if m.theme != opening {
@@ -669,10 +735,13 @@ func at(m *vm.PersistentMap, k string) vm.Value {
 // muteLayers reads :mute, a vector of layer names; [] mutes none. An
 // unknown name is an error rather than ignored, since a typo would leave
 // the layer playing that the caller meant to silence.
-func muteLayers(v vm.Value) (engine.Layers, error) {
+func muteLayers(v vm.Value) (engine.Layers, error) { return layerSet("mute", v) }
+
+// layerSet reads key's value, a vector of layer names, as the set of them.
+func layerSet(key string, v vm.Value) (engine.Layers, error) {
 	vec, ok := asVec(v)
 	if !ok {
-		return 0, fmt.Errorf(":mute wants a vector of layer names, got %v", v)
+		return 0, fmt.Errorf(":%s wants a vector of layer names, got %v", key, v)
 	}
 	var m engine.Layers
 	for _, e := range vec {
@@ -687,7 +756,7 @@ func muteLayers(v vm.Value) (engine.Layers, error) {
 		if !ok {
 			// from LayerNames, so a layer added to the engine shows up here
 			names := engine.LayerNames()
-			return 0, fmt.Errorf(":mute: unknown layer %v (%s)", e, strings.Join(names[:], " "))
+			return 0, fmt.Errorf(":%s: unknown layer %v (%s)", key, e, strings.Join(names[:], " "))
 		}
 		m |= l
 	}
@@ -805,12 +874,21 @@ const maxRenderSeconds = 600
 
 func installNS() {
 	ns := vm.NewNamespace("undertone")
-	ns.Def("set-parameters", native("set-parameters", 1, func(a []vm.Value) (vm.Value, error) {
-		return current.Load().setParameters(a[0], false)
-	}))
-	ns.Def("set-parameters-now", native("set-parameters-now", 1, func(a []vm.Value) (vm.Value, error) {
-		return current.Load().setParameters(a[0], true)
-	}))
+	// One call for every change to the parameters: the map, and optionally
+	// when. It was two natives, one per boundary, before the engine's became
+	// one call with an At.
+	setParameters, _ := vm.NativeFnType.Wrap(func(a []vm.Value) (vm.Value, error) {
+		if len(a) != 1 && len(a) != 2 {
+			return vm.NIL, fmt.Errorf("undertone/set-parameters: wants a map and an optional when, got %d argument(s)", len(a))
+		}
+		when := vm.Value(vm.NIL)
+		if len(a) == 2 {
+			when = a[1]
+		}
+		return current.Load().setParameters(a[0], when)
+	})
+	setParameters.(*vm.NativeFn).SetName("set-parameters")
+	ns.Def("set-parameters", setParameters)
 	ns.Def("music-start", native("music-start", 0, func([]vm.Value) (vm.Value, error) {
 		return current.Load().Start(), nil
 	}))
@@ -1074,6 +1152,6 @@ func (m *Music) SetParams(p engine.Params) {
 	m.params = p
 	m.paramsGen++
 	if m.synth != nil {
-		m.synth.SetParameters(p)
+		m.synth.SetParameters(p, engine.AtNextPattern)
 	}
 }

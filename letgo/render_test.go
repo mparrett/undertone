@@ -62,7 +62,7 @@ func TestRenderWAVScriptLandsOnItsFrames(t *testing.T) {
 	c := renderLg(t, "renderscript")
 	const script = `[[0.5 :play-theme {:grids [{:lead [1 0 3 0 5] :drums ["X...x..."]}] :then :silence}]
 	                 [1.25 :trigger [{:shot :hit :gain 0.8 :pan 0.3}]]
-	                 [2.0 :set-parameters-now {:mood :rust}]]`
+	                 [2.0 :set-parameters [{:mood :rust} :now]]]`
 	got, err := c.Run(`(undertone/render-wav nil 3.0 ` + script + `)`)
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func TestRenderWAVScriptLandsOnItsFrames(t *testing.T) {
 	if d, ok := engine.DeriveMood("rust", 1, 0, 0); ok {
 		rust.Palette, rust.LeadName, rust.LeadGate = d.Palette, d.LeadName, d.LeadGate
 	}
-	s.SetParametersNow(rust)
+	s.SetParameters(rust, engine.AtOnce)
 	s.Read(pcm[at(2.0):])
 	if want := vm.String(digest(pcm)); got != want {
 		t.Errorf("scripted render %v, want the by-hand render %v", got, want)
@@ -211,7 +211,9 @@ func TestRenderWAVRejectsBadScripts(t *testing.T) {
 		`(undertone/render-wav nil -1)`,
 		`(undertone/render-wav "out.wav" -1)`,
 		`(undertone/render-wav nil 1e9)`,
-		`(undertone/render-wav nil 2.0 [[2.0 :set-parameters-now {:mood :rust}]])`,
+		`(undertone/render-wav nil 2.0 [[2.0 :set-parameters [{:mood :rust} :now]]])`,
+		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters [{:mood :rust} :soon]]])`,
+		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters-now {:mood :rust}]])`,
 		`(undertone/render-wav nil 2.0 [[1.0 :trigger {:shto :hit}]])`,
 		`(undertone/render-wav nil 2.0 [[1.0 :trigger :hit]])`,
 		`(undertone/render-wav nil 2.0 [[1.0 :trigger [{:shot :hit} {:gain 1}]]])`,
@@ -230,7 +232,7 @@ func TestScriptedReadAnyLength(t *testing.T) {
 	mk := func() *scripted {
 		q := p
 		q.Root = p.Root + 5
-		return &scripted{s: engine.NewSynth(p), steps: []step{{frame: 3, apply: func(s *engine.Synth) { s.SetParametersNow(q) }}}}
+		return &scripted{s: engine.NewSynth(p), steps: []step{{frame: 3, apply: func(s *engine.Synth) { s.SetParameters(q, engine.AtOnce) }}}}
 	}
 	want := make([]byte, 4*600)
 	mk().Read(want)

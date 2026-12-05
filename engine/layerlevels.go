@@ -1,7 +1,10 @@
 package engine
 
 import (
+	"fmt"
 	"math"
+	"slices"
+	"strings"
 	"sync/atomic"
 )
 
@@ -18,6 +21,22 @@ const layerDrums = DrumsLayer
 // uses. The fourth is the lead, whichever instrument holds the slot.
 func LayerNames() [NumLayers]string {
 	return [NumLayers]string{"drone", "fifth", "pad", "lead", "air", "pulse", "drums", "bass"}
+}
+
+// LayersNamed is the set of the layers named, as LayerNames names them, for
+// a format that writes a set of layers as words. A name that is no layer's
+// is an error.
+func LayersNamed(names ...string) (Layers, error) {
+	var set Layers
+	all := LayerNames()
+	for _, n := range names {
+		i := slices.Index(all[:], n)
+		if i < 0 {
+			return 0, fmt.Errorf("unknown layer %q (%s)", n, strings.Join(all[:], " "))
+		}
+		set |= 1 << i
+	}
+	return set, nil
 }
 
 // layerMeter is a peak meter per layer. The frame loop takes each layer's

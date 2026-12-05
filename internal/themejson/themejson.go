@@ -19,6 +19,11 @@ type gridJSON struct {
 	Lead, Bass, Pulse string
 	Drums             []string
 	Bed               bool
+	// Octave moves the grid's lead an octave down (-1) or up (1).
+	Octave int
+	// Generated, Arc and Varies are engine.Grid's sets, each a list of layer
+	// names. Bed is the four bed layers, beside whatever Generated names.
+	Generated, Arc, Varies []string
 }
 
 // Parse reads a vector of grids, which hands back to the generator when it
@@ -82,7 +87,27 @@ func Parse(data string) (*engine.Theme, error) {
 			return nil, fmt.Errorf("grid %d: %d drum lanes, at most %d", i, len(g.Drums), engine.DrumLanes)
 		}
 		copy(out.Drums[:], g.Drums)
-		out.Bed = g.Bed
+		for _, set := range []struct {
+			name  string
+			names []string
+			dst   *engine.Layers
+		}{{"generated", g.Generated, &out.Generated}, {"arc", g.Arc, &out.Arc}, {"varies", g.Varies, &out.Varies}} {
+			l, err := engine.LayersNamed(set.names...)
+			if err != nil {
+				return nil, fmt.Errorf("grid %d: %s: %w", i, set.name, err)
+			}
+			*set.dst = l
+		}
+		if g.Bed {
+			out.Generated |= engine.BedLayers
+		}
+		if err := out.Check(); err != nil {
+			return nil, fmt.Errorf("grid %d: %w", i, err)
+		}
+		if g.Octave < -1 || g.Octave > 1 {
+			return nil, fmt.Errorf("grid %d: octave %d is not -1, 0 or 1", i, g.Octave)
+		}
+		out.LeadOctave = g.Octave
 		t.Grids = append(t.Grids, out)
 	}
 	return t, nil

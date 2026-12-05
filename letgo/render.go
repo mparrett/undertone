@@ -95,9 +95,9 @@ func (r *scripted) Read(p []byte) (int, error) {
 }
 
 // parseScript reads [[seconds op arg] ...], where op is :set-parameters,
-// :set-parameters-now, :play-theme, :revise-theme, :end-theme, :trigger or :cut
+// :play-theme, :revise-theme, :end-theme, :trigger or :cut
 // and arg is what that native takes: for :revise-theme, which takes two, the
-// vector [theme when]. Steps run in time order, within the render.
+// vector [theme when], and for :set-parameters with a when, [map when]. Steps run in time order, within the render.
 func parseScript(v vm.Value, p engine.Params, seconds float64) ([]step, error) {
 	if v == vm.NIL {
 		return nil, nil
@@ -130,20 +130,24 @@ func parseScript(v vm.Value, p engine.Params, seconds float64) ([]step, error) {
 		arg := call[2]
 		var apply func(*engine.Synth)
 		switch op {
-		case "set-parameters", "set-parameters-now":
+		case "set-parameters":
+			when := vm.Value(vm.NIL)
+			if pair, ok := asVec(arg); ok && len(pair) == 2 {
+				arg, when = pair[0], pair[1]
+			}
 			lgm, ok := arg.(*vm.PersistentMap)
 			if !ok {
-				return nil, fmt.Errorf("step %d: %s takes a map", i, op)
+				return nil, fmt.Errorf("step %d: :set-parameters takes a map, or [map when]", i)
+			}
+			at, err := paramsWhen(when)
+			if err != nil {
+				return nil, fmt.Errorf("step %d: %w", i, err)
 			}
 			if err := mergeParams(&p, lgm); err != nil {
 				return nil, fmt.Errorf("step %d: %w", i, err)
 			}
 			q := p
-			if op == "set-parameters" {
-				apply = func(s *engine.Synth) { s.SetParameters(q, engine.AtNextPattern) }
-			} else {
-				apply = func(s *engine.Synth) { s.SetParameters(q, engine.AtOnce) }
-			}
+			apply = func(s *engine.Synth) { s.SetParameters(q, at) }
 		case "play-theme":
 			th, err := theme(arg)
 			if err != nil {
@@ -183,7 +187,7 @@ func parseScript(v vm.Value, p engine.Params, seconds float64) ([]step, error) {
 			}
 			apply = func(s *engine.Synth) { s.Cut(group, fadeMS) }
 		default:
-			return nil, fmt.Errorf("step %d: op must be :set-parameters, :set-parameters-now, :play-theme, :revise-theme, :end-theme, :trigger or :cut, got %v", i, call[1])
+			return nil, fmt.Errorf("step %d: op must be :set-parameters, :play-theme, :revise-theme, :end-theme, :trigger or :cut, got %v", i, call[1])
 		}
 		steps = append(steps, step{int(t * engine.SampleRate), apply})
 	}

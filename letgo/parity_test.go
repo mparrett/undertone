@@ -44,6 +44,8 @@ var lgSide = map[string]string{
 	"Synth.SetMusicGain":   "native:set-music-gain",
 	// one call with an At, which is the native's optional when
 	"Synth.SetParameters": "native:set-parameters",
+	// the same native, with {:over seconds} as its when
+	"Synth.GlideParameters": "native:set-parameters",
 	"Synth.SetSfxGain":    "native:set-sfx-gain",
 	"Synth.ThemePlaying":  "native:theme-playing?",
 	"Synth.Trigger":       "native:trigger",

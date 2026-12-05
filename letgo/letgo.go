@@ -110,7 +110,8 @@ func (m *Music) Params() engine.Params {
 //
 // when is the boundary the change waits for: :pattern, the next pattern
 // boundary, which nil is too; or :now, heard within a block
-// (engine.AtOnce). The answer is where the change will land, as
+// (engine.AtOnce); or {:over seconds}, a glide that starts now and takes
+// that long (engine.GlideParameters). The answer is where the change will land, as
 // engine.Landing gives it, or nil while the music is stopped or still
 // starting (a browser's wait for a gesture), when it lands as the music
 // starts and there is no row yet to name.
@@ -130,21 +131,51 @@ func (m *Music) setParameters(v, when vm.Value) (vm.Value, error) {
 	}
 	m.paramsGen++
 	if m.synth == nil {
-		m.nowWaiting = m.nowWaiting || at == engine.AtOnce && m.starting
+		// a glide asked for before there is anything to glide from is the
+		// change itself, there as the music starts
+		m.nowWaiting = m.nowWaiting || at.at == engine.AtOnce && m.starting
 		return vm.NIL, nil
 	}
-	return landing(m.synth.SetParameters(m.params, at)), nil
+	return landing(at.send(m.synth, m.params)), nil
 }
 
-// paramsWhen reads set-parameters' when.
-func paramsWhen(when vm.Value) (engine.At, error) {
+// paramsAt is set-parameters' when: a boundary, or with over a number of
+// seconds the change takes from now.
+type paramsAt struct {
+	at   engine.At
+	over float64
+}
+
+func (a paramsAt) send(s *engine.Synth, p engine.Params) engine.Landing {
+	if a.over > 0 {
+		return s.GlideParameters(p, a.over)
+	}
+	return s.SetParameters(p, a.at)
+}
+
+// maxGlideSeconds is the longest glide the engine runs (engine.glideFrames).
+const maxGlideSeconds = 60
+
+// paramsWhen reads set-parameters' when: :pattern, which nil is too, :now,
+// or {:over seconds} for a glide.
+func paramsWhen(when vm.Value) (paramsAt, error) {
 	switch when {
 	case vm.NIL, vm.Keyword("pattern"):
-		return engine.AtNextPattern, nil
+		return paramsAt{at: engine.AtNextPattern}, nil
 	case vm.Keyword("now"):
-		return engine.AtOnce, nil
+		return paramsAt{at: engine.AtOnce}, nil
 	}
-	return 0, fmt.Errorf("when must be :pattern or :now, got %v", when)
+	if m, ok := when.(*vm.PersistentMap); ok && m.Count().(vm.Int) == 1 && at(m, "over") != vm.NIL {
+		secs, err := numArg("set-parameters", "over", at(m, "over"))
+		if err != nil {
+			return paramsAt{}, fmt.Errorf(":over must be a number of seconds, got %v", at(m, "over"))
+		}
+		if !(secs >= 0 && secs <= maxGlideSeconds) { // also catches NaN
+			return paramsAt{}, fmt.Errorf(":over must be 0 to %d seconds, got %v", maxGlideSeconds, secs)
+		}
+		return paramsAt{at: engine.AtOnce, over: secs}, nil
+	}
+	return paramsAt{}, fmt.Errorf("when must be :pattern, :now or {:over seconds}, got %v", when)
 }
 
 // landing is an engine.Landing as the map set-parameters answers with.

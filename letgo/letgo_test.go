@@ -94,7 +94,7 @@ func TestAudioTriggerReachesTheEngine(t *testing.T) {
 	t.Error("triggers sent from lg rendered pure silence; the map -> Shot plumbing dropped them")
 }
 
-// set-parameters-now merges like set-parameters and reaches the engine as
+// set-parameters with :now merges as without and reaches the engine as
 // An AtOnce change: what plays is what a synth given the merged params at once
 // plays.
 func TestAtOnceReachesTheEngineAtOnce(t *testing.T) {
@@ -112,7 +112,7 @@ func TestAtOnceReachesTheEngineAtOnce(t *testing.T) {
 	lead := make([]byte, 4*3000)
 	m.synth.Read(lead)
 	ref.Read(lead)
-	if _, err := c.Run(`(undertone/set-parameters-now {:mood :rust :bpm 80.0})`); err != nil {
+	if _, err := c.Run(`(undertone/set-parameters {:mood :rust :bpm 80.0} :now)`); err != nil {
 		t.Fatal(err)
 	}
 	if got := m.Params(); got.BPM != 80 || got.Root != base.Root {
@@ -123,11 +123,11 @@ func TestAtOnceReachesTheEngineAtOnce(t *testing.T) {
 	m.synth.Read(got)
 	ref.Read(want)
 	if !bytes.Equal(got, want) {
-		t.Error("set-parameters-now did not play as an AtOnce change with the merged params")
+		t.Error("set-parameters with :now did not play as an AtOnce change with the merged params")
 	}
 }
 
-// A set-parameters-now sent while music-start waits for the output, as for a
+// A set-parameters with :now sent while music-start waits for the output, as for a
 // browser's unlocking tap, is still heard at once when the music starts, not
 // at the first boundary.
 func TestAtOnceDuringStartIsHeardAtOnce(t *testing.T) {
@@ -141,7 +141,7 @@ func TestAtOnceDuringStartIsHeardAtOnce(t *testing.T) {
 	lead := make([]byte, 4*3000)
 	m.start(func(src io.Reader) (output, error) {
 		io.ReadFull(src, lead) // outputs can render before opening returns
-		if _, err := c.Run(`(undertone/set-parameters-now {:mood :rust :bpm 80.0})`); err != nil {
+		if _, err := c.Run(`(undertone/set-parameters {:mood :rust :bpm 80.0} :now)`); err != nil {
 			t.Fatal(err)
 		}
 		return gainTestOutput{}, nil
@@ -154,7 +154,7 @@ func TestAtOnceDuringStartIsHeardAtOnce(t *testing.T) {
 	m.synth.Read(got)
 	ref.Read(want)
 	if !bytes.Equal(got, want) {
-		t.Error("a set-parameters-now during the start wait was not applied at once")
+		t.Error("a set-parameters with :now during the start wait was not applied at once")
 	}
 }
 

@@ -42,7 +42,7 @@ var lgSide = map[string]string{
 	"Synth.RunStart":       "go:output plumbing behind position's :run",
 	"Synth.SetGrid":        "go:the grid page's live editing; a game plays authored music as a theme",
 	"Synth.SetMusicGain":   "native:set-music-gain",
-	// one call with an At; set-parameters-now is the same call, AtOnce
+	// one call with an At, which is the native's optional when
 	"Synth.SetParameters": "native:set-parameters",
 	"Synth.SetSfxGain":    "native:set-sfx-gain",
 	"Synth.ThemePlaying":  "native:theme-playing?",

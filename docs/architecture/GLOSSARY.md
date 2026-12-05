@@ -23,7 +23,7 @@ working vocabulary. `engine/` is the source of truth for anything in code font.
 | **Params**, **knobs** | The one struct that drives the music: tempo, key, track gains and densities, palette, drums, grit, open and mute. It holds no level or tension. |
 | **SetParameters** | The one way to change `Params`. It takes the change and when it may land (an `At`), and returns a `Landing`: the pattern and row the synth plans to play it from. |
 | **AtNextPattern** | Lands at the next pattern boundary, about 7 s away at most at 66 BPM. lg's `set-parameters` asks for it. |
-| **AtOnce** | Lands within one block of 128 frames: the rest of the pattern is redrawn and each voice fades to its new note over about 5 ms. It drops a change still waiting for the boundary, since the newer one is complete. lg's `set-parameters-now` asks for it. |
+| **AtOnce** | Lands within one block of 128 frames: the rest of the pattern is redrawn and each voice fades to its new note over about 5 ms. It drops a change still waiting for the boundary, since the newer one is complete. lg's `set-parameters` asks for it with `:now`. |
 | **Landing** | Where a change will land, planned when it is asked for: pattern, row, the boundary it waits for, and whether the request was bounded to a later boundary than the one asked. |
 | **glide** | How grit and open reach notes already sounding: they move to the new value over about 0.1 s rather than waiting for the next note. |
 | **grit** | 0..1. It pushes `drive`, `crush` and `svf` resonance harder. Moods derive it from tension. |

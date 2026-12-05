@@ -4,7 +4,7 @@
 //
 // Importing the package registers the namespace (see init below), so an lg
 // runtime that links it needs no generated interop: lg code calls
-// undertone/set-parameters, undertone/set-parameters-now,
+// undertone/set-parameters,
 // undertone/music-start, undertone/music-stop,
 // undertone/set-music-gain, undertone/glide-music-gain, undertone/set-sfx-gain,
 // undertone/glide-sfx-gain, undertone/set-queue,
@@ -48,7 +48,7 @@ type Music struct {
 	// starting guards the window between opening the device and the unlock
 	// gesture arriving, so a second Start cannot open a second context.
 	starting bool
-	// nowWaiting is a set-parameters-now that came during that window; the
+	// nowWaiting is a set-parameters with :now that came during that window; the
 	// catch-up applies it at once rather than at the first boundary.
 	nowWaiting bool
 	// paused is a Pause not yet resumed: the output has stopped reading, so
@@ -108,9 +108,16 @@ func (m *Music) Params() engine.Params {
 // name that isn't one is another, so a typo can't leave a layer playing, and
 // a :bass that names no lead instrument the third.
 //
-// With now, the change is heard within a block rather than at the next
-// pattern boundary (engine.AtOnce).
-func (m *Music) setParameters(v vm.Value, now bool) (vm.Value, error) {
+// when is the boundary the change waits for: :pattern, the next pattern
+// boundary, which nil is too; or :now, heard within a block
+// (engine.AtOnce). The answer is where the change will land, as
+// engine.Landing gives it, or nil while the music is stopped, when it lands
+// as the music starts.
+func (m *Music) setParameters(v, when vm.Value) (vm.Value, error) {
+	at, err := paramsWhen(when)
+	if err != nil {
+		return vm.NIL, fmt.Errorf("undertone/set-parameters: %w", err)
+	}
 	lgm, ok := v.(*vm.PersistentMap)
 	if !ok {
 		return vm.NIL, nil
@@ -118,22 +125,39 @@ func (m *Music) setParameters(v vm.Value, now bool) (vm.Value, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := mergeParams(&m.params, lgm); err != nil {
-		fn := "set-parameters"
-		if now {
-			fn += "-now"
-		}
-		return vm.NIL, fmt.Errorf("undertone/%s: %w", fn, err)
+		return vm.NIL, fmt.Errorf("undertone/set-parameters: %w", err)
 	}
 	m.paramsGen++
-	switch {
-	case m.synth == nil:
-		m.nowWaiting = m.nowWaiting || now && m.starting
-	case now:
-		m.synth.SetParameters(m.params, engine.AtOnce)
-	default:
-		m.synth.SetParameters(m.params, engine.AtNextPattern)
+	if m.synth == nil {
+		m.nowWaiting = m.nowWaiting || at == engine.AtOnce && m.starting
+		return vm.NIL, nil
 	}
-	return vm.NIL, nil
+	return landing(m.synth.SetParameters(m.params, at)), nil
+}
+
+// paramsWhen reads set-parameters' when.
+func paramsWhen(when vm.Value) (engine.At, error) {
+	switch when {
+	case vm.NIL, vm.Keyword("pattern"):
+		return engine.AtNextPattern, nil
+	case vm.Keyword("now"):
+		return engine.AtOnce, nil
+	}
+	return 0, fmt.Errorf("when must be :pattern or :now, got %v", when)
+}
+
+// landing is an engine.Landing as the map set-parameters answers with.
+func landing(l engine.Landing) vm.Value {
+	at := "pattern"
+	if l.At == engine.AtOnce {
+		at = "now"
+	}
+	return vm.NewPersistentMap([]vm.Value{
+		vm.Keyword("pattern"), vm.Int(l.Pattern),
+		vm.Keyword("row"), vm.Int(l.Row),
+		vm.Keyword("at"), vm.Keyword(at),
+		vm.Keyword("bounded?"), vm.Boolean(l.Bounded),
+	})
 }
 
 // mergeParams merges a partial lg map over p. Unknown keys are ignored
@@ -846,12 +870,21 @@ const maxRenderSeconds = 600
 
 func installNS() {
 	ns := vm.NewNamespace("undertone")
-	ns.Def("set-parameters", native("set-parameters", 1, func(a []vm.Value) (vm.Value, error) {
-		return current.Load().setParameters(a[0], false)
-	}))
-	ns.Def("set-parameters-now", native("set-parameters-now", 1, func(a []vm.Value) (vm.Value, error) {
-		return current.Load().setParameters(a[0], true)
-	}))
+	// One call for every change to the parameters: the map, and optionally
+	// when. It was two natives, one per boundary, before the engine's became
+	// one call with an At.
+	setParameters, _ := vm.NativeFnType.Wrap(func(a []vm.Value) (vm.Value, error) {
+		if len(a) != 1 && len(a) != 2 {
+			return vm.NIL, fmt.Errorf("undertone/set-parameters: wants a map and an optional when, got %d argument(s)", len(a))
+		}
+		when := vm.Value(vm.NIL)
+		if len(a) == 2 {
+			when = a[1]
+		}
+		return current.Load().setParameters(a[0], when)
+	})
+	setParameters.(*vm.NativeFn).SetName("set-parameters")
+	ns.Def("set-parameters", setParameters)
 	ns.Def("music-start", native("music-start", 0, func([]vm.Value) (vm.Value, error) {
 		return current.Load().Start(), nil
 	}))

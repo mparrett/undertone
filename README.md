@@ -49,7 +49,7 @@ Everything there is to look at or listen to, in one place.
 
 The demos rebuild from `main` on every push (`.github/workflows/pages.yml`).
 The diagrams are drawn with agent-diagrams from the `diagram-state.json`
-beside each. They predate authored themes and `set-parameters-now`, and show
+beside each. They predate authored themes and a change heard at once, and show
 let-go's audio seam only as planned; it has since landed, natively
 ([#82](https://github.com/mparrett/undertone/pull/82)) and in the browser
 ([#86](https://github.com/mparrett/undertone/pull/86)).
@@ -284,8 +284,7 @@ someone records which.
 
 | native | |
 |---|---|
-| `undertone/set-parameters` | one map, merged over the current state, applied at the next pattern boundary; unknown keys are ignored |
-| `undertone/set-parameters-now` | the same merge, heard within one block of 128 frames instead, with short fades so it does not click: for a scene switch, or tension rising |
+| `undertone/set-parameters` | one map, merged over the current state, applied at the next pattern boundary; unknown keys are ignored. `(undertone/set-parameters m :now)` is the same merge heard within one block of 128 frames instead, with short fades so it does not click: for a scene switch, or tension rising. It answers where the change will land, `{:pattern 12 :row 0 :at :pattern :bounded? false}` in `position`'s count, or nil while stopped, when it lands as the music starts |
 | `undertone/music-start`, `undertone/music-stop` | playback |
 | `undertone/set-music-gain` | the music's level under the one-shots, 0..1; glides there over 50 ms |
 | `undertone/glide-music-gain` | the same over a chosen number of seconds, to duck the music under a big one-shot and bring it back; before playback starts it runs from the last set level, so `(set-music-gain 0)` then a glide up fades the music in |
@@ -353,7 +352,7 @@ lg:
 A map sets only the keys it names; the rest keep their values. To balance
 the mix, `:lead-db`, `:pad-db` and `:bass-db` (a theme's grid bass) trim
 those layers in dB, 0 being as authored, and `:mute` silences layers by
-name (`[:lead :drums]`; `[]` unmutes). With `set-parameters-now`, notes
+name (`[:lead :drums]`; `[]` unmutes). With `:now`, notes
 already sounding fade to the new level.
 
 `:bass` names the lead instrument (`:reed`, `:bell`, any lead) a theme's bass
@@ -370,7 +369,7 @@ authored. They add to the game's: derive-spec hands them over as
 mood changes and each mood keeps its own correction.
 
 ```clojure
-(undertone/set-parameters-now {:lead-db -3 :bass-db 2})
+(undertone/set-parameters {:lead-db -3 :bass-db 2} :now)
 ```
 
 `:feel`, 0 to 1, plays the lead and the bass less evenly, whether a theme or

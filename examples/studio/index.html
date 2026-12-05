@@ -825,7 +825,7 @@ let linkedTail = 0;  // stops what a linked theme's button started, once its las
 const keepOn = () => {
   if (!linkedTail) return;
   clearTimeout(linkedTail); linkedTail = 0;
-  U()?.theme("");
+  U()?.playTheme(null);
 };
 let melodyTimers = [];
 // A lead or palette plays the theme itself through the engine, voiced by the
@@ -853,7 +853,7 @@ function melody(fireFn = fire, btn = $("melody"), again = false) {
   melodyTimers.push(setTimeout(end, TITLE.length * 16 * TITLE_ROW_MS));
 }
 function stopLoop() {
-  if (themeWatch || themeNote) { clearInterval(themeWatch); themeWatch = 0; themeNote = false; U()?.theme(""); }
+  if (themeWatch || themeNote) { clearInterval(themeWatch); themeWatch = 0; themeNote = false; U()?.playTheme(null); }
   melodyTimers.forEach(clearTimeout); melodyTimers = []; clearInterval(loopTimer); loopDeg = -1;
   keepOn();
   for (const b of document.querySelectorAll("#pads .loop, #takerows .loop, #themesec .loop")) b.classList.remove("loop", "forever"); }

@@ -37,11 +37,7 @@
 //	                         index), MIDI note, gain for each
 //	position()               [row, pattern] the bed has rendered to, or null
 //	setVolume(v)             the listening volume, 0..1; renders and measures are not scaled
-//	theme(json)              play grids through the bed's voices ({lead, bass, pulse, drums, bed}),
-//	                         as a vector of them or {grids, then: generate|silence|loop}; "" stops
-//	themeCheck(json)         "" or what is wrong with that theme, without playing it
-//	endTheme(unit, n)        end that theme after n "grids", "bars" or "rows", as undertone/end-theme
-//	themePlaying()           whether that theme is still playing
+//	playTheme(theme) ...     a theme's verbs, which are jsbind's: see jsbind.Add
 //	levels()                 each layer's level, as JSON in LayerNames order
 //	play() / stop()          call from the tap handler: iOS resumes audio only inside one
 package main

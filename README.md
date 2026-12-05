@@ -402,6 +402,27 @@ The `undertone.ambience` namespace that derives full parameter maps from
 `(seed, depth, tension)` comes with the import, as above; its source is
 `letgo/lg/ambience.lg`.
 
+`undertone.tension` comes with it too, and is the short way in: a driver that
+turns what a game knows into parameter changes, so a game sends no parameter
+maps of its own.
+
+```clojure
+(require '[undertone.tension :as tension])
+(tension/place! {:mood :dungeon :seed 7 :level 2})   ; where the player is
+(tension/step! 0.8)                                  ; each turn: how tense, 0 to 1
+```
+
+Each step, tension rises to the target at once and otherwise falls by a
+tenth, is rounded to 1/32, and is sent only if that moved: a rise or a new
+place is heard now, a fall at the next pattern. The game steps it, so its
+clock is the game's turns, and the same calls give the same music.
+`(tension/restart! {:decay 0.8 :steps 16})` starts a run over with other
+measures, and `(tension/resend!)` sends the place again after something else
+changed the music, which the driver cannot see. The whole driver is one pure function, `tension/advance`, from a
+state and an input to a new state and what to send; a game with other
+things to say about itself can write its own in that shape, over
+`undertone/set-parameters`. Its source is `letgo/lg/tension.lg`.
+
 ### Without lgx
 
 ```

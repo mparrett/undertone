@@ -112,9 +112,11 @@
 
 (defn- drive! [input]
   (let [[s send] (advance @state input)]
-    (reset! state s)
+    ;; sent first: were it refused, the state keeps what was last sent, and
+    ;; the next call sends this again
     (when send
       (undertone/set-parameters (:params send) (:when send)))
+    (reset! state s)
     nil))
 
 (defn place!
@@ -143,7 +145,11 @@
   Options given replace the defaults: (restart! {:decay 0.8})."
   ([] (restart! {}))
   ([options]
-   (reset! state (assoc fresh :options (merge defaults options)))
+   (let [o (merge defaults options) f (:fall-over o)]
+     ;; here and not at the first fall, which could be many turns into a run
+     (when-not (or (nil? f) (and (number? f) (<= 0 f 60)))
+       (throw (ex-info ":fall-over must be nil or 0 to 60 seconds" {:fall-over f})))
+     (reset! state (assoc fresh :options o)))
    nil))
 
 (defn current

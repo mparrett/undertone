@@ -15,8 +15,8 @@ func glideEnds() (calm, tense Params) {
 
 // A glide moves the levels every row, the chances and the tempo only where
 // a pattern begins, and the settings that are one thing or another once, at
-// the first boundary. When its frames run out the parameters are the
-// target's exactly.
+// the first boundary. At the first boundary past its frames the parameters
+// are the target's exactly.
 func TestGlideMovesEachKindOfSettingItsOwnWay(t *testing.T) {
 	calm, tense := glideEnds()
 	s := NewSynth(calm)
@@ -87,9 +87,13 @@ func TestGlideMovesEachKindOfSettingItsOwnWay(t *testing.T) {
 			t.Errorf("the tempo stepped from %v to %v on its way up", tempos[i-1].bpm, tempos[i].bpm)
 		}
 	}
-	render(s, s.samplesPerRow+nowBlock) // it ends at the first row past its frames
+	render(s, s.samplesPerRow+nowBlock) // the levels are set as a row steps
+	if s.params.Grit != tense.Grit {
+		t.Errorf("past its frames the levels are not the target's: grit %v, want %v", s.params.Grit, tense.Grit)
+	}
+	render(s, rows*s.samplesPerRow) // it ends at the first pattern boundary past its frames
 	if s.glide.c != nil {
-		t.Fatal("the glide is still running a row past its frames")
+		t.Fatal("the glide is still running a pattern past its frames")
 	}
 	if !reflect.DeepEqual(s.params, tense.owned()) {
 		t.Errorf("at its end the parameters are not the target's:\n got %+v\nwant %+v", s.params, tense.owned())
@@ -259,5 +263,56 @@ func TestGlidesReplacedBeforeTheyEndStillChangeWhatCannotGlide(t *testing.T) {
 	}
 	if s.params.FifthOffset != calm.FifthOffset {
 		t.Errorf("after twenty seconds of falling glides the fifth's interval is %d; want the calm %d", s.params.FifthOffset, calm.FifthOffset)
+	}
+}
+
+// A glide shorter than what is left of its pattern moves the levels in its
+// time and nothing else until the pattern ends: the key and the tempo change
+// where a pattern begins.
+func TestAShortGlideChangesTheKeyAndTempoAtTheBoundary(t *testing.T) {
+	calm := DeriveDungeon(7, 2, 0)
+	other := DeriveOverworld(3, 2, 1)
+	if other.Root == calm.Root || other.BPM == calm.BPM {
+		t.Fatal("the test's two moods share a key or a tempo")
+	}
+	s := NewSynth(calm)
+	render(s, 2*s.samplesPerRow)
+	s.GlideParameters(other, 0.5)
+	render(s, 2*SampleRate) // the glide's half second and three more, well inside the pattern
+	if s.pat != 0 {
+		t.Fatalf("the test ran into pattern %d", s.pat)
+	}
+	if s.params.Root != calm.Root || s.params.BPM != calm.BPM {
+		t.Errorf("mid-pattern the root is %d and the tempo %v; want the first mood's %d and %v until the boundary", s.params.Root, s.params.BPM, calm.Root, calm.BPM)
+	}
+	if s.params.DroneGain != other.DroneGain {
+		t.Errorf("past its half second the drone's level is %v; want the target's %v", s.params.DroneGain, other.DroneGain)
+	}
+	render(s, rows*s.samplesPerRow)
+	if s.glide.c != nil || !reflect.DeepEqual(s.params, other.owned()) {
+		t.Errorf("a pattern on, the glide is running %v and the root is %d; want it ended on the target", s.glide.c != nil, s.params.Root)
+	}
+}
+
+// A change waiting for the boundary when a glide begins will never land, so
+// it stops being reported as pending and one-shots stop being pitched to it.
+func TestAGlideTakesTheOlderWaitingChangeOutOfItsMailbox(t *testing.T) {
+	calm, tense := glideEnds()
+	s := NewSynth(calm)
+	render(s, 2*s.samplesPerRow)
+	s.SetParameters(DeriveOverworld(3, 2, 0), AtNextPattern)
+	s.GlideParameters(tense, 40)
+	render(s, 2*nowBlock)
+	if s.staged() != nil {
+		t.Error("the change the glide replaced is still staged")
+	}
+	if got := s.effective().p.Root; got != calm.Root {
+		t.Errorf("a one-shot would be pitched to root %d; want %d, the key still playing", got, calm.Root)
+	}
+	// one asked for after the glide is newer, and stays
+	s.SetParameters(calm, AtNextPattern)
+	render(s, 2*nowBlock)
+	if s.staged() == nil {
+		t.Error("a change asked for after the glide was dropped with the older one")
 	}
 }

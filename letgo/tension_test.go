@@ -158,4 +158,10 @@ func TestTensionFallCanEase(t *testing.T) {
 	if _, err := c.Run(`(do (tension/restart! {:fall-over 4.0}) (tension/place! {:mood :rust :seed 7 :level 2}) (tension/step! 1.0) (tension/step! 0.0))`); err != nil {
 		t.Errorf("a fall that eases, through the binding: %v", err)
 	}
+	// a :fall-over the engine would refuse is refused as the run starts, not at its first fall
+	for _, bad := range []string{`90`, `-1`, `"slow"`} {
+		if _, err := c.Run(`(tension/restart! {:fall-over ` + bad + `})`); err == nil {
+			t.Errorf("restart! took :fall-over %s", bad)
+		}
+	}
 }

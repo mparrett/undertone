@@ -2053,7 +2053,8 @@ func (s *Synth) SetParameters(p Params, at At) Landing {
 // GlideParameters changes the parameters as SetParameters does, but over
 // the given seconds and not at one moment: the music moves from what is
 // playing to p (glide.go says how, setting by setting). It starts within
-// nowBlock frames, and the Landing is where it starts. A newer change of
+// nowBlock frames, and the Landing is where it starts. It ends at the first
+// pattern boundary at or past its seconds. A newer change of
 // either kind replaces it, and starts from the parameters as they are by
 // then. Zero seconds, or fewer, is SetParameters at once. Safe to call from
 // any goroutine.

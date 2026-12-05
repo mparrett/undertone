@@ -20,9 +20,11 @@ package engine
 //     say, never comes for a caller that keeps replacing its glide with a
 //     newer one, as a driver following a falling tension does.
 //
-// At the first row past its frames the parameters become the target's
-// exactly, wherever in the pattern that is, as an AtOnce change of them
-// would be. So a glide runs up to a row long.
+// The levels reach the target's when the frames run out. The glide itself
+// ends at the first pattern boundary at or past that, where the parameters
+// become the target's exactly: a glide shorter than what is left of its
+// pattern still changes the key and the tempo where a pattern begins, and
+// nowhere else.
 //
 // Progress is counted in rendered frames, so a glide renders the same every
 // time. All of it runs on the audio thread and none of it allocates: the
@@ -39,8 +41,14 @@ type glide struct {
 // glide's part-way when c replaces one.
 func (g *glide) begin(s *Synth, c *paramCmd) {
 	*g = glide{c: c, from: s.params, start: s.nframe}
-	// from here an older change waiting for the boundary must not land over it
+	// from here an older change waiting for the boundary must not land over
+	// it. It is taken out of its mailbox too, where it would otherwise go on
+	// being reported as pending, and one-shots pitched to it, until the
+	// boundary it will never land at. A newer one put there meanwhile stays.
 	s.applied = c.seq
+	if n := s.next.Load(); n != nil && n.seq < c.seq {
+		s.next.CompareAndSwap(n, nil)
+	}
 }
 
 // at is how far along the glide is, 0..1.
@@ -74,17 +82,13 @@ func (g *glide) row(s *Synth) {
 }
 
 // redraw moves the levels to where the glide is and draws the pattern
-// playing again from them, or ends the glide if its frames have run out.
+// playing again from them.
 func (g *glide) redraw(s *Synth) {
 	g.due = false
 	if g.c == nil {
 		return
 	}
 	f := g.at(s)
-	if f >= 1 {
-		s.switchNow(g.finish(s))
-		return
-	}
 	p := s.params
 	blendLevels(&p, &g.from, &g.c.p, f)
 	s.setParams(p)
@@ -100,7 +104,14 @@ func (g *glide) finish(s *Synth) Params {
 	return c.p
 }
 
-func lerp(a, b, f float64) float64 { return a + (b-a)*f }
+// lerp is f of the way from a to b, and b itself at the end: the sum would
+// miss it by a rounding.
+func lerp(a, b, f float64) float64 {
+	if f >= 1 {
+		return b
+	}
+	return a + (b-a)*f
+}
 
 // blendLevels sets p's levels and tone to f of the way from a's to b's.
 func blendLevels(p, a, b *Params, f float64) {

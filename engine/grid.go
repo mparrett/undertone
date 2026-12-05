@@ -34,7 +34,8 @@ const DrumLanes = nDrums
 // Generated is who plays. The generator plays the layers named, and a lane
 // of one is ignored: BedLayers keeps drone, fifth, pad and air under the
 // grid, and adding LayerDrums leaves the drumming to the generator too. A
-// layer not named plays its lane, or nothing where it has none.
+// layer not named plays its lane, or nothing where it has none. The
+// generator has no bass, so naming LayerBass there is silence.
 //
 // Arc and Varies are what may be done to a lane the grid does write. The
 // phrase arc brings a lane named in Arc down with its layer when a section

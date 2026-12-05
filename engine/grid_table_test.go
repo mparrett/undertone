@@ -6,6 +6,44 @@ import (
 	"testing"
 )
 
+// The generator's flams keep their grace notes under a grid that leaves the
+// drums to it, and a flam in the grid's own lane, which does not play, has
+// none: the look-ahead that strikes a grace reads whoever is drumming.
+func TestGeneratedDrumsKeepTheirFlams(t *testing.T) {
+	p, _ := DeriveMood("village", 7, 1, 0.5)
+	// no groove of the library's flams, so the test brings one: on a
+	// pattern's first 16th, which is the look-ahead across a boundary, and
+	// on one within it
+	grooveLib["flamtable"] = groove{"g.......g"}
+	t.Cleanup(func() { delete(grooveLib, "flamtable") })
+	p.Groove = "flamtable"
+	graces := func(g *Grid) (out []string) {
+		s := NewSynth(p)
+		s.SetGrid(g)
+		var cursor uint64
+		for range 8 {
+			playedRMS(s, float64(rows*s.samplesPerRow)/SampleRate)
+			var evs []NoteEvent
+			evs, cursor, _ = s.NoteEvents(cursor, nil)
+			for _, e := range evs {
+				if e.Kind == DrumGrace {
+					out = append(out, fmt.Sprintf("%d:%d", e.Pattern, e.Row))
+				}
+			}
+		}
+		return out
+	}
+	want := graces(nil)
+	if len(want) == 0 {
+		t.Fatalf("groove %q struck no grace in 8 patterns: the test checked nothing", p.Groove)
+	}
+	g := Grid{Generated: BedLayers | LayerDrums}
+	g.Drums[1] = "....g..."
+	if got := graces(&g); !slices.Equal(got, want) {
+		t.Errorf("graces under the grid at %v, want the generator's %v", got, want)
+	}
+}
+
 // finished is the pattern a grid leaves over the generator's first, every
 // row finished as the sequencer finishes it.
 func finished(p Params, g Grid) (pats [nTracks][rows]trackRow, drums [nDrums][rows]drumHit) {

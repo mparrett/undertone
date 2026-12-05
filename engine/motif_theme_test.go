@@ -22,7 +22,7 @@ func TestArcUnderAThemeSpike(t *testing.T) {
 			p.Phrasing, p.Memory = &tm.Phrasing, &tm.Memory
 		}
 		s := NewSynth(p)
-		a, b := Grid{Bed: true}, Grid{Bed: true}
+		a, b := Grid{Generated: BedLayers}, Grid{Generated: BedLayers}
 		for i := 0; i < Steps; i += 4 {
 			a.Lead[i], b.Lead[i] = 1+i/4, 5-i/4
 			a.Bass[i], b.Bass[i] = 1, 3

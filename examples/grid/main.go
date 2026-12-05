@@ -124,13 +124,16 @@ type paramsJSON struct {
 // derived again point at the same phrasing and memory
 var temperaments = map[string]*engine.Temperament{}
 
-// shaped is the lanes the arc may shape in every grid the page sends: all of
+// shaped is the lanes the arc may level in every grid the page sends: all of
 // them or none, by the page's "arc on lanes" button, which sends its settings
-// and then its grids again.
+// and then its grids again. Memory may vary the lead of the same grids.
 var shaped engine.Layers
 
 func (j gridJSON) grid() engine.Grid {
-	g := engine.Grid{Bed: j.Bed, Shaped: shaped}
+	g := engine.Grid{Arc: shaped, Varies: shaped & engine.LayerLead}
+	if j.Bed {
+		g.Generated = engine.BedLayers
+	}
 	copy(g.Lead[:], j.Lead)
 	copy(g.Bass[:], j.Bass)
 	copy(g.Pulse[:], j.Pulse)
@@ -182,7 +185,7 @@ func (a *auditioner) rest(n int64) {
 }
 
 func (a *auditioner) play(g engine.Grid) {
-	g.Bed = false
+	g.Generated = 0
 	a.syn.PlayTheme(&engine.Theme{Grids: []engine.Grid{g}, Then: engine.ThenSilence})
 	n := a.gen.Add(1)
 	if p := a.player.Load(); p != nil {
@@ -246,7 +249,7 @@ func derive(c paramsJSON) engine.Params {
 	p.NoPhrasing, p.NoMemory = c.Arc == "" || c.Arc == "memory", c.Arc == "" || c.Arc == "phrasing"
 	shaped = 0
 	if c.ArcLanes {
-		shaped = engine.GridLayers
+		shaped = engine.GridLanes
 	}
 	if c.Arc != "" {
 		t := temperaments[mood]
@@ -321,7 +324,7 @@ func keyJSON(p engine.Params) string {
 }
 
 func toJSON(g engine.Grid) string {
-	out := gridJSON{Lead: g.Lead[:], Bass: g.Bass[:], Pulse: g.Pulse[:], Drums: g.Drums[:], Bed: g.Bed}
+	out := gridJSON{Lead: g.Lead[:], Bass: g.Bass[:], Pulse: g.Pulse[:], Drums: g.Drums[:], Bed: g.Generated&engine.BedLayers != 0}
 	b, _ := json.Marshal(out)
 	return string(b)
 }

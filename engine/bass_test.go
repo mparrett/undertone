@@ -19,7 +19,10 @@ func TestThemeKeepsTheFifth(t *testing.T) {
 		t.Fatal("no fifth note in the pattern: the test checked nothing")
 	}
 	for _, bed := range []bool{true, false} {
-		g := Grid{Bed: bed}
+		var g Grid
+		if bed {
+			g.Generated = BedLayers
+		}
 		g.Bass[row] = 1
 		s := NewSynth(p)
 		s.pats = buildPatterns(p, 0)

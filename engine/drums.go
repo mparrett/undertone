@@ -304,7 +304,7 @@ func (s *Synth) flamAhead(d int) (float64, drumSound, bool) {
 	}
 	var h drumHit
 	switch g, _, from := s.nextOwner(); {
-	case g != nil:
+	case g != nil && g.writes(LayerDrums): // else the drums are the generator's
 		h = gridHit(g.Drums[d], d, s.row, s.pat*rows+s.row-from, p)
 	case s.row != 0:
 		h = s.drums[d][s.row]

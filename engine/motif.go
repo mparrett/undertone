@@ -494,7 +494,7 @@ func (s *Synth) motifBuild(pat int) {
 	var l lines
 	s.pats, l = drawPattern(m.sp, pat, m.drawChord())
 	s.drums = buildDrums(m.sp, pat)
-	m.reshape(&m.sp, pat, &l, s.shapedLead())
+	m.reshape(&m.sp, pat, &l, s.variedLead())
 	m.playsWritten = l.lead.written
 	l.voice(&m.sp, &s.pats)
 }

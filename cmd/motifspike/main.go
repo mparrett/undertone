@@ -154,7 +154,7 @@ func main() {
 	if theme != nil {
 		if *lanes {
 			for i := range theme.Grids {
-				theme.Grids[i].Shaped = engine.GridLayers
+				theme.Grids[i].Arc, theme.Grids[i].Varies = engine.GridLanes, engine.LayerLead
 			}
 		}
 		s.PlayTheme(theme)

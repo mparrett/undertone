@@ -41,9 +41,10 @@ working vocabulary. `engine/` is the source of truth for anything in code font.
 | **Sequencer** | The layer that decides which note plays on which row. On the diagram it groups the Generator, the Grid and the Arranger. It is a mental model only. In code, it is part of `Synth`. |
 | **Generator** | Builds each pattern's notes from `Params` and a seeded rng (`buildPatterns`, `buildDrums`). This is what makes the ambience generated rather than scored. |
 | **Grid** | A hand-written pattern played in place of the generator (`SetGrid`). Melodic lanes hold scale degrees, so it stays in key when the mood changes. |
-| **Bed** | A `Grid` flag. With it set, the generator keeps playing drone, pad and air under the grid. This is the "layer" case. Without it, only the grid plays. |
+| **Bed** | The generator's sustained layers under a grid: drone, fifth, pad and air (`BedLayers`). A grid keeps them by naming them in `Generated`, all or some. This is the "layer" case. With none named, only the grid plays. |
+| **Generated / Arc / Varies** | The three sets of layers a `Grid` carries. `Generated` is the layers the generator plays, under the grid or in place of a lane. `Arc` is the written lanes the phrase arc may level. `Varies` is the written lanes memory may vary (the lead). None set, the lanes play as written with nothing under them. |
 | **authored theme** | A tune a game wants played as written: a title theme, a boss phrase or an outro. A `Theme` is a list of grids played in order (`PlayTheme`, from Go or lg), then `ThenGenerate`, `ThenSilence` or `ThenLoop`. `ReviseTheme` replaces its grids while it plays and keeps the playhead where it is. |
-| **replace / layer** | The two ways authored music meets the generator. Replace means the grid takes those tracks. Layer means a `Bed` underneath. |
+| **replace / layer** | The two ways authored music meets the generator. Replace means the grid takes those tracks. Layer means a bed underneath, or a lane left to the generator (`Generated`). |
 | **Arranger** | Deferred (#46). It would merge generated and authored rows once an authored melody must answer to tension. Until then, the grid simply replaces rows. |
 | **groove** | A drum pattern in text (`X x o .` plus ratchets), picked by seed from the mood's list. |
 

@@ -239,6 +239,8 @@ func grid(v vm.Value) (engine.Grid, error) {
 			g.Drums[i] = string(s)
 		}
 	}
-	g.Bed = vm.IsTruthy(at(m, "bed"))
+	if vm.IsTruthy(at(m, "bed")) {
+		g.Generated = engine.BedLayers
+	}
 	return g, nil
 }

@@ -30,7 +30,7 @@ func TestFeelUnderTheArcSpike(t *testing.T) {
 		return p
 	}
 	theme := func() *Theme {
-		a, b := Grid{Bed: true}, Grid{Bed: true}
+		a, b := Grid{Generated: BedLayers}, Grid{Generated: BedLayers}
 		for i := 0; i < Steps; i += 2 {
 			a.Lead[i], b.Lead[i] = 1+i/4, 5-i/4
 		}

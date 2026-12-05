@@ -214,7 +214,7 @@ func TestGridOwnsDrums(t *testing.T) {
 		}
 		return any
 	}
-	if sounding("village", Grid{Bed: true}) {
+	if sounding("village", Grid{Generated: BedLayers}) {
 		t.Error("village's generated drums play under a grid with empty drum lanes")
 	}
 	if !sounding("aurora", Grid{Drums: [DrumLanes]string{"x...x...x...x..."}}) {

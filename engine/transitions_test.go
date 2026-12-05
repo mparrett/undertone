@@ -94,7 +94,7 @@ func TestBedOffMidPatternReleasesAtNextRow(t *testing.T) {
 	if !s.voices[0].gate {
 		t.Fatal("the drone is not held at the first row")
 	}
-	s.SetGrid(&Grid{Bed: false})
+	s.SetGrid(&Grid{})
 	render(s, s.rowLeft+1)
 	for _, tr := range []int{0, 2, 4} {
 		if s.voices[tr].gate {

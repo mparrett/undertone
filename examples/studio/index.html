@@ -805,7 +805,9 @@ const XSOFY_TITLE = TITLE;
 const XSOFY_BED = { mood: "dungeon", level: 1, tension: 0, seed: "-2288356883509901239" };
 const NOTES_ONLY = "the xsofy title's notes (Title, v1) over whatever bed is set above. The game plays them on its own seed, which sets the tempo, key and lead: the button loads that bed";
 let themeName = "the xsofy title theme", themeLabel = "xsofy title", themeThen = "generate", themeAlone = false;
-const themeJSON = () => JSON.stringify({ grids: themeAlone ? TITLE.map((g) => ({ ...g, bed: false })) : TITLE, then: themeThen });
+// alone is without the bed however a grid asks for it: by :bed, or by naming its layers in :generated
+const BED = ["drone", "fifth", "pad", "air"];
+const themeJSON = () => JSON.stringify({ grids: themeAlone ? TITLE.map((g) => ({ ...g, bed: false, ...(g.generated ? { generated: g.generated.filter((n) => !BED.includes(n)) } : {}) })) : TITLE, then: themeThen });
 let themeWatch = 0;  // clears ♫'s outline when the theme ends
 let linkedTail = 0;  // stops what a linked theme's button started, once its last notes have rung
 // Whatever is played or chosen while those notes ring is the user's, so the

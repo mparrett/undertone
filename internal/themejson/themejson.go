@@ -87,13 +87,14 @@ func Parse(data string) (*engine.Theme, error) {
 			return nil, fmt.Errorf("grid %d: %d drum lanes, at most %d", i, len(g.Drums), engine.DrumLanes)
 		}
 		copy(out.Drums[:], g.Drums)
-		for name, set := range map[string]struct {
+		for _, set := range []struct {
+			name  string
 			names []string
 			dst   *engine.Layers
-		}{"generated": {g.Generated, &out.Generated}, "arc": {g.Arc, &out.Arc}, "varies": {g.Varies, &out.Varies}} {
+		}{{"generated", g.Generated, &out.Generated}, {"arc", g.Arc, &out.Arc}, {"varies", g.Varies, &out.Varies}} {
 			l, err := engine.LayersNamed(set.names...)
 			if err != nil {
-				return nil, fmt.Errorf("grid %d: %s: %w", i, name, err)
+				return nil, fmt.Errorf("grid %d: %s: %w", i, set.name, err)
 			}
 			*set.dst = l
 		}

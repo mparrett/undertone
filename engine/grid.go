@@ -87,9 +87,13 @@ const GridLanes = LayerLead | LayerBass | LayerPulse | LayerDrums
 // about lanes the grid writes, so a layer with no lane is a mistake there,
 // where the engine would read it as nothing. For a format's reader.
 func (g *Grid) Check() error {
-	for name, set := range map[string]Layers{"arc": g.Arc, "varies": g.Varies} {
-		if extra := set &^ GridLanes; extra != 0 {
-			return fmt.Errorf("%s names %s, which a grid does not write (lead, bass, pulse and drums are its lanes)", name, LayerNames()[bits.TrailingZeros8(uint8(extra))])
+	// in one order, so a grid wrong twice over says the same thing each time
+	for _, s := range []struct {
+		name string
+		set  Layers
+	}{{"arc", g.Arc}, {"varies", g.Varies}} {
+		if extra := s.set &^ GridLanes; extra != 0 {
+			return fmt.Errorf("%s names %s, which a grid does not write (lead, bass, pulse and drums are its lanes)", s.name, LayerNames()[bits.TrailingZeros8(uint8(extra))])
 		}
 	}
 	return nil

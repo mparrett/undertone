@@ -1573,7 +1573,7 @@ function themeEDN() {
   const g1 = (g) => `{:lead [${digits(g.lead.padEnd(16, "0")).join(" ")}]\n          :bass [${digits(g.bass.padEnd(16, "0")).join(" ")}]`
     + (g.pulse && g.pulse.includes("1") ? `\n          :pulse [${[...g.pulse.padEnd(16, "0")].map((c) => c === "1").join(" ")}]` : "")
     + (g.drums && g.drums.length ? `\n          :drums [${g.drums.map((d) => JSON.stringify(d)).join(" ")}]` : "")
-    + `\n          :bed ${!!g.bed}}`;
+    + `\n          :bed ${!!g.bed}` + (g.octave ? ` :octave ${g.octave}` : "") + "}";
   return `{:grids [${TITLE.map(g1).join("\n         ")}]\n :then :${themeThen}}`;
 }
 // Read a theme: the map play-theme takes, a bare vector of grids, or a form
@@ -1598,8 +1598,10 @@ function themeOf(text) {
     if (!Array.isArray(pulse) || pulse.length > 16) throw new Error(`EDN: grid ${n} :pulse must be a vector of at most 16 booleans`);
     if (!Array.isArray(drums) || drums.length > 3) throw new Error(`EDN: grid ${n} :drums must be a vector of at most 3 lanes`);
     drums.forEach((d, i) => { if (typeof d !== "string" || d[0] === ":") throw new Error(`EDN: grid ${n} :drums lane ${i} must be a string`); });
+    const octave = g[":octave"] ?? 0;
+    if (![-1, 0, 1].includes(octave)) throw new Error(`EDN: grid ${n} :octave must be -1, 0 or 1`);
     // as lg reads :bed, where only nil and false are not true
-    return { lead: lane(":lead"), bass: lane(":bass"), pulse: pulse.map((p) => p != null && p !== false ? "1" : "0").join(""), drums, bed: g[":bed"] != null && g[":bed"] !== false };
+    return { lead: lane(":lead"), bass: lane(":bass"), pulse: pulse.map((p) => p != null && p !== false ? "1" : "0").join(""), drums, bed: g[":bed"] != null && g[":bed"] !== false, ...(octave ? { octave } : {}) };
   });
   return { grids, then };
 }

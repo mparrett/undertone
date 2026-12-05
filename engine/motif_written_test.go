@@ -192,7 +192,7 @@ func TestShapedLeadEndsWithItsGrid(t *testing.T) {
 	_, cursor, _ := s.NoteEvents(0, nil)
 	playedRMS(s, 0.5*pattern)
 	evs, _, _ := s.NoteEvents(cursor, nil)
-	written, heard := float32(gridLeadRow(&p, 1).gain), 0
+	written, heard := float32(gridLeadRow(&p, 1, 0).gain), 0
 	for _, e := range evs {
 		if e.Layer != 3 || e.Pattern != 4 {
 			continue

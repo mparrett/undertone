@@ -89,10 +89,18 @@ func TestPlayThemeRejectsBadGrids(t *testing.T) {
 		`(undertone/play-theme {:grids [{:lead [1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1]}]})`,
 		`(undertone/play-theme {:grids [{:drums [1]}]})`,
 		`(undertone/play-theme {:grids [{}] :then :fade})`,
+		`(undertone/play-theme {:grids [{:lead [1] :octave 2}]})`,
+		`(undertone/play-theme {:grids [{:lead [1] :octave "up"}]})`,
 	} {
 		if _, err := c.Run(bad); err == nil {
 			t.Errorf("%s: want an error", bad)
 		}
+	}
+	if _, err := c.Run(`(undertone/play-theme {:grids [{:lead [1]} {:lead [1] :octave 1} {:lead [1] :octave -1}]})`); err != nil {
+		t.Fatal(err)
+	}
+	if gs := CurrentMusic().theme.Grids; gs[0].LeadOctave != 0 || gs[1].LeadOctave != 1 || gs[2].LeadOctave != -1 {
+		t.Errorf(":octave read as %d, %d, %d; want 0, 1, -1", gs[0].LeadOctave, gs[1].LeadOctave, gs[2].LeadOctave)
 	}
 	if _, err := c.Run(`(undertone/play-theme nil)`); err != nil {
 		t.Errorf("nil should stop a theme: %v", err)

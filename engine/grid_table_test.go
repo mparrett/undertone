@@ -76,7 +76,7 @@ func TestAGridLeavesItsDrumsToTheGenerator(t *testing.T) {
 	if drums != gen {
 		t.Errorf("with the drums left to the generator, the hits are not the generator's")
 	}
-	if got, want := pats[trackLead][0].note, gridLeadRow(&p, 3).note; got != want {
+	if got, want := pats[trackLead][0].note, gridLeadRow(&p, 3, 0).note; got != want {
 		t.Errorf("the written lead did not play beside the generator's drums: note %d, want %d", got, want)
 	}
 }
@@ -162,5 +162,98 @@ func TestArcAndVariesAreApart(t *testing.T) {
 	}
 	if empty, strange := read(play(LayerLead, 0), written); empty == 0 || strange != 0 {
 		t.Errorf("levelled and not varied: %d patterns had no lead (want some), and %d notes were not the grid's (want none)", empty, strange)
+	}
+}
+
+// A grid's LeadOctave moves its lead lane an octave, one at most either way,
+// and memory's version of the lead stays in the register the grid chose.
+func TestAGridsLeadOctave(t *testing.T) {
+	p, _ := DeriveMood("overworld", 7, 1, 0.2)
+	base, _ := GridBases(p)
+	g := Grid{Generated: BedLayers}
+	g.Lead[0] = 3
+	for octave, want := range map[int]int{0: 0, 1: 12, -1: -12, 5: 12, -5: -12} {
+		g.LeadOctave = octave
+		pats, _ := finished(p, g)
+		if got := pats[trackLead][0].note - degreeNote(p, base, 3); got != want {
+			t.Errorf("LeadOctave %d moved the lead %d semitones, want %d", octave, got, want)
+		}
+	}
+	restless := NewMemory(0.9)
+	p.NoPhrasing, p.Memory = true, &restless
+	g = Grid{Generated: BedLayers, Varies: LayerLead, LeadOctave: 1}
+	for i := 0; i < Steps; i += 2 {
+		g.Lead[i] = 1 + i/2
+	}
+	s := NewSynth(p)
+	s.SetGrid(&g)
+	var cursor uint64
+	lo, hi, lines := 999, 0, map[string]bool{}
+	for range 30 {
+		playedRMS(s, float64(rows*s.samplesPerRow)/SampleRate)
+		var evs []NoteEvent
+		evs, cursor, _ = s.NoteEvents(cursor, nil)
+		var line string
+		for _, e := range evs {
+			if e.Kind == NoteOn && e.Layer == 3 {
+				lo, hi = min(lo, e.Note), max(hi, e.Note)
+				line += fmt.Sprintf("%d:%d ", e.Row, e.Note)
+			}
+		}
+		lines[line] = true
+	}
+	if len(lines) < 3 {
+		t.Fatalf("memory played %d different lines in 30 patterns: the test checked nothing", len(lines))
+	}
+	if top := degreeNote(p, base, Degrees); lo < base+12 || hi > top+12 {
+		t.Errorf("the varied lead ran %d..%d, outside the grid's degrees an octave up, %d..%d", lo, hi, base+12, top+12)
+	}
+}
+
+// A section's lift and a grid's octave do not stack past one octave from the
+// lane: a lead written an octave down is not lifted down again, onto the bass
+// lane's notes, though one written in place still takes the lift.
+func TestAGridsOctaveBoundsTheArcsLift(t *testing.T) {
+	tm, ok := TemperamentFor("dungeon")
+	if !ok {
+		t.Fatal("the dungeon has no temperament")
+	}
+	lowest := func(octave int) int {
+		p, _ := DeriveMood("dungeon", 7, 1, 0.3)
+		ph := tm.Phrasing
+		for i := range ph.Shade {
+			ph.Shade[i].Lift = -1
+		}
+		ph.Drop = nil // every section plays the lead, so every one lifts it
+		p.Phrasing, p.NoMemory = &ph, true
+		s := NewSynth(p)
+		g := Grid{Generated: BedLayers, Arc: LayerLead, LeadOctave: octave}
+		for i := 0; i < Steps; i += 2 {
+			g.Lead[i] = 1 + i/2
+		}
+		s.SetGrid(&g)
+		var cursor uint64
+		lo := 999
+		for range 20 {
+			playedRMS(s, float64(rows*s.samplesPerRow)/SampleRate)
+			var evs []NoteEvent
+			evs, cursor, _ = s.NoteEvents(cursor, nil)
+			for _, e := range evs {
+				if e.Kind == NoteOn && e.Layer == 3 {
+					lo = min(lo, e.Note)
+				}
+			}
+		}
+		base, _ := GridBases(p)
+		return lo - base
+	}
+	if lo := lowest(0); lo != -12 {
+		t.Fatalf("written in place, the lead's lowest note is %d from the lane's, want the lift's -12: the test checked nothing", lo)
+	}
+	if lo := lowest(-1); lo != -12 {
+		t.Errorf("written an octave down, the lead's lowest note is %d from the lane's, want -12", lo)
+	}
+	if lo := lowest(1); lo != 0 {
+		t.Errorf("written an octave up and lifted one down, the lead's lowest note is %d from the lane's, want 0", lo)
 	}
 }

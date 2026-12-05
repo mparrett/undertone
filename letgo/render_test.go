@@ -213,6 +213,7 @@ func TestRenderWAVRejectsBadScripts(t *testing.T) {
 		`(undertone/render-wav nil 1e9)`,
 		`(undertone/render-wav nil 2.0 [[2.0 :set-parameters [{:mood :rust} :now]]])`,
 		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters [{:mood :rust} :soon]]])`,
+		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters [{:mood :rust} {:over -2}]]])`,
 		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters-now {:mood :rust}]])`,
 		`(undertone/render-wav nil 2.0 [[1.0 :trigger {:shto :hit}]])`,
 		`(undertone/render-wav nil 2.0 [[1.0 :trigger :hit]])`,

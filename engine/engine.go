@@ -1759,6 +1759,7 @@ type Synth struct {
 	revise                 *reviseCmd
 	silent                 bool
 	now                    atomic.Pointer[paramCmd] // staged for the next block (AtOnce)
+	glide                  glide                    // a change on its way over time (glide.go)
 	nframe                 int64                    // frames rendered, synthesis-side
 	frames                 atomic.Int64             // nframe as of the end of the last Read
 	rowLog                 rowLog
@@ -2049,6 +2050,23 @@ func (s *Synth) SetParameters(p Params, at At) Landing {
 	}
 }
 
+// GlideParameters changes the parameters as SetParameters does, but over
+// the given seconds and not at one moment: the music moves from what is
+// playing to p (glide.go says how, setting by setting). It starts within
+// nowBlock frames, and the Landing is where it starts. A newer change of
+// either kind replaces it, and starts from the parameters as they are by
+// then. Zero seconds, or fewer, is SetParameters at once. Safe to call from
+// any goroutine.
+func (s *Synth) GlideParameters(p Params, seconds float64) Landing {
+	if !(seconds > 0) {
+		return s.SetParameters(p, AtOnce)
+	}
+	pos, _ := s.Position()
+	c := &paramCmd{p: p.owned(), seq: s.paramSeq.Add(1), over: glideFrames(seconds)}
+	s.store(&s.now, c)
+	return Landing{Pattern: pos.Pattern, Row: pos.Row, At: AtOnce}
+}
+
 // paramCmd is one parameter change. The two mailboxes are separate, so seq
 // is what orders changes across them: the audio thread applies a change only
 // if it is newer than the one playing, and so an immediate change can never
@@ -2058,6 +2076,9 @@ type paramCmd struct {
 	seq uint64
 	// the pattern a boundary change landed on, plus one; 0 until it does
 	landed atomic.Int64
+	// over is how many frames the change takes to arrive (glide.go); 0 lands
+	// whole
+	over int
 }
 
 // publish stores p in slot unless a concurrent producer has already put a
@@ -2066,13 +2087,19 @@ type paramCmd struct {
 // slice the caller may go on editing.
 func (s *Synth) publish(slot *atomic.Pointer[paramCmd], p Params) *paramCmd {
 	c := &paramCmd{p: p.owned(), seq: s.paramSeq.Add(1)}
+	s.store(slot, c)
+	return c
+}
+
+// store puts c in slot unless a newer change is already there.
+func (s *Synth) store(slot *atomic.Pointer[paramCmd], c *paramCmd) {
 	for {
 		old := slot.Load()
 		if old != nil && old.seq > c.seq {
-			return c
+			return
 		}
 		if slot.CompareAndSwap(old, c) {
-			return c
+			return
 		}
 	}
 }
@@ -2123,10 +2150,16 @@ func (s *Synth) landsAtBoundary(c *paramCmd) bool {
 }
 
 func (s *Synth) apply(c *paramCmd) {
-	p := c.p
-	s.params = p
+	s.setParams(c.p)
 	s.applied = c.seq
 	s.cur.Store(c)
+}
+
+// setParams makes p the parameters playing, without the bookkeeping of
+// which change they came from: a glide's parameters part-way are no
+// change's own.
+func (s *Synth) setParams(p Params) {
+	s.params = p
 	s.samplesPerRow = int(SampleRate * 60 / (p.BPM * 2)) // 2 rows per beat: ambient rows are long
 	s.fitDelay(s.samplesPerRow * 3)
 	// The music's voices only: one-shots stay at grit 0, as SetMusicGain
@@ -2195,10 +2228,28 @@ const nowBlock = 128
 // stepped); generation is deterministic per pattern, so unchanged params
 // redraw the same notes and nothing is retriggered.
 func (s *Synth) applyNow(c *paramCmd) {
+	if c.over > 0 {
+		s.glide.begin(s, c)
+		return
+	}
+	s.glide.c = nil // a newer change replaces one on its way
+	s.switchNow(c.p)
+	s.applied = c.seq
+	s.cur.Store(c)
+}
+
+// switchNow makes p the parameters mid-pattern, at the tempo p has.
+func (s *Synth) switchNow(p Params) {
 	old := s.samplesPerRow
-	s.apply(c)
+	s.setParams(p)
 	s.rowLeft = max(1, s.rowLeft*s.samplesPerRow/old)
 	s.rescaleDrums(old)
+	s.redrawNow()
+}
+
+// redrawNow draws the pattern playing again from the parameters as they
+// are, and moves each track to the note it would be sounding by now.
+func (s *Synth) redrawNow() {
 	if s.cut {
 		// the cut pattern's remaining rows never sounded, so there is no
 		// row to revoice as of; the pending row 0 redraws the pattern
@@ -2284,9 +2335,13 @@ func (s *Synth) step() {
 		s.swept.Store(int64(s.pat) + 1)
 		s.sweep.Add(1)
 		if lands {
+			s.glide.c = nil // a newer change replaces one on its way
 			s.apply(c)
 		}
 		s.touch, s.lateBy = [2][rows]touch{}, [2][rows]int{}
+	}
+	if s.glide.c != nil {
+		s.glide.row(s)
 	}
 	s.motifRow()
 	s.finishRow(s.pat, s.row)
@@ -2377,6 +2432,9 @@ func (s *Synth) frame() (int16, int16) {
 	if s.nframe%nowBlock == 0 {
 		if c := s.now.Swap(nil); c != nil && c.seq > s.applied {
 			s.applyNow(c)
+		}
+		if s.glide.due {
+			s.glide.redraw(s)
 		}
 	}
 	// at or past the lead rather than on it: applyNow above can rescale

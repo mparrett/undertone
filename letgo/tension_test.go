@@ -141,3 +141,21 @@ func TestTensionDrivesTheMusic(t *testing.T) {
 		t.Errorf("current tension = %v, %v; want 0.5", v, err)
 	}
 }
+
+// With :fall-over a fall eases in from now and does not wait for the
+// pattern; a rise and a new place are still heard at once.
+func TestTensionFallCanEase(t *testing.T) {
+	c, _ := tensionLG(t)
+	v, err := c.Run(`(let [P {:mood :dungeon :seed 7 :level 2}
+	                      s (assoc tension/fresh :options (assoc tension/defaults :fall-over 4.0))
+	                      [s a] (tension/advance s {:place P :target 0.8})
+	                      [s b] (tension/advance s {:target 0.0})
+	                      [s c] (tension/advance s {:target 0.9})]
+	                  (= [(:when a) (:when b) (:when c)] [:now {:over 4.0} :now]))`)
+	if err != nil || v != vm.TRUE {
+		t.Errorf("the whens with :fall-over 4 = %v, %v; want now, over 4, now", v, err)
+	}
+	if _, err := c.Run(`(do (tension/restart! {:fall-over 4.0}) (tension/place! {:mood :rust :seed 7 :level 2}) (tension/step! 1.0) (tension/step! 0.0))`); err != nil {
+		t.Errorf("a fall that eases, through the binding: %v", err)
+	}
+}

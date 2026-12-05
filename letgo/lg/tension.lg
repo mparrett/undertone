@@ -15,7 +15,7 @@
 ;;   2. quantize   to 1/32, and nothing is sent when that has not moved
 ;;   3. derive     undertone.ambience turns place and tension into parameters
 ;;   4. when       a rise or a new place is heard now; a fall waits for the
-;;                 next pattern
+;;                 next pattern, or with :fall-over eases in from now
 ;;
 ;; The game steps it, so its clock is the game's: a turn, a tick, a frame.
 ;; Nothing here reads the audio clock, and the same calls give the same
@@ -32,8 +32,9 @@
 (def defaults
   "decay: what a falling tension keeps each step; 0.9 halves it in about
   seven. steps: how finely tension is heard; a move smaller than one step
-  sends nothing."
-  {:decay 0.9 :steps 32})
+  sends nothing. fall-over: nil, and a fall waits for the next pattern and
+  lands whole; a number of seconds, and it starts now and takes that long."
+  {:decay 0.9 :steps 32 :fall-over nil})
 
 (def fresh
   "A driver that has heard nothing: calm, in no place, nothing sent."
@@ -85,12 +86,15 @@
       (when (not= k (:sent state))
         {:key k
          :params (params-for place (second k))
-         :when (if (urgent? (:sent state) k) :now :pattern)}))))
+         :when (cond (urgent? (:sent state) k) :now
+                     (:fall-over (:options state)) {:over (:fall-over (:options state))}
+                     :else :pattern)}))))
 
 (defn advance
   "One step of the driver, pure: state and an input to [state' send]. The
   input is {:target t} for a turn, {:place p} for a new place, or both.
-  send is nil, or {:params m :when :now|:pattern} for set-parameters."
+  send is nil, or {:params m :when w} for set-parameters, w being :now,
+  :pattern or {:over seconds}."
   [state input]
   (let [state (if (contains? input :place) (assoc state :place (:place input)) state)
         state (if (contains? input :target)

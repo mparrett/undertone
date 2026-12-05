@@ -1,0 +1,231 @@
+package engine
+
+import (
+	"bytes"
+	"reflect"
+	"testing"
+)
+
+// glideEnds is a calm dungeon and the same dungeon tense: every setting
+// tension moves differs between them, the tempo and the fifth's interval
+// among them.
+func glideEnds() (calm, tense Params) {
+	return DeriveDungeon(7, 2, 0), DeriveDungeon(7, 2, 1)
+}
+
+// A glide moves the levels every row, the chances and the tempo only where
+// a pattern begins, and the settings that are one thing or another once, at
+// the first boundary at or past half-way. When its frames run out the
+// parameters are the target's exactly.
+func TestGlideMovesEachKindOfSettingItsOwnWay(t *testing.T) {
+	calm, tense := glideEnds()
+	s := NewSynth(calm)
+	render(s, 1) // playing, so the glide starts at a known frame
+	const seconds = 20.0
+	s.GlideParameters(tense, seconds)
+	total := glideFrames(seconds)
+	var lastPulse float64
+	var sawSwitch, sawHalfOldFifth bool
+	type boundary struct {
+		pat int
+		bpm float64
+	}
+	var tempos []boundary
+	for s.nframe < int64(total)+int64(nowBlock) {
+		pat, bpm := s.pat, s.params.BPM
+		render(s, nowBlock)
+		f := float64(s.nframe) / float64(total)
+		if s.glide.c == nil {
+			break
+		}
+		if p := s.params.PulseGain; p < lastPulse {
+			t.Fatalf("at %.2f the pulse fell from %v to %v on its way up", f, lastPulse, p)
+		} else {
+			lastPulse = p
+		}
+		if s.params.BPM != bpm {
+			if s.pat == pat && s.row != 1 {
+				t.Fatalf("at %.2f the tempo moved inside a pattern, at row %d", f, s.row)
+			}
+			tempos = append(tempos, boundary{s.pat, s.params.BPM})
+		}
+		switch s.params.FifthOffset {
+		case calm.FifthOffset:
+			sawHalfOldFifth = sawHalfOldFifth || f >= 0.5
+		case tense.FifthOffset:
+			if f < 0.5 {
+				t.Fatalf("the fifth's interval changed at %.2f, before half-way", f)
+			}
+			sawSwitch = true
+		default:
+			t.Fatalf("the fifth's interval is %d, which is neither end's", s.params.FifthOffset)
+		}
+	}
+	if !sawSwitch {
+		t.Error("the fifth's interval never changed on the way")
+	}
+	if !sawHalfOldFifth {
+		t.Error("the fifth's interval changed at half-way exactly, which no boundary falls on here: the test saw no wait for one")
+	}
+	if len(tempos) < 2 {
+		t.Errorf("the tempo moved %d times over %v s; want a step at each pattern", len(tempos), seconds)
+	}
+	for i := 1; i < len(tempos); i++ {
+		if tempos[i].bpm <= tempos[i-1].bpm {
+			t.Errorf("the tempo stepped from %v to %v on its way up", tempos[i-1].bpm, tempos[i].bpm)
+		}
+	}
+	render(s, s.samplesPerRow+nowBlock) // it ends at the first row past its frames
+	if s.glide.c != nil {
+		t.Fatal("the glide is still running a row past its frames")
+	}
+	if !reflect.DeepEqual(s.params, tense.owned()) {
+		t.Errorf("at its end the parameters are not the target's:\n got %+v\nwant %+v", s.params, tense.owned())
+	}
+	if s.cur.Load().p.Root != tense.Root || s.applied != s.cur.Load().seq {
+		t.Error("at its end the change playing is not the glide's")
+	}
+}
+
+// Part-way, the levels are the two ends' in the glide's proportion.
+func TestGlideLevelsArePartWay(t *testing.T) {
+	calm, tense := glideEnds()
+	s := NewSynth(calm)
+	render(s, 1)
+	const seconds = 10.0
+	s.GlideParameters(tense, seconds)
+	render(s, glideFrames(seconds)/4)
+	render(s, s.rowLeft+nowBlock) // to just past a row, where the levels are set
+	f := float64(s.nframe-1) / float64(glideFrames(seconds))
+	// the levels were set at the block after the row stepped, a little earlier
+	if got, lo, hi := s.params.Grit, f-0.02, f+0.001; got < lo || got > hi {
+		t.Errorf("a quarter of the way, grit is %v; want about %v (tension's own measure)", got, f)
+	}
+	want := calm.FifthGain + (tense.FifthGain-calm.FifthGain)*s.params.Grit
+	if got := s.params.FifthGain; got < want-1e-9 || got > want+1e-9 {
+		t.Errorf("the fifth's level is %v; want %v, as far along as grit", got, want)
+	}
+}
+
+// A newer change replaces a glide on its way, whichever kind it is, and a
+// second glide starts from the parameters the first had reached.
+func TestANewerChangeReplacesAGlide(t *testing.T) {
+	calm, tense := glideEnds()
+	for _, tc := range []struct {
+		name  string
+		newer func(s *Synth)
+		frame int // how long to play on before looking
+	}{
+		{"at once", func(s *Synth) { s.SetParameters(calm, AtOnce) }, 2 * nowBlock},
+		{"at the next pattern", func(s *Synth) { s.SetParameters(calm, AtNextPattern) }, 0},
+	} {
+		s := NewSynth(calm)
+		render(s, 1)
+		s.GlideParameters(tense, 30)
+		render(s, 3*SampleRate)
+		tc.newer(s)
+		n := tc.frame
+		if n == 0 {
+			n = rows * s.samplesPerRow // a whole pattern, so its boundary has passed
+		}
+		render(s, n)
+		if s.glide.c != nil {
+			t.Errorf("%s: the glide runs on under a newer change", tc.name)
+		}
+		if !reflect.DeepEqual(s.params, calm.owned()) {
+			t.Errorf("%s: the parameters are not the newer change's: grit %v, bpm %v", tc.name, s.params.Grit, s.params.BPM)
+		}
+		render(s, 3*SampleRate)
+		if s.params.Grit != calm.Grit {
+			t.Errorf("%s: the replaced glide went on moving the levels: grit %v", tc.name, s.params.Grit)
+		}
+	}
+	// a second glide, back down, starts where the first had got to
+	s := NewSynth(calm)
+	render(s, 1)
+	s.GlideParameters(tense, 20)
+	render(s, 8*SampleRate)
+	reached := s.params.Grit
+	s.GlideParameters(calm, 20)
+	render(s, 2*nowBlock)
+	if s.glide.from.Grit != reached || s.glide.c.p.Grit != calm.Grit {
+		t.Errorf("the second glide runs from grit %v to %v; want from %v, where the first had got, to %v", s.glide.from.Grit, s.glide.c.p.Grit, reached, calm.Grit)
+	}
+	render(s, 4*SampleRate)
+	if g := s.params.Grit; g >= reached || g <= calm.Grit {
+		t.Errorf("four seconds into the way back, grit is %v; want between %v and %v", g, calm.Grit, reached)
+	}
+}
+
+// A change staged for the boundary before a glide was asked for does not
+// land over it: the glide is the newer.
+func TestAnOlderBoundaryChangeDoesNotLandOverAGlide(t *testing.T) {
+	calm, tense := glideEnds()
+	other := DeriveOverworld(3, 2, 0)
+	s := NewSynth(calm)
+	render(s, 1)
+	s.SetParameters(other, AtNextPattern)
+	s.GlideParameters(tense, 40)
+	render(s, (rows+1)*s.samplesPerRow)
+	if s.glide.c == nil || s.params.Root == other.Root && other.Root != calm.Root {
+		t.Errorf("the older change landed over the glide: glide running %v, root %d", s.glide.c != nil, s.params.Root)
+	}
+}
+
+// No seconds is a change at once, and a glide renders the same every time.
+func TestGlideOfNoLengthAndItsRender(t *testing.T) {
+	calm, tense := glideEnds()
+	a, b := NewSynth(calm), NewSynth(calm)
+	render(a, 1)
+	render(b, 1)
+	a.GlideParameters(tense, 0)
+	b.SetParameters(tense, AtOnce)
+	if !bytes.Equal(render(a, 2*SampleRate), render(b, 2*SampleRate)) {
+		t.Error("a glide of no length is not the change at once")
+	}
+	take := func() []byte {
+		s := NewSynth(calm)
+		render(s, SampleRate/2)
+		s.GlideParameters(tense, 6)
+		return render(s, 9*SampleRate)
+	}
+	one, two := take(), take()
+	if !bytes.Equal(one, two) {
+		t.Error("the same glide rendered twice differs")
+	}
+	s := NewSynth(calm)
+	render(s, SampleRate/2)
+	s.SetParameters(tense, AtOnce)
+	if bytes.Equal(one, render(s, 9*SampleRate)) {
+		t.Error("a glide renders as the change at once does: it did nothing over time")
+	}
+}
+
+// A glide to the parameters already playing is heard as nothing: drawing the
+// pattern again every row, as a glide does, moves no note, in a mood with a
+// temperament and under a theme's grid as well.
+func TestAGlideToTheSameParametersChangesNothing(t *testing.T) {
+	g := Grid{Lead: [Steps]int{1, 0, 3, 0, 5, 0, 3, 0, 1, 0, 3, 0, 5, 0, 8, 0}, Generated: BedLayers, Arc: GridLanes, Varies: LayerLead}
+	for _, mood := range []string{"dungeon", "rust", "village"} {
+		for _, theme := range []*Theme{nil, {Grids: []Grid{g}, Then: ThenLoop}} {
+			p, ok := DeriveMood(mood, 7, 2, 0.4)
+			if !ok {
+				t.Fatalf("no mood %s", mood)
+			}
+			take := func(glide bool) []byte {
+				s := NewSynth(p)
+				if theme != nil {
+					s.PlayTheme(theme)
+				}
+				out := render(s, SampleRate)
+				if glide {
+					s.GlideParameters(p, 12)
+				}
+				return append(out, render(s, 20*SampleRate)...)
+			}
+			if !bytes.Equal(take(false), take(true)) {
+				t.Errorf("%s, theme %v: a glide to the same parameters changed the render", mood, theme != nil)
+			}
+		}
+	}
+}

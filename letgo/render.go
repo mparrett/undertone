@@ -147,7 +147,7 @@ func parseScript(v vm.Value, p engine.Params, seconds float64) ([]step, error) {
 				return nil, fmt.Errorf("step %d: %w", i, err)
 			}
 			q := p
-			apply = func(s *engine.Synth) { s.SetParameters(q, at) }
+			apply = func(s *engine.Synth) { at.send(s, q) }
 		case "play-theme":
 			th, err := theme(arg)
 			if err != nil {

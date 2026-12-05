@@ -55,6 +55,8 @@ import (
 	"github.com/mparrett/undertone/engine"
 	"github.com/mparrett/undertone/internal/debugoverlay"
 	"github.com/mparrett/undertone/internal/gridchain"
+	"github.com/mparrett/undertone/jsbind"
+	"github.com/mparrett/undertone/score"
 	"github.com/mparrett/undertone/webaudio"
 )
 
@@ -72,21 +74,6 @@ func (g *gate) Read(p []byte) (int, error) {
 		return len(p), nil
 	}
 	return g.src.Read(p)
-}
-
-type gridJSON struct {
-	Lead  []int    `json:"lead"`
-	Bass  []int    `json:"bass"`
-	Pulse []bool   `json:"pulse"`
-	Drums []string `json:"drums"`
-	Bed   bool     `json:"bed"`
-	// Octave and the three sets are engine.Grid's, the sets as layer names:
-	// what undertone/play-theme reads as :octave, :generated, :arc and
-	// :varies. Bed is the four bed layers, beside whatever Generated names.
-	Octave    int      `json:"octave"`
-	Generated []string `json:"generated"`
-	Arc       []string `json:"arc"`
-	Varies    []string `json:"varies"`
 }
 
 type paramsJSON struct {
@@ -129,28 +116,20 @@ type paramsJSON struct {
 // derived again point at the same phrasing and memory
 var temperaments = map[string]*engine.Temperament{}
 
-// layers is the set of the layers named. The page checks the names as it
-// reads them, so one that is no layer's is passed over here, not reported.
-func layers(names []string) engine.Layers {
-	var set engine.Layers
-	for _, n := range names {
-		l, _ := engine.LayersNamed(n)
-		set |= l
+// gridOf reads a grid the page sends: an object in the shape lg's map has,
+// through the reader every host shares. One it refuses is logged and not
+// played: the page builds them itself, so a refusal is a bug in the page.
+func gridOf(v js.Value) (engine.Grid, bool) {
+	g, err := score.Grid(jsbind.Value(v))
+	if err != nil {
+		println("grid:", err.Error())
 	}
-	return set
+	return g, err == nil
 }
 
-func (j gridJSON) grid() engine.Grid {
-	g := engine.Grid{LeadOctave: j.Octave, Generated: layers(j.Generated), Arc: layers(j.Arc) & engine.GridLanes, Varies: layers(j.Varies) & engine.GridLanes}
-	if j.Bed {
-		g.Generated |= engine.BedLayers
-	}
-	copy(g.Lead[:], j.Lead)
-	copy(g.Bass[:], j.Bass)
-	copy(g.Pulse[:], j.Pulse)
-	copy(g.Drums[:], j.Drums)
-	return g
-}
+// gridJS is a grid as the page reads one: gridOf's shape, a lane left out
+// where it is empty.
+func gridJS(g engine.Grid) any { return jsbind.JS(score.GridValue(g)) }
 
 // auditioner plays a cell on a synth and an output of its own, so a note can
 // be heard in its lane's voice while the pattern is stopped, or over it. The
@@ -330,12 +309,6 @@ func keyJSON(p engine.Params) string {
 	return string(b)
 }
 
-func toJSON(g engine.Grid) string {
-	out := gridJSON{Lead: g.Lead[:], Bass: g.Bass[:], Pulse: g.Pulse[:], Drums: g.Drums[:], Bed: g.Generated&engine.BedLayers != 0}
-	b, _ := json.Marshal(out)
-	return string(b)
-}
-
 func main() {
 	cur := paramsJSON{BPM: 110, Mood: "overworld", Voice: "kalimba", Seed: 1}
 	syn := engine.NewSynth(derive(cur))
@@ -373,18 +346,24 @@ func main() {
 	var chain gridchain.Names
 	api := map[string]any{
 		"setGrid": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			var j gridJSON
-			if json.Unmarshal([]byte(a[0].String()), &j) != nil {
-				return nil
+			if g, ok := gridOf(a[0]); ok {
+				syn.SetGrid(&g)
 			}
-			g := j.grid()
-			syn.SetGrid(&g)
 			return nil
 		}),
 		"setChain": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			var list []gridJSON
-			json.Unmarshal([]byte(a[0].String()), &list) // "" leaves it empty
-			if len(list) == 0 {
+			// the chain's grids, null for none, and the slot each came from
+			t := &engine.Theme{Then: engine.ThenLoop}
+			if a[0].Truthy() {
+				for i := 0; i < a[0].Length(); i++ {
+					g, ok := gridOf(a[0].Index(i))
+					if !ok {
+						return nil
+					}
+					t.Grids = append(t.Grids, g)
+				}
+			}
+			if len(t.Grids) == 0 {
 				if chain.Clear() {
 					syn.PlayTheme(nil)
 				}
@@ -392,11 +371,9 @@ func main() {
 			}
 			var ids []int
 			if len(a) > 1 {
-				json.Unmarshal([]byte(a[1].String()), &ids)
-			}
-			t := &engine.Theme{Then: engine.ThenLoop}
-			for _, j := range list {
-				t.Grids = append(t.Grids, j.grid())
+				for i := 0; i < a[1].Length(); i++ {
+					ids = append(ids, a[1].Index(i).Int())
+				}
 			}
 			pos, _ := syn.Position()
 			// gridchain says why each: the engine keeps its place by number,
@@ -421,7 +398,7 @@ func main() {
 		"seedGrid": js.FuncOf(func(_ js.Value, a []js.Value) any {
 			p := derive(cur)
 			p.Seed = uint64(a[0].Int())
-			return toJSON(engine.SeedGrid(p))
+			return gridJS(engine.SeedGrid(p))
 		}),
 		// grooves() lists the groove library; grooveDrums(name, seed) is that
 		// groove written out as SeedGrid writes a mood's, chances drawn from
@@ -541,9 +518,8 @@ func main() {
 			return 0
 		}),
 		"audition": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			var j gridJSON
-			if json.Unmarshal([]byte(a[0].String()), &j) == nil {
-				aud.play(j.grid())
+			if g, ok := gridOf(a[0]); ok {
+				aud.play(g)
 			}
 			return nil
 		}),
@@ -588,7 +564,7 @@ func main() {
 			return string(b)
 		}),
 		"moodBusy": js.FuncOf(func(js.Value, []js.Value) any { c := cur; c.Busy = nil; return derive(c).DrumBusy }),
-		"initial":  toJSON(g0),
+		"initial":  gridJS(g0),
 	}
 	if extraAPI != nil {
 		extraAPI(api)

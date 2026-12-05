@@ -32,6 +32,17 @@ func Theme(v any) (*engine.Theme, error) {
 	return t, nil
 }
 
+// Defined looks past a def to what it defines: for (def title-theme "the
+// title" {...}), as a game's source has a theme, the map. Anything else is
+// handed back as it is.
+func Defined(v any) any {
+	form, ok := v.([]any)
+	if !ok || len(form) < 3 || form[0] != Symbol("def") {
+		return v
+	}
+	return form[len(form)-1]
+}
+
 // ThemeValue is t as Theme reads it.
 func ThemeValue(t *engine.Theme) any {
 	if t == nil {

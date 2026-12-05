@@ -248,8 +248,9 @@ func Write(v any) string {
 	return b.String()
 }
 
-// Pretty is Write, breaking a map or a vector that would pass 80 columns into
-// a line for each of its entries.
+// Pretty is Write, breaking a map, or a vector of maps or vectors, that would
+// pass 80 columns into a line for each of its entries. A vector of plain
+// values stays on its line however long: a lane reads as a row.
 func Pretty(v any) string {
 	var b strings.Builder
 	write(&b, v, 0)
@@ -282,6 +283,9 @@ func write(b *strings.Builder, v any, col int) {
 	case Symbol:
 		b.WriteString(string(t))
 	case []any:
+		if !nested(t) {
+			col = -1
+		}
 		writeSeq(b, col, "[", "]", len(t), func(b *strings.Builder, i, col int) { write(b, t[i], col) })
 	case Pairs:
 		writePairs(b, t, col)
@@ -297,6 +301,17 @@ func write(b *strings.Builder, v any, col int) {
 		// an error can show it, and as a string so that it reads back as one.
 		writeString(b, fmt.Sprint(t))
 	}
+}
+
+// nested is whether a vector holds a map or a vector.
+func nested(vec []any) bool {
+	for _, e := range vec {
+		switch e.(type) {
+		case []any, map[string]any, Pairs:
+			return true
+		}
+	}
+	return false
 }
 
 func writePairs(b *strings.Builder, p Pairs, col int) {

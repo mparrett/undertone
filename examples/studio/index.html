@@ -788,11 +788,17 @@ let loopTimer = 0, loopDeg = -1;
 // The xsofy title theme's lead, a scale degree (1-8) per row or 0 for a rest,
 // four 16-row grids at 67 bpm, a row an eighth note (from xsofy's title
 // theme, round 2). ♪ plays it on the shot being edited, on the bed's scale.
+// A theme's grids are held as undertone/play-theme takes them: a lane a
+// vector of sixteen degrees. deg spells one from its digits.
+const deg = (s) => [...s.padEnd(16, "0")].map(Number);
+// the reader leaves out a lane that is empty: whole fills them in, so that ♫
+// can time a note by its place in the lead
+const whole = (g) => ({ lead: deg(""), bass: deg(""), drums: [], bed: false, ...g });
 let TITLE = [
-  { lead: "5004300010000000", bass: "1000000060000000", drums: [], bed: true },
-  { lead: "5004300020301000", bass: "1000000040000000", drums: [], bed: true },
-  { lead: "8007500060054000", bass: "6000000040000000", drums: ["X...............X..............."], bed: true },
-  { lead: "5004300020001000", bass: "5000000010000000", drums: ["X..............................."], bed: true }];
+  { lead: deg("5004300010000000"), bass: deg("1000000060000000"), drums: [], bed: true },
+  { lead: deg("5004300020301000"), bass: deg("1000000040000000"), drums: [], bed: true },
+  { lead: deg("8007500060054000"), bass: deg("6000000040000000"), drums: ["X...............X..............."], bed: true },
+  { lead: deg("5004300020001000"), bass: deg("5000000010000000"), drums: ["X..............................."], bed: true }];
 const TITLE_ROW_MS = 60000 / 67 / 2;
 const XSOFY_TITLE = TITLE;
 // What ♫ calls the theme and the play button labels it; a link's #theme= or
@@ -807,7 +813,7 @@ const NOTES_ONLY = "the xsofy title's notes (Title, v1) over whatever bed is set
 let themeName = "the xsofy title theme", themeLabel = "xsofy title", themeThen = "generate", themeAlone = false;
 // alone is without the bed however a grid asks for it: by :bed, or by naming its layers in :generated
 const BED = ["drone", "fifth", "pad", "air"];
-const themeJSON = () => JSON.stringify({ grids: themeAlone ? TITLE.map((g) => ({ ...g, bed: false, ...(g.generated ? { generated: g.generated.filter((n) => !BED.includes(n)) } : {}) })) : TITLE, then: themeThen });
+const themeNow = () => ({ grids: themeAlone ? TITLE.map((g) => ({ ...g, bed: false, ...(g.generated ? { generated: g.generated.filter((n) => !BED.includes(n)) } : {}) })) : TITLE, then: themeThen });
 let themeWatch = 0;  // clears ♫'s outline when the theme ends
 let linkedTail = 0;  // stops what a linked theme's button started, once its last notes have rung
 // Whatever is played or chosen while those notes ring is the user's, so the
@@ -839,11 +845,11 @@ function melody(fireFn = fire, btn = $("melody"), again = false) {
     // only the first play turns the bed on: a loop's restart keeps whatever
     // mute or solo the user set meanwhile
     if (!again) audible();
-    const err = U().theme(themeJSON()); if (err) return say(err, true);
+    const err = U().playTheme(themeNow()); if (err) return say(err, true);
     themeWatch = setInterval(() => { if (!U().themePlaying()) end(); }, 250);
     return;
   }
-  [...TITLE.map((g) => g.lead).join("")].forEach((c, i) => { if (c !== "0") melodyTimers.push(setTimeout(() => fireFn(+c - 1), i * TITLE_ROW_MS)); });
+  TITLE.flatMap((g) => g.lead).forEach((d, i) => { if (d) melodyTimers.push(setTimeout(() => fireFn(d - 1), i * TITLE_ROW_MS)); });
   melodyTimers.push(setTimeout(end, TITLE.length * 16 * TITLE_ROW_MS));
 }
 function stopLoop() {
@@ -882,7 +888,7 @@ function fire(d) {
     audible(); themeNote = true;
     // the bass plays only under a theme, so its pad plays a theme's bass note
     const lane = kind === "palette" && track === "bass" ? "bass" : "lead";
-    const err = U().theme(JSON.stringify([{ [lane]: String(d + 1), bed: true }])); if (err) return say(err, true);
+    const err = U().playTheme({ grids: [{ [lane]: [d + 1], bed: true }] }); if (err) return say(err, true);
     flash($("pads").children[d]); return;
   }
   if (!playing) { setPlaying(true); auditionPlaying = true; }
@@ -1569,54 +1575,16 @@ $("guide").addEventListener("toggle", () => { if (!$("guide").open) showGuide(fa
 // [{lead, bass, pulse, drums, bed}], then, mood, level, tension, seed, mute:
 // [layer]}. Only grids is required. It lands in the THEME box.
 let take = null;
-const digits = (s) => [...s].map(Number);
-// A grid's sets of layers, each a list of layer names: who plays, what the
-// arc may level, what memory may vary. The Go side checks the names.
-const SETS = ["generated", "arc", "varies"];
-// The theme as the map undertone/play-theme takes, a grid to a line.
-function themeEDN() {
-  const g1 = (g) => `{:lead [${digits(g.lead.padEnd(16, "0")).join(" ")}]\n          :bass [${digits(g.bass.padEnd(16, "0")).join(" ")}]`
-    + (g.pulse && g.pulse.includes("1") ? `\n          :pulse [${[...g.pulse.padEnd(16, "0")].map((c) => c === "1").join(" ")}]` : "")
-    + (g.drums && g.drums.length ? `\n          :drums [${g.drums.map((d) => JSON.stringify(d)).join(" ")}]` : "")
-    + `\n          :bed ${!!g.bed}` + (g.octave ? ` :octave ${g.octave}` : "")
-    + SETS.map((k) => g[k] ? ` :${k} [${g[k].map((n) => ":" + n).join(" ")}]` : "").join("") + "}";
-  return `{:grids [${TITLE.map(g1).join("\n         ")}]\n :then :${themeThen}}`;
-}
-// Read a theme: the map play-theme takes, a bare vector of grids, or a form
-// that ends in one, so a (def title-theme "…" {…}) pasted from a game's
-// source works. Throws with what is wrong, in the lg binding's words.
-function themeOf(text) {
-  let m = readEDN(text);
-  if (Array.isArray(m) && m.length && !Array.isArray(m[m.length - 1]) && typeof m[m.length - 1] === "object" && m[m.length - 1] && ":grids" in m[m.length - 1]) m = m[m.length - 1];
-  if (Array.isArray(m)) m = { ":grids": m };
-  if (!m || typeof m !== "object" || !Array.isArray(m[":grids"]) || !m[":grids"].length) throw new Error("EDN: a theme is {:grids [{:lead […] :bass […]} …] :then :generate}");
-  const then = kw(m[":then"] ?? ":generate");
-  if (!["generate", "silence", "loop"].includes(then)) throw new Error(`EDN: :then must be :generate, :silence or :loop, got ${m[":then"]}`);
-  const grids = m[":grids"].map((g, n) => {
-    if (!g || typeof g !== "object" || Array.isArray(g)) throw new Error(`EDN: grid ${n} is not a map`);
-    const lane = (k) => {
-      const v = g[k] ?? [];
-      if (!Array.isArray(v) || v.length > 16) throw new Error(`EDN: grid ${n} ${k} must be a vector of at most 16 degrees`);
-      v.forEach((d, i) => { if (!Number.isInteger(d) || d < 0 || d > 8) throw new Error(`EDN: grid ${n} ${k} step ${i} is ${d}, outside 0..8`); });
-      return v.join("").padEnd(16, "0");
-    };
-    const pulse = g[":pulse"] ?? [], drums = g[":drums"] ?? [];
-    if (!Array.isArray(pulse) || pulse.length > 16) throw new Error(`EDN: grid ${n} :pulse must be a vector of at most 16 booleans`);
-    if (!Array.isArray(drums) || drums.length > 3) throw new Error(`EDN: grid ${n} :drums must be a vector of at most 3 lanes`);
-    drums.forEach((d, i) => { if (typeof d !== "string" || d[0] === ":") throw new Error(`EDN: grid ${n} :drums lane ${i} must be a string`); });
-    const octave = g[":octave"] ?? 0;
-    if (![-1, 0, 1].includes(octave)) throw new Error(`EDN: grid ${n} :octave must be -1, 0 or 1`);
-    // as lg reads :bed, where only nil and false are not true
-    const sets = {};
-    for (const k of SETS) {
-      const v = g[":" + k];
-      if (v == null) continue;
-      if (!Array.isArray(v) || v.some((n) => typeof n !== "string")) throw new Error(`EDN: grid ${n} :${k} must be a vector of layer names`);
-      sets[k] = v.map((name) => name.replace(/^:/, ""));
-    }
-    return { lead: lane(":lead"), bass: lane(":bass"), pulse: pulse.map((p) => p != null && p !== false ? "1" : "0").join(""), drums, bed: g[":bed"] != null && g[":bed"] !== false, ...(octave ? { octave } : {}), ...sets };
-  });
-  return { grids, then };
+// The theme as the map undertone/play-theme takes, as the engine writes it.
+const themeEDN = () => U().themeEDN({ grids: TITLE, then: themeThen }).value;
+// Read a theme: the map play-theme takes, or a def of one, so a
+// (def title-theme "…" {…}) pasted from a game's source works. The engine's
+// reader reads it, the one a game's theme goes through. Throws with what is
+// wrong, in its words.
+function themeOf(v) {
+  const r = U().readTheme(v);
+  if (r.error) throw new Error(r.error);
+  return { grids: r.value.grids.map(whole), then: r.value.then };
 }
 // Show the theme: the play button's label, ♫'s tooltip, and the box unless
 // the user is typing in it.
@@ -1635,29 +1603,24 @@ let themeTimer = 0;
 function installTheme() {
   let t;
   try { t = themeOf($("themeedn").value); } catch (e) { return themeSay(e.message, true); }
-  const err = checkTheme(t); if (err) return themeSay(err, true);
   TITLE = t.grids; themeThen = t.then; themeName = "the theme in the THEME box"; themeLabel = "theme";
   $("themehint").textContent = "";
   showTheme(true); themeSay(`${t.grids.length} grid${t.grids.length === 1 ? "" : "s"}, then :${t.then}`);
 }
-// The studio's Go side reads a theme the same way whether it plays it or
-// not, so this is what play would say.
-const checkTheme = (t) => { try { return U().themeCheck(JSON.stringify({ grids: t.grids, then: t.then })); } catch (e) { return String(e); } };
 // Returns whether the theme was taken. note is the line under the play button.
 function openTheme(text, note = "from the link, over the bed it set above; click a layer's name under the meters to mute it") {
   let t;
   try { t = JSON.parse(text); } catch { return say("theme: not JSON", true); }
   // Everything is checked before anything is applied, so a bad link changes nothing.
   if (!t || !Array.isArray(t.grids) || !t.grids.length) return say("theme: no grids", true);
-  const then = t.then ?? "generate";
   if (t.grids.some((g) => !g || typeof g !== "object" || Array.isArray(g))) return say("theme: a grid is not {lead, bass, …}", true);
-  const str = (v) => typeof v === "string" ? v : "";
-  // lanes padded to the grid, as themeOf pads them: ♫ on a shot times its notes by their place in the lane
-  const grids = t.grids.map((g) => ({ lead: str(g.lead).padEnd(16, "0"), bass: str(g.bass).padEnd(16, "0"), pulse: str(g.pulse),
-                                      drums: Array.isArray(g.drums) ? g.drums : [], bed: !!g.bed,
-                                      // the octave and the sets as they came: the check below reads them first, as given
-                                      ...(g.octave ? { octave: g.octave } : {}), ...Object.fromEntries(SETS.filter((k) => g[k]?.length).map((k) => [k, g[k]])) }));
-  const bad = checkTheme({ grids: t.grids, then }) || checkTheme({ grids, then }); if (bad) return say(`theme: ${bad}`, true);
+  // A link writes a lane as digits, which keeps it short: "5004" for
+  // [5 0 0 4], and a pulse as 0s and 1s. Spelled out here, the theme is the
+  // one play-theme takes, and the engine's reader checks it.
+  const spelled = (g) => ({ ...g, ...Object.fromEntries(["lead", "bass"].filter((k) => typeof g[k] === "string").map((k) => [k, [...g[k]].map(Number)])),
+                            ...(typeof g.pulse === "string" ? { pulse: [...g.pulse].map((c) => c === "1") } : {}) });
+  let grids, then;
+  try { ({ grids, then } = themeOf({ grids: t.grids.map(spelled), then: t.then ?? "generate" })); } catch (e) { return say(`theme: ${e.message}`, true); }
   if (t.mood != null && ![...$("mood").options].some((o) => o.value === t.mood)) return say(`theme: no mood ${t.mood}`, true);
   for (const id of ["level", "tension"]) {
     if (t[id] != null && !(typeof t[id] === "number" && t[id] >= +$(id).min && t[id] <= +$(id).max)) return say(`theme: ${id} ${t[id]} is not ${$(id).min} to ${$(id).max}`, true);
@@ -1697,7 +1660,7 @@ function playLinked(again = false) {
     if (!playing) { setPlaying(true); auditionPlaying = true; }
     if (!bedOn) { bedOn = true; bedChips(); auditionBed = true; }
   }
-  const err = U().theme(themeJSON()); if (err) { stopLoop(); return say(err, true); }
+  const err = U().playTheme(themeNow()); if (err) { stopLoop(); return say(err, true); }
   const then = themeThen;  // of the theme now playing: the box may change under it
   themeWatch = setInterval(() => {
     if (U().themePlaying()) return;
@@ -1705,7 +1668,7 @@ function playLinked(again = false) {
     clearInterval(themeWatch); themeWatch = 0; btn.classList.remove("loop");
     // the last notes ring; after a theme that ends in silence, so does the
     // silence for a moment, before the generator is given the bed back
-    linkedTail = setTimeout(() => { linkedTail = 0; U().theme(""); stopAudition(); }, then === "silence" ? 3000 : 1500);
+    linkedTail = setTimeout(() => { linkedTail = 0; U().playTheme(null); stopAudition(); }, then === "silence" ? 3000 : 1500);
   }, 250);
 }
 function openFromHash() {

@@ -91,10 +91,14 @@ func TestPrettyBreaksWhatIsLong(t *testing.T) {
 		th.Grids = append(th.Grids, g)
 	}
 	s := Pretty(ThemeValue(th))
+	// a lane is a row, however long: every line that opens one closes it
 	for _, line := range strings.Split(s, "\n") {
-		if len(line) > prettyWidth && !strings.Contains(line, `"`) {
-			t.Errorf("a line of %d columns:\n%s", len(line), line)
+		if strings.Contains(line, ":pulse [") && !strings.Contains(line, "]") {
+			t.Errorf("a lane broken over lines:\n%s", s)
 		}
+	}
+	if n := strings.Count(s, "\n"); n < 6 {
+		t.Errorf("two grids on %d lines; want a line to a lane:\n%s", n+1, s)
 	}
 	if !strings.Contains(s, "\n :then :loop}") {
 		t.Errorf("the theme's keys are not one to a line:\n%s", s)

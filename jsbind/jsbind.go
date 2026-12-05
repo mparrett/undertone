@@ -120,6 +120,7 @@ func said(err error) any {
 //	reviseTheme(theme, when)  undertone/revise-theme: when is "row", "grid" or "loop"
 //	endTheme(count)           undertone/end-theme: {grids: n}, {bars: n} or {rows: n}
 //	themePlaying()            undertone/theme-playing?
+//	readTheme(theme)          the theme as the reader took it, without playing it: {value} or {error}
 //	readEDN(text)             EDN text as an object: {value} or {error}
 //	themeEDN(theme)           a theme as the EDN text lg takes: {value} or {error}
 func Add(api map[string]any, syn *engine.Synth) {
@@ -181,6 +182,23 @@ func Add(api map[string]any, syn *engine.Synth) {
 			return map[string]any{"error": err.Error()}
 		}
 		return map[string]any{"value": JS(v)}
+	})
+	// A text box and a link both hold a theme to look at before it is played:
+	// this is the reader's own account of it, every lane it wrote spelled out.
+	// The text may be a def from a game's source.
+	api["readTheme"] = js.FuncOf(func(_ js.Value, a []js.Value) any {
+		v, err := arg(a, 0)
+		if err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		t, err := score.Theme(score.Defined(v))
+		if err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		if t == nil {
+			return map[string]any{"error": "a theme is {:grids [{:lead [...] :bass [...]} ...] :then :generate}"}
+		}
+		return map[string]any{"value": JS(score.ThemeValue(t))}
 	})
 	api["themeEDN"] = js.FuncOf(func(_ js.Value, a []js.Value) any {
 		v, err := arg(a, 0)

@@ -73,6 +73,8 @@ var lgSide = map[string]string{
 	"LeadNames":            "go:listing for the studio's pickers; an unknown :lead or :bass errors with the list",
 	"LaneNames":            "go:labels for NoteEvent.Lane; note-events gives lanes as keywords",
 	"LayerNames":           "go:labels for Layers bits; lg names layers as keywords",
+	"LayersNamed":          "go:a format's reader of layer names; lg reads a grid's :generated, :arc and :varies itself",
+	"Grid.Check":           "go:a format's check of a grid's sets; play-theme runs it on every grid",
 
 	// registries
 	"RegisterShot":      "native:register-shot",

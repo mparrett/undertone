@@ -109,3 +109,27 @@ func TestParseReadsAGridsOctave(t *testing.T) {
 		t.Error("an octave of 2 was read without an error")
 	}
 }
+
+// A grid's three sets of layers are lists of layer names, and bed is the four
+// bed layers beside whatever generated names, as from lg.
+func TestParseReadsAGridsSets(t *testing.T) {
+	th, err := Parse(`{"grids":[{"lead":"1","generated":["pad","drums"],"arc":["lead"],"varies":["lead"]},{"lead":"1","bed":true,"generated":["drums"]}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := th.Grids[0]; g.Generated != engine.LayerPad|engine.LayerDrums || g.Arc != engine.LayerLead || g.Varies != engine.LayerLead {
+		t.Errorf("the first grid read as %+v", g)
+	}
+	if g := th.Grids[1]; g.Generated != engine.BedLayers|engine.LayerDrums {
+		t.Errorf("bed beside generated read as %08b", g.Generated)
+	}
+	for _, bad := range []string{
+		`{"grids":[{"lead":"1","generated":["drumz"]}]}`,
+		`{"grids":[{"lead":"1","arc":["pad"]}]}`,
+		`{"grids":[{"lead":"1","varies":"lead"}]}`,
+	} {
+		if _, err := Parse(bad); err == nil {
+			t.Errorf("%s: want an error", bad)
+		}
+	}
+}

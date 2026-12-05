@@ -80,6 +80,13 @@ type gridJSON struct {
 	Pulse []bool   `json:"pulse"`
 	Drums []string `json:"drums"`
 	Bed   bool     `json:"bed"`
+	// Octave and the three sets are engine.Grid's, the sets as layer names:
+	// what undertone/play-theme reads as :octave, :generated, :arc and
+	// :varies. Bed is the four bed layers, beside whatever Generated names.
+	Octave    int      `json:"octave"`
+	Generated []string `json:"generated"`
+	Arc       []string `json:"arc"`
+	Varies    []string `json:"varies"`
 }
 
 type paramsJSON struct {
@@ -111,8 +118,6 @@ type paramsJSON struct {
 	// memory's other knobs: the share of changes that redraw the whole line,
 	// how much a return's lines may change, and the chance a phrase brings a
 	// new chord cycle
-	// ArcLanes lets the arc's sections reach the grid's own lanes
-	ArcLanes  bool     `json:"arcLanes"`
 	ArcLeap   *float64 `json:"arcLeap"`
 	ArcDrift  *float64 `json:"arcDrift"`
 	ArcChurn  *float64 `json:"arcChurn"`
@@ -124,15 +129,21 @@ type paramsJSON struct {
 // derived again point at the same phrasing and memory
 var temperaments = map[string]*engine.Temperament{}
 
-// shaped is the lanes the arc may level in every grid the page sends: all of
-// them or none, by the page's "arc on lanes" button, which sends its settings
-// and then its grids again. Memory may vary the lead of the same grids.
-var shaped engine.Layers
+// layers is the set of the layers named. The page checks the names as it
+// reads them, so one that is no layer's is passed over here, not reported.
+func layers(names []string) engine.Layers {
+	var set engine.Layers
+	for _, n := range names {
+		l, _ := engine.LayersNamed(n)
+		set |= l
+	}
+	return set
+}
 
 func (j gridJSON) grid() engine.Grid {
-	g := engine.Grid{Arc: shaped, Varies: shaped & engine.LayerLead}
+	g := engine.Grid{LeadOctave: j.Octave, Generated: layers(j.Generated), Arc: layers(j.Arc) & engine.GridLanes, Varies: layers(j.Varies) & engine.GridLanes}
 	if j.Bed {
-		g.Generated = engine.BedLayers
+		g.Generated |= engine.BedLayers
 	}
 	copy(g.Lead[:], j.Lead)
 	copy(g.Bass[:], j.Bass)
@@ -247,10 +258,6 @@ func derive(c paramsJSON) engine.Params {
 	// A mood's temperament plays by default; here the arc button says which
 	// parts do, and off is neither.
 	p.NoPhrasing, p.NoMemory = c.Arc == "" || c.Arc == "memory", c.Arc == "" || c.Arc == "phrasing"
-	shaped = 0
-	if c.ArcLanes {
-		shaped = engine.GridLanes
-	}
 	if c.Arc != "" {
 		t := temperaments[mood]
 		if t == nil {

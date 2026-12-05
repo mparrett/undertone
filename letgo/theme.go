@@ -12,7 +12,11 @@ import (
 // {:grids [grid ...] :then :generate|:silence|:loop :bass :reed}, where each
 // grid is
 // {:lead [degrees] :bass [degrees] :pulse [bools] :drums ["X.x." ...] :bed true
-// :octave 1} (:octave moves the lead an octave down, -1, or up, 1),
+// :octave 1} (:octave moves the lead an octave down, -1, or up, 1). Three
+// more keys each take a vector of layer names, as engine.Grid's sets of the
+// same names: :generated, the layers the generator plays (:bed true is
+// shorthand for [:drone :fifth :pad :air], and adds to it); :arc, the lanes
+// the arc may level; and :varies, the lanes memory may vary.
 // :then defaults to :generate, and :bass names the lead instrument the bass
 // lane plays for as long as the theme does (engine.Theme.Bass), absent
 // keeping the palette's. nil or no grids stops a theme. Before
@@ -240,8 +244,24 @@ func grid(v vm.Value) (engine.Grid, error) {
 			g.Drums[i] = string(s)
 		}
 	}
+	for _, set := range []struct {
+		key string
+		dst *engine.Layers
+	}{{"generated", &g.Generated}, {"arc", &g.Arc}, {"varies", &g.Varies}} {
+		if v := at(m, set.key); v != vm.NIL {
+			l, err := layerSet(set.key, v)
+			if err != nil {
+				return g, err
+			}
+			*set.dst = l
+		}
+	}
+	// :bed true is the four bed layers, beside whatever :generated names
 	if vm.IsTruthy(at(m, "bed")) {
-		g.Generated = engine.BedLayers
+		g.Generated |= engine.BedLayers
+	}
+	if err := g.Check(); err != nil {
+		return g, fmt.Errorf(":%w", err)
 	}
 	if o := at(m, "octave"); o != vm.NIL {
 		n, ok := o.(vm.Int)

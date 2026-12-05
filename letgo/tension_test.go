@@ -30,6 +30,7 @@ func TestTensionKeepsTheRulesItWasPortedFrom(t *testing.T) {
 	c, _ := tensionLG(t)
 	for _, tc := range []struct{ name, expr string }{
 		{"a higher target lands at once", `(= 0.8 (tension/envelope 0.1 0.8 0.9))`},
+		{"a target past the ends is held to them", `(= [1.0 0.45] [(tension/envelope 0.1 2.0 0.9) (tension/envelope 0.5 -1.0 0.9)])`},
 		{"a lower target decays one step's worth, not to the target", `(= (* 0.5 0.9) (tension/envelope 0.5 0.0 0.9))`},
 		{"about a 7-step half-life", `(< 0.45 (nth (iterate #(tension/envelope % 0.0 0.9) 1.0) 7) 0.5)`},
 		{"1/32 steps, up", `(= 0.5 (tension/quantize 0.49 32))`},
@@ -121,6 +122,20 @@ func TestTensionDrivesTheMusic(t *testing.T) {
 	want, _ = engine.DeriveMood("rust", 7, 2, 0.5)
 	if got := m.Params(); got.PulseGain != want.PulseGain {
 		t.Errorf("with decay 0.5, one step down from 1 has pulse %v; want %v", got.PulseGain, want.PulseGain)
+	}
+	// what else changed the music is not the driver's to know: the same place
+	// and tension send nothing, until it is asked to send again
+	if _, err := c.Run(`(do (undertone/set-parameters {:pulse-gain 0.123}) (tension/place! {:mood :rust :seed 7 :level 2}))`); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Params().PulseGain; got != 0.123 {
+		t.Fatalf("a repeat of what was sent changed the music: pulse %v", got)
+	}
+	if v, err := c.Run(`(do (tension/restart! {:decay 0.5}) (tension/place! {:mood :rust :seed 7 :level 2}) (tension/step! 1.0) (tension/step! 0.0) (undertone/set-parameters {:pulse-gain 0.123}) (tension/resend!))`); err != nil || v != vm.NIL {
+		t.Fatalf("resend! = %v, %v; want nil", v, err)
+	}
+	if got := m.Params().PulseGain; got != want.PulseGain {
+		t.Errorf("after resend! the pulse is %v; want the place's at 0.5, %v", got, want.PulseGain)
 	}
 	if v, err := c.Run(`(:tension (tension/current))`); err != nil || v != vm.Float(0.5) {
 		t.Errorf("current tension = %v, %v; want 0.5", v, err)

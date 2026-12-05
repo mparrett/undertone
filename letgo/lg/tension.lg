@@ -41,9 +41,11 @@
 
 (defn envelope
   "The next tension: the target if it is higher, else the last one decayed
-  one step."
+  one step. The target is held to 0..1, as the derivation holds tension: one
+  past 1 would otherwise sound no different and take extra steps to fall
+  from."
   [prev target decay]
-  (max (double target) (* (double prev) decay)))
+  (max (min 1.0 (max 0.0 (double target))) (* (double prev) decay)))
 
 (defn quantize
   "t to the nearest of `steps` steps. A falling envelope reaches exactly 0
@@ -56,7 +58,9 @@
   can be seconds away. prev and k are [place tension] as last sent and as
   wanted: the first of a run is urgent, and so are a new place and a rise.
   A fall is relief, which the envelope already spreads over steps, so it
-  waits."
+  waits. The comparison is with what was last sent, which a waiting fall may
+  not have made heard yet: a small rise after one is sent now, and brings
+  that fall with it. That is the rule as ported, kept as it was."
   [prev k]
   (or (nil? prev)
       (not= (first prev) (first k))
@@ -119,6 +123,16 @@
   "Say how tense things are this turn, 0 to 1."
   [target]
   (drive! {:target target}))
+
+(defn resend!
+  "Send the place again now, at the tension so far, whether or not anything
+  moved. The driver sends only what differs from what it last sent, and it
+  cannot know what else changed the music since: a cutscene's own
+  set-parameters, a host that swapped in a new music. Call this after one."
+  []
+  (let [s (assoc @state :sent nil)]
+    (reset! state s)
+    (drive! {})))
 
 (defn restart!
   "Forget the tension, the place and what was sent, as for a new run.

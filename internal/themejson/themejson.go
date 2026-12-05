@@ -19,6 +19,8 @@ type gridJSON struct {
 	Lead, Bass, Pulse string
 	Drums             []string
 	Bed               bool
+	// Octave moves the grid's lead an octave down (-1) or up (1).
+	Octave int
 }
 
 // Parse reads a vector of grids, which hands back to the generator when it
@@ -85,6 +87,10 @@ func Parse(data string) (*engine.Theme, error) {
 		if g.Bed {
 			out.Generated = engine.BedLayers
 		}
+		if g.Octave < -1 || g.Octave > 1 {
+			return nil, fmt.Errorf("grid %d: octave %d is not -1, 0 or 1", i, g.Octave)
+		}
+		out.LeadOctave = g.Octave
 		t.Grids = append(t.Grids, out)
 	}
 	return t, nil

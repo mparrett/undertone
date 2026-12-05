@@ -99,7 +99,7 @@ func motifPattern(m *motifState, p *Params, pat int) ([nTracks][rows]trackRow, [
 	m.reshape(&sp, pat, &l, nil)
 	l.voice(&sp, &pats)
 	for row := range rows {
-		m.arcRow(&sp, row, 0, &pats, &drums)
+		m.arcRow(&sp, row, 0, 0, &pats, &drums)
 	}
 	return pats, drums
 }

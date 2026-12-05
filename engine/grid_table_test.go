@@ -209,3 +209,51 @@ func TestAGridsLeadOctave(t *testing.T) {
 		t.Errorf("the varied lead ran %d..%d, outside the grid's degrees an octave up, %d..%d", lo, hi, base+12, top+12)
 	}
 }
+
+// A section's lift and a grid's octave do not stack past one octave from the
+// lane: a lead written an octave down is not lifted down again, onto the bass
+// lane's notes, though one written in place still takes the lift.
+func TestAGridsOctaveBoundsTheArcsLift(t *testing.T) {
+	tm, ok := TemperamentFor("dungeon")
+	if !ok {
+		t.Fatal("the dungeon has no temperament")
+	}
+	lowest := func(octave int) int {
+		p, _ := DeriveMood("dungeon", 7, 1, 0.3)
+		ph := tm.Phrasing
+		for i := range ph.Shade {
+			ph.Shade[i].Lift = -1
+		}
+		ph.Drop = nil // every section plays the lead, so every one lifts it
+		p.Phrasing, p.NoMemory = &ph, true
+		s := NewSynth(p)
+		g := Grid{Generated: BedLayers, Arc: LayerLead, LeadOctave: octave}
+		for i := 0; i < Steps; i += 2 {
+			g.Lead[i] = 1 + i/2
+		}
+		s.SetGrid(&g)
+		var cursor uint64
+		lo := 999
+		for range 20 {
+			playedRMS(s, float64(rows*s.samplesPerRow)/SampleRate)
+			var evs []NoteEvent
+			evs, cursor, _ = s.NoteEvents(cursor, nil)
+			for _, e := range evs {
+				if e.Kind == NoteOn && e.Layer == 3 {
+					lo = min(lo, e.Note)
+				}
+			}
+		}
+		base, _ := GridBases(p)
+		return lo - base
+	}
+	if lo := lowest(0); lo != -12 {
+		t.Fatalf("written in place, the lead's lowest note is %d from the lane's, want the lift's -12: the test checked nothing", lo)
+	}
+	if lo := lowest(-1); lo != -12 {
+		t.Errorf("written an octave down, the lead's lowest note is %d from the lane's, want -12", lo)
+	}
+	if lo := lowest(1); lo != 0 {
+		t.Errorf("written an octave up and lifted one down, the lead's lowest note is %d from the lane's, want 0", lo)
+	}
+}

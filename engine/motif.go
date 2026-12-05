@@ -931,12 +931,14 @@ func tonicOf(c int8) int8 {
 // arcRow is the arc's hand on a row, once its notes are in place, whoever
 // put them there: a layer the section takes out comes down, the lead takes
 // the section's lift, and a fill is written over the drums. asWritten names
-// layers to leave alone: a grid's own lanes, which play as written.
+// layers to leave alone: a grid's own lanes, which play as written. octave
+// is the register a grid has already put its lead in (Grid.LeadOctave): the
+// lift is taken only as far as one octave from the lane, the two together.
 //
 // A build brings the dropped layers in one by one, last-listed first; a thin
 // takes out the first listed and halves the next; a break leaves only the
 // anchor. From drumsStay tension up the drums stay in whatever the section.
-func (m *motifState) arcRow(p *Params, row int, asWritten Layers, pats *[nTracks][rows]trackRow, drums *[nDrums][rows]drumHit) {
+func (m *motifState) arcRow(p *Params, row int, asWritten Layers, octave int, pats *[nTracks][rows]trackRow, drums *[nDrums][rows]drumHit) {
 	if !m.started {
 		return
 	}
@@ -953,7 +955,12 @@ func (m *motifState) arcRow(p *Params, row int, asWritten Layers, pats *[nTracks
 		}
 		n.gain *= g
 		if tr == trackLead {
-			n.note += 12 * m.to.Lift
+			lift := m.to.Lift
+			if octave != 0 {
+				// two octaves down is the bass lane's notes
+				lift = max(-1, min(octave+lift, 1)) - octave
+			}
+			n.note += 12 * lift
 		}
 	}
 	if asWritten&LayerDrums != 0 {

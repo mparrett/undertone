@@ -67,7 +67,10 @@ type Grid struct {
 	Varies Layers
 	// LeadOctave moves the lead lane an octave down (-1) or up (1) from
 	// where it sits; anything past that is taken as one. A theme can then
-	// answer a phrase in another register, or lift its last grid.
+	// answer a phrase in another register, or lift its last grid. It is the
+	// written lead's: a lead left to the generator is not moved. Where the
+	// arc may level the lead, a section's lift is taken only as far as one
+	// octave from the lane, the two together.
 	LeadOctave int
 }
 
@@ -301,6 +304,7 @@ func (g *Grid) varies(l Layers) bool { return g.Varies&l != 0 && g.writes(l) }
 func (s *Synth) finishRow(pat, row int) {
 	g := s.playingGrid()
 	var asWritten Layers
+	octave := 0
 	// memory's version of a written lead is in the pattern, and what is
 	// playing now has no lead of its own to write over it
 	if (g == nil || !g.writes(LayerLead)) && s.motif.playsWritten {
@@ -309,13 +313,16 @@ func (s *Synth) finishRow(pat, row int) {
 	if g != nil {
 		s.applyGridAt(g, pat, row)
 		asWritten = GridLanes &^ g.Generated &^ g.Arc
+		if g.writes(LayerLead) {
+			octave = g.leadOctave()
+		}
 	}
 	for lane, t := range laneTrack {
 		if s.pats[t][row].note != 0 {
 			s.feel(lane, pat, row)
 		}
 	}
-	s.motif.arcRow(&s.params, row, asWritten, &s.pats, &s.drums)
+	s.motif.arcRow(&s.params, row, asWritten, octave, &s.pats, &s.drums)
 	if g != nil {
 		for _, t := range bedTracks {
 			if g.Generated&trackLayers(t) != 0 {

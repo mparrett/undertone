@@ -94,3 +94,18 @@ func TestParseErrors(t *testing.T) {
 		}
 	}
 }
+
+// A grid's octave is read into its LeadOctave, and one past an octave either
+// way is an error, as it is from lg.
+func TestParseReadsAGridsOctave(t *testing.T) {
+	th, err := Parse(`{"grids":[{"lead":"1"},{"lead":"1","octave":1},{"lead":"1","octave":-1}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gs := th.Grids; gs[0].LeadOctave != 0 || gs[1].LeadOctave != 1 || gs[2].LeadOctave != -1 {
+		t.Errorf("octaves read as %d, %d, %d; want 0, 1, -1", gs[0].LeadOctave, gs[1].LeadOctave, gs[2].LeadOctave)
+	}
+	if _, err := Parse(`{"grids":[{"lead":"1","octave":2}]}`); err == nil {
+		t.Error("an octave of 2 was read without an error")
+	}
+}

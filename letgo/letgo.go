@@ -111,8 +111,9 @@ func (m *Music) Params() engine.Params {
 // when is the boundary the change waits for: :pattern, the next pattern
 // boundary, which nil is too; or :now, heard within a block
 // (engine.AtOnce). The answer is where the change will land, as
-// engine.Landing gives it, or nil while the music is stopped, when it lands
-// as the music starts.
+// engine.Landing gives it, or nil while the music is stopped or still
+// starting (a browser's wait for a gesture), when it lands as the music
+// starts and there is no row yet to name.
 func (m *Music) setParameters(v, when vm.Value) (vm.Value, error) {
 	at, err := paramsWhen(when)
 	if err != nil {

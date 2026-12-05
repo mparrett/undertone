@@ -15,8 +15,10 @@ package engine
 //     boundary a game may be counting to.
 //   - Everything else is one thing or another (the key and scale, the lead,
 //     the palette, the groove, the seed, the fifth's interval, the mutes, the
-//     temperament) and changes once, at the first pattern boundary at or
-//     past half-way.
+//     temperament) and changes once, at the first pattern boundary: where a
+//     change that does not glide would land it. Later in the glide, half-way
+//     say, never comes for a caller that keeps replacing its glide with a
+//     newer one, as a driver following a falling tension does.
 //
 // At the first row past its frames the parameters become the target's
 // exactly, wherever in the pattern that is, as an AtOnce change of them
@@ -60,15 +62,12 @@ func (g *glide) row(s *Synth) {
 		s.setParams(g.finish(s))
 		return
 	}
-	if !g.switched && f >= 0.5 {
+	if !g.switched {
 		g.switched = true
 		// the key a one-shot is pitched against is the target's from here
 		s.cur.Store(g.c)
 	}
-	p := g.from
-	if g.switched {
-		p = g.c.p
-	}
+	p := g.c.p
 	blendChances(&p, &g.from, &g.c.p, f)
 	blendLevels(&p, &g.from, &g.c.p, f)
 	s.setParams(p)

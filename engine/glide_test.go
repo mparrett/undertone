@@ -15,8 +15,8 @@ func glideEnds() (calm, tense Params) {
 
 // A glide moves the levels every row, the chances and the tempo only where
 // a pattern begins, and the settings that are one thing or another once, at
-// the first boundary at or past half-way. When its frames run out the
-// parameters are the target's exactly.
+// the first boundary. When its frames run out the parameters are the
+// target's exactly.
 func TestGlideMovesEachKindOfSettingItsOwnWay(t *testing.T) {
 	calm, tense := glideEnds()
 	s := NewSynth(calm)
@@ -25,7 +25,8 @@ func TestGlideMovesEachKindOfSettingItsOwnWay(t *testing.T) {
 	s.GlideParameters(tense, seconds)
 	total := glideFrames(seconds)
 	var lastPulse float64
-	var sawSwitch, sawHalfOldFifth bool
+	var sawSwitch, sawOldFifth bool
+	var switchedAt, tempoAt int64 // the frames the fifth's interval and the tempo first moved by
 	type boundary struct {
 		pat int
 		bpm float64
@@ -47,14 +48,20 @@ func TestGlideMovesEachKindOfSettingItsOwnWay(t *testing.T) {
 			if s.pat == pat && s.row != 1 {
 				t.Fatalf("at %.2f the tempo moved inside a pattern, at row %d", f, s.row)
 			}
+			if len(tempos) == 0 {
+				tempoAt = s.nframe
+			}
 			tempos = append(tempos, boundary{s.pat, s.params.BPM})
 		}
 		switch s.params.FifthOffset {
 		case calm.FifthOffset:
-			sawHalfOldFifth = sawHalfOldFifth || f >= 0.5
+			if sawSwitch {
+				t.Fatalf("at %.2f the fifth's interval went back to where it began", f)
+			}
+			sawOldFifth = true
 		case tense.FifthOffset:
-			if f < 0.5 {
-				t.Fatalf("the fifth's interval changed at %.2f, before half-way", f)
+			if !sawSwitch {
+				switchedAt = s.nframe
 			}
 			sawSwitch = true
 		default:
@@ -64,8 +71,13 @@ func TestGlideMovesEachKindOfSettingItsOwnWay(t *testing.T) {
 	if !sawSwitch {
 		t.Error("the fifth's interval never changed on the way")
 	}
-	if !sawHalfOldFifth {
-		t.Error("the fifth's interval changed at half-way exactly, which no boundary falls on here: the test saw no wait for one")
+	if !sawOldFifth {
+		t.Error("the fifth's interval changed as the glide began: the test saw no wait for a boundary")
+	}
+	// the tempo moves only at a boundary, so the two moving together is the
+	// fifth's interval changing at the first one
+	if switchedAt != tempoAt {
+		t.Errorf("the fifth's interval changed by frame %d and the tempo first moved by %d; want both at the first pattern boundary", switchedAt, tempoAt)
 	}
 	if len(tempos) < 2 {
 		t.Errorf("the tempo moved %d times over %v s; want a step at each pattern", len(tempos), seconds)
@@ -227,5 +239,25 @@ func TestAGlideToTheSameParametersChangesNothing(t *testing.T) {
 				t.Errorf("%s, theme %v: a glide to the same parameters changed the render", mood, theme != nil)
 			}
 		}
+	}
+}
+
+// A caller that replaces its glide every second, as a driver following a
+// falling tension does, still gets the settings that cannot glide: each
+// lands at the next pattern boundary, whichever glide is running by then.
+func TestGlidesReplacedBeforeTheyEndStillChangeWhatCannotGlide(t *testing.T) {
+	s := NewSynth(DeriveDungeon(7, 2, 1))
+	render(s, 1)
+	calm := DeriveDungeon(7, 2, 0)
+	for i := 1; i <= 20; i++ {
+		// each a little calmer than the last, and none given time to finish
+		s.GlideParameters(DeriveDungeon(7, 2, 1-float64(i)/20), 30)
+		render(s, SampleRate)
+	}
+	if s.glide.c == nil {
+		t.Fatal("no glide is running: the test's glides were long enough to overlap")
+	}
+	if s.params.FifthOffset != calm.FifthOffset {
+		t.Errorf("after twenty seconds of falling glides the fifth's interval is %d; want the calm %d", s.params.FifthOffset, calm.FifthOffset)
 	}
 }

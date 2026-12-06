@@ -703,6 +703,7 @@
   // lanesOnly takes the notes, drums and bed and leaves the settings as they
   // are: in a chain they are the chain's, not each slot's.
   function applyPattern({ settings: kv, lanes: l }, lanesOnly) {
+    clearTraces(); // the generator's marks were another pattern's
     linkHasDrums = !!l.drums;
     drumsChosen = linkHasDrums && l.dc !== "0";
     groove = linkHasDrums && ready && JSON.parse(undertoneGrid.grooves()).includes(l.g) ? l.g : "";
@@ -1385,6 +1386,7 @@
 
   function setPlaying(on) {
     playing = on;
+    if (on) clearTraces(); // what stood since the stop may be of a mood or seed since changed
     // Called straight from the tap: iOS resumes audio only inside a gesture.
     on ? undertoneGrid.play() : undertoneGrid.stop();
     $("play").classList.toggle("on", on);
@@ -1397,6 +1399,7 @@
     if (!ready) return;
     undertoneGrid.restart();
     stripRestart();
+    clearTraces();
     if (!playing && patRun) { patRun = 0; paint(); } // the next play starts the run over; playing, at() says so
   }
   $("restart").onclick = restart;
@@ -1477,8 +1480,11 @@
   // them stands on the lane; the reading and the playhead keep slightly
   // different clocks, so a mark is spared by the pass that set it.
   const TRACE_KEEP = 400; // ms
+  function clearTraces() { for (const c of document.querySelectorAll(".c.gen")) c.classList.remove("gen", "up", "down"); }
   function trace(c, oct) {
     if (!c || (chainSlots.length && heardSlot !== slot)) return; // the grid shown is not the one heard
+    // one note to a step on a lane of notes: the playhead's sweep can miss a row on a long frame
+    if (c.dataset.deg) for (const o of c.parentElement.querySelectorAll(`.c.gen[data-step="${c.dataset.step}"]`)) if (o !== c) o.classList.remove("gen", "up", "down");
     c.classList.add("gen"); c.classList.toggle("up", oct > 0); c.classList.toggle("down", oct < 0);
     c.traced = performance.now();
   }
@@ -1500,13 +1506,17 @@
     const held = behind && (!!painting || ednDirty || document.activeElement === $("patedn") || Date.now() - editedAt < FOLLOW_HOLD);
     if (held !== followHeld) { followHeld = held; $("follow").classList.toggle("held", held); }
     if (behind && !held) pickSlot(heard, true);
-    if (chainSlots.length && heard !== slot) { r = -1; early = []; }
+    if (chainSlots.length && heard !== slot) { if (r >= 0) clearTraces(); r = -1; early = []; }
     if (r !== lastRow) {
       for (const c of document.querySelectorAll(".c.head")) c.classList.remove("head");
       for (const [lane, six] of early) if (six >> 1 === r) light(lane, six);
       early = [];
       if (r >= 0) for (const c of document.querySelectorAll(`.c[data-step="${r}"]`)) c.classList.add("head");
-      if (r >= 0) for (const c of document.querySelectorAll(`.c.gen[data-step="${r}"]`)) if (performance.now() - c.traced > TRACE_KEEP) c.classList.remove("gen", "up", "down");
+      // every row passed since the last frame, not this one alone: a long frame skips rows
+      if (r >= 0) for (let k = lastRow >= 0 && lastRow !== r ? (lastRow + 1) % STEPS : r; ; k = (k + 1) % STEPS) {
+        for (const c of document.querySelectorAll(`.c.gen[data-step="${k}"]`)) if (performance.now() - c.traced > TRACE_KEEP) c.classList.remove("gen", "up", "down");
+        if (k === r) break;
+      }
       lastRow = r;
     }
     requestAnimationFrame(head);

@@ -35,8 +35,9 @@
 //	                 lane is drawn
 //	levels()         [lead, bass, pulse, drums, echo]: each lane's level, dry, as of the last block
 //	                 rendered, then the echo's: what the shared delay returns, all lanes' at once
-//	onsets()         [lead, bass, pulse, drums, struck]: how many notes each lane started since the last call,
-//	                 and struck, the drum sixteenths that sounded, as lane, sixteenth pairs
+//	onsets()         [lead, bass, pulse, drums, struck, played]: how many notes each lane started since the last call,
+//	                 struck, the drum sixteenths that sounded, as lane, sixteenth pairs, and played, the notes
+//	                 struck on lead, bass and pulse, as lane, row, degree, octaves-off-the-rows fours
 //	queued()         milliseconds of audio rendered but not yet heard: how far levels and onsets lead the ear
 //	audition(json)   play a grid once, alone, without touching the pattern: a cell heard before it is placed
 //	key()            the current key and the notes of each lane's rows 1 and 8, as JSON
@@ -291,9 +292,6 @@ var modeNames = map[string]string{
 	"[0 3 5 7 10]":     "minor pentatonic",
 }
 
-// keyJSON describes where the grid's rows land: the key, and the note each
-// lane's rows 1 and 8 play (row 8 is row 1 an octave up in a seven-note
-// scale, and higher in a five-note one).
 // degreeOf is the row of a lane, whose first is base, that note sits on, and
 // how many octaves off it: a generated line is free of the lane's eight
 // rows, so it is drawn on the row of its pitch with the octave beside it.
@@ -309,6 +307,9 @@ func degreeOf(p engine.Params, base, note int) (deg, oct int, ok bool) {
 	return 0, 0, false
 }
 
+// keyJSON describes where the grid's rows land: the key, and the note each
+// lane's rows 1 and 8 play (row 8 is row 1 an octave up in a seven-note
+// scale, and higher in a five-note one).
 func keyJSON(p engine.Params) string {
 	mode, ok := modeNames[fmt.Sprint(p.Scale)]
 	if !ok {

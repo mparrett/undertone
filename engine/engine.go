@@ -1721,7 +1721,7 @@ type Synth struct {
 	leadIn bool
 	graced bool // the next row's graces have played
 
-	// the same per layer (layerlevels.go)
+	// the kernel's meter tap again, per layer (layerlevels.go)
 	layers layerMeter
 
 	// hand-written pattern (grid.go): nil plays the generator alone

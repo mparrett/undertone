@@ -271,7 +271,8 @@ func (x *busStage) run(l, r *float64, b *sends) {
 
 // stroke is how one note is struck, as offsets from the patch as written, so
 // the zero stroke is the patch itself. Whoever starts a note decides it; the
-// voice only plays it.
+// voice only plays it. The music layer's word for the stroke it gives a note
+// is the note's touch (feel.go), and its tests keep that word.
 type stroke struct {
 	bright float64 // brightness - 1: upper partials' level and decay, a lowpass's cutoff
 	ring   float64 // ring - 1: every envelope's decay

@@ -226,7 +226,7 @@ func (s *Synth) applyGridAt(g *Grid, pat, row int) {
 		s.pats[t][row] = trackRow{}
 		// a held drone or pad from before the bed went off, at whatever row
 		// it did: SetGrid promises the next row, not the next pattern
-		s.voices[t].gate = false
+		s.voices[t].release()
 	}
 	// a lane the grid leaves to the generator keeps what the generator drew
 	if g.writes(LayerDrums) {

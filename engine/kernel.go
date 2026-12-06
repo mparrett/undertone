@@ -15,10 +15,13 @@ import (
 // A frame is two steps: Synth.frame runs the music's clocks, which may start
 // notes, and then render plays the frame.
 //
-// The line is not yet clean: a voice still counts a note's length in rows,
-// and the music layer starts a note by reaching for the voice. Each method
-// here, though, is the kernel's alone, and TestKernelLine keeps a music word
-// from being written into one.
+// A note's length is a count of steps, and its caller says when one passes
+// (Voice.tick): the kernel has no row, and so nothing to follow when the
+// tempo moves.
+//
+// The music layer still starts a note by reaching for the voice, and reads
+// what it is sounding. Each method here, though, is the kernel's alone, and
+// TestKernelLine keeps a music word from being written into one.
 type kernel struct {
 	voices  []Voice       // the music's, one per track; which is which is the music layer's to know
 	dvoices [nDrums]Voice // the drum lanes'
@@ -313,8 +316,8 @@ func (t stroke) unit(op, chain int) float64 {
 
 // queued is a note waiting for its voice: the one sounding fades to silence
 // first, and the note starts then, from nothing. gate counts down while it
-// waits, in the same steps a sounding note's does, so a note that waits
-// longer than it would have lasted is dropped. The zero value is no note.
+// waits, in the same steps a sounding note's does (tick), so a note that
+// waits as long as it would have lasted is dropped. The zero value is no note.
 type queued struct {
 	patch Patch
 	note  int
@@ -322,3 +325,27 @@ type queued struct {
 	gate  int
 	seed  uint64
 }
+
+// tick counts one of the caller's steps off the voice's note. A note still
+// waiting counts too, and one that waits as long as it would have lasted is
+// dropped.
+func (v *Voice) tick() {
+	if v.pend.note != 0 {
+		v.pend.gate--
+		if v.pend.gate <= 0 {
+			v.pend = queued{}
+		}
+	}
+	if v.active && v.gate {
+		v.gateLeft--
+		if v.gateLeft <= 0 {
+			v.gate = false
+		}
+	}
+}
+
+// hold has the sounding note last steps more of the caller's steps.
+func (v *Voice) hold(steps int) { v.gateLeft = steps }
+
+// release lets the sounding note go now, to ring out as its patch does.
+func (v *Voice) release() { v.gate = false }

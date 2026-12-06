@@ -934,10 +934,14 @@ function applyBed() {
   // mute is music gain 0, not a layer mute: the bed goes silent but its delay and
   // room still carry the shots, as a game with its music off hears them
   const muted = mutedNow = LAYERS.filter((l) => layerMuted.has(l) || (solo && kind !== "shot" && l !== layer));
-  const err = U().bed(JSON.stringify({
-    mood: $("mood").value, seed: seedText, level: +$("level").value, tension: +$("tension").value,
-    palette: kind === "palette" && (builtin || registered.palette.has(spec.Name)) ? spec.Name : "",
-    lead: kind === "lead" && (builtin || registered.lead.has(spec.Name)) ? spec.Name : "", muted, musicGain: bedOn ? 1 : 0 }));
+  // The bed is a mood derived, with what is being edited laid over it: the
+  // map a game hands undertone/set-parameters.
+  const d = U().deriveSpec($("mood").value, seedText, +$("level").value, +$("tension").value);
+  const over = {
+    ...(kind === "palette" && (builtin || registered.palette.has(spec.Name)) ? { palette: spec.Name } : {}),
+    ...(kind === "lead" && (builtin || registered.lead.has(spec.Name)) ? { lead: spec.Name } : {}), mute: muted };
+  const err = d.error || U().setParameters({ ...d.value, ...over }, "now").error;
+  U().musicGain(bedOn ? 1 : 0);
   if (err) say(err, true);
   padNotes();
 }

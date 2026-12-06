@@ -334,6 +334,11 @@ func Add(api map[string]any, syn *engine.Synth, start engine.Params) *Binding {
 	})
 	api["themePlaying"] = js.FuncOf(func(js.Value, []js.Value) any { return syn.ThemePlaying() })
 	api["readEDN"] = js.FuncOf(func(_ js.Value, a []js.Value) any {
+		// indexing a call with no argument would panic, and a panic in a
+		// callback ends the whole wasm program
+		if len(a) == 0 || a[0].Type() != js.TypeString {
+			return map[string]any{"error": "readEDN takes EDN text"}
+		}
 		v, err := score.Read(a[0].String())
 		if err != nil {
 			return map[string]any{"error": err.Error()}

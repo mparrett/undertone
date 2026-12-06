@@ -280,9 +280,13 @@ func (s MoodSpec) EDN() string {
 func (t *Phrasing) edn(num func(float64) string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, " :phrasing  {:phrase-min %d :phrase-max %d :break-chance %s\n", t.PhraseMin, t.PhraseMax, num(t.BreakChance))
-	drop := make([]string, len(t.Drop))
-	for i, l := range t.Drop {
-		drop[i] = ":" + LayerNames()[bits.TrailingZeros8(uint8(l))]
+	drop := make([]string, 0, len(t.Drop))
+	for _, l := range t.Drop {
+		// an empty entry names no layer and drops nothing; indexing the
+		// names with it would run past their end
+		if l != 0 {
+			drop = append(drop, ":"+LayerNames()[bits.TrailingZeros8(uint8(l))])
+		}
 	}
 	fmt.Fprintf(&b, "             :drop [%s]", strings.Join(drop, " "))
 	var secs []string

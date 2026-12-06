@@ -127,3 +127,18 @@ func TestRoomExports(t *testing.T) {
 		t.Errorf("derived room %+v, want %+v", p.Room, s.Room)
 	}
 }
+
+// A phrasing built in Go may carry an empty entry in its drop list. It drops
+// nothing, and writing the mood out must not fall over it.
+func TestMoodSpecEDNWithAnEmptyDrop(t *testing.T) {
+	s, ok := MoodByName("dungeon")
+	if !ok || s.Phrasing == nil {
+		t.Fatal("the dungeon has no phrasing")
+	}
+	ph := *s.Phrasing
+	ph.Drop = []Layers{LayerLead, 0, LayerPulse}
+	s.Phrasing = &ph
+	if got := s.EDN(); !strings.Contains(got, ":drop [:lead :pulse]") {
+		t.Fatalf("the drop list was written as:\n%s", got)
+	}
+}

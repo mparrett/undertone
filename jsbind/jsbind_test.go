@@ -103,6 +103,8 @@ func TestThemeVerbs(t *testing.T) {
 		`u.endTheme({beats: 2})`:                            "exactly one of",
 		`u.themeEDN({grids: [{lead: [1]}], then: 3}).error`: ":then must be",
 		`u.readEDN("{:a").error`:                            "ends before",
+		`u.readEDN().error`:                                 "takes EDN text",
+		`u.readEDN(3).error`:                                "takes EDN text",
 	} {
 		js.Global().Set("u", u)
 		if got := js.Global().Call("eval", call).String(); !strings.Contains(got, want) {

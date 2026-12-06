@@ -439,10 +439,11 @@ type motifState struct {
 	from, to Shade  // the colour gliding out and the one gliding in
 	glideIn  bool   // this pattern is the section's first: glide over its rows
 	cur      Shade  // the colour last pushed
-	mix      mixShade
 
 	// what the last boundary did to each lane, for MotifTrace
 	lastLead, lastPad string
+	// the arc has just started afresh, and the mix stage has yet to be told
+	restarted bool
 }
 
 // motifRow runs at every row: at a pattern boundary it moves the arc on and
@@ -451,6 +452,12 @@ type motifState struct {
 func (s *Synth) motifRow() {
 	if s.row == 0 {
 		s.motif.advance(&s.params, s.pat, s.writing())
+		if s.motif.restarted {
+			// an arc starting afresh starts from no colour, not from where
+			// the last one's had got to
+			s.motif.restarted = false
+			s.stage = busStage{}
+		}
 		s.motifBuild(s.pat)
 	}
 	s.pushShade(s.row)
@@ -521,79 +528,14 @@ func (s *Synth) pushShade(row int) {
 	grit := clamp(p.Grit+c.Grit, 0, 1)
 	open := clamp(p.Open+c.Open, -1, 1)
 	// the same targets apply() sets, shaded
-	for _, vs := range [][]Voice{s.voices, s.dvoices[:]} {
-		for i := range vs {
-			vs[i].gritTo = grit
-			if !vs[i].active {
-				vs[i].grit = grit
-			}
-		}
-	}
-	for i := range s.voices {
-		s.voices[i].openTo = open
-		if !s.voices[i].active {
-			s.voices[i].open = open
-		}
-	}
+	s.setKnobs(grit, open)
 	room := p.Room
 	room.Size = clamp(room.Size+c.Room, -1, 1)
 	s.verb.setRoom(room)
-	m.mix.darkTo, m.mix.washTo, m.mix.echoTo = clamp(c.Dark, 0, 1), clamp(c.Wash, -1, 1), max(-1, c.Echo)
+	s.setStage(clamp(c.Dark, 0, 1), clamp(c.Wash, -1, 1), max(-1, c.Echo))
 }
 
 func clamp(x, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, x)) }
-
-// mixShade is the mix stage the section colours: a lowpass over the music
-// (Dark), a send of it to the reverb or a cut of the patches' own reverb
-// sends (Wash), and a scale on the delay sends (Echo). With no colour it
-// passes the music through bit for bit, which the reference renders hold it
-// to.
-type mixShade struct {
-	dark, wash, echo       float64
-	darkTo, washTo, echoTo float64
-	a                      float64 // the lowpass coefficient for dark
-	lpL, lpR               float64
-	tick                   int
-}
-
-// mixStep is the share of the way to a target covered every 64 frames: a
-// time constant of about 0.15 s, smoothing the per-row steps pushShade makes.
-const mixStep = 1.0 / 100
-
-func (x *mixShade) run(l, r *float64, b *sends) {
-	if x.tick&63 == 0 {
-		g := func(v *float64, to float64) {
-			*v += (to - *v) * mixStep
-			if math.Abs(to-*v) < 1e-4 {
-				*v = to
-			}
-		}
-		g(&x.dark, x.darkTo)
-		g(&x.wash, x.washTo)
-		g(&x.echo, x.echoTo)
-		if x.dark == 0 {
-			x.a = 1
-		} else {
-			fc := 20000 * math.Exp2(-6*x.dark)
-			x.a = 1 - math.Exp(-2*math.Pi*fc/SampleRate)
-		}
-	}
-	x.tick++
-	if x.a == 1 {
-		// no lowpass: the filter's own sum would round, so pass it as it is
-		x.lpL, x.lpR = *l, *r
-	} else {
-		x.lpL += (*l - x.lpL) * x.a
-		x.lpR += (*r - x.lpR) * x.a
-		*l, *r = x.lpL, x.lpR
-	}
-	if x.wash > 0 {
-		b.verb += (*l + *r) * 0.5 * x.wash
-	} else {
-		b.verb *= 1 + x.wash
-	}
-	b.delay *= 1 + x.echo
-}
 
 // advance moves the arc and the chord cycle on a pattern, at a boundary. w is
 // what is written there: under a theme that loops, a section waits for a pass
@@ -607,7 +549,7 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 	first := !started || wasPhr != phr || wasMem != mem
 	if first {
 		// a host turning phrasing or memory on or off starts the arc afresh
-		*m = motifState{started: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T}
+		*m = motifState{started: true, restarted: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T}
 		m.plan(p, pat, true)
 		m.from, m.to = m.shade(m.sec), m.shade(m.sec)
 	} else {

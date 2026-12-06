@@ -558,6 +558,7 @@
   let MOODS = LINK_MOODS;
   const VOICES = ["kalimba", "bell", "chime", "pluck", "reed", "clang"];
   const NONE = "none"; // the voice that silences a lane: its notes stay on the grid, unheard
+  // (the drums' none is another thing under the same word: it empties the lanes, see pickGroove)
   const $ = (id) => document.getElementById(id);
   const status = $("status");
 
@@ -594,6 +595,7 @@
   // or a link that carries them. Until then a mood change brings its groove.
   let drumsChosen = false;
   // the groove chip that is on: "" is the mood's own, or drums edited since a pick
+  // (or none: with "" here and chosen drums that are empty, paint lights the none chip)
   let groove = "";
 
   // ---- share links: #v1;t=110;m=o;v=kalimba;s=1;bed=1;L=...;B=...;P=hex;D=kick,clap,shaker ----
@@ -819,7 +821,8 @@
     for (const b of document.querySelectorAll("#voices .chip")) b.classList.toggle("on", b.dataset.v === st.voice);
     for (const b of document.querySelectorAll("#basses .chip")) b.classList.toggle("on", b.dataset.v === st.bassVoice);
     // no drums is what the lanes hold, not a groove of its own: empty by a pick of none, by clear, or by hand
-    const picked = drumsChosen && drumStrings().every((d) => !/[^.|]/.test(d)) ? NONE : groove;
+    // A named groove keeps its name: one made of chance steps may draw no hits at some seed.
+    const picked = drumsChosen && !groove && drumStrings().every((d) => !/[^.|]/.test(d)) ? NONE : groove;
     for (const b of document.querySelectorAll("#drumsec .chip")) b.classList.toggle("on", b.dataset.v === picked);
     const [mp, lp, bp, dp] = ["mood", "lead", "bass", "drums"].map((k) => document.querySelector(`.pick.${k} .pickbtn`));
     mp.textContent = st.mood; lp.textContent = st.voice; bp.textContent = st.bassVoice || "pluck"; dp.textContent = picked || "mood's";

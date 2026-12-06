@@ -409,6 +409,32 @@ def layout(browser, url):
         check("no page errors (phone)", not p.errors, p.errors)
 
 
+def bed_strips(browser, url):
+    """The bed's layers each have a strip, drawn while the bed plays and gone with it."""
+    # columns of a strip with anything drawn but the cursor, which is one column of near white
+    drawn = """(name) => { const c = document.querySelector(`.strip[data-bed=${name}]`), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        const cols = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i + 2] > d[i + 1]) cols.add((i / 4) % c.width); return cols.size; }"""
+    shown = "getComputedStyle(document.getElementById('bedlanes')).display"
+    with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
+        check("with the bed on, its strips show", p.js(shown) == "block", p.js(shown))
+        # the rows are sized by what the strips are said to take, so the two must agree
+        took = p.js("(() => { const b = document.getElementById('bedlanes'); return [Math.round(b.getBoundingClientRect().height + parseFloat(getComputedStyle(b).marginBottom)), parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bedh'))]; })()")
+        check("and take the height the rows give up for them", took[0] == took[1], took)
+        p.play()
+        check("playing, the drone's strip fills", p.reaches(f"({drawn})('drone') > 40"), p.js(f"({drawn})('drone')"))
+        row = "Math.round(document.querySelector('#lead .c').getBoundingClientRect().height)"
+        tall = p.js(row)
+        p.pg.click("#bed")
+        check("bed off: the strips are gone", p.js(shown) == "none", p.js(shown))
+        check("and the cells take the room back", p.js(row) >= tall, [tall, p.js(row)])
+        # the cells give up the strips' height, so the page is as tall either way, to a rounding of a row
+        off = p.js("document.documentElement.scrollHeight")
+        p.pg.click("#bed")
+        on = p.js("document.documentElement.scrollHeight")
+        check("bed on again: the page is no taller for the strips", abs(on - off) <= 17, [off, on])
+        check("no page errors (bed strips)", not p.errors, p.errors)
+
+
 def grid_sets(browser, url):
     """A grid's octave and its three sets of layers: the controls, the link and the EDN say the same."""
     opened = link(90, "1000000000000000", "x..|")
@@ -463,7 +489,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

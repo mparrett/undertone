@@ -100,13 +100,15 @@ type Voice struct {
 	// stroke is how the voice's next note is struck. Whoever starts a note
 	// sets it before triggering or retriggering, and a note waiting in pend
 	// is struck with it when it fires. Zero unless set.
-	stroke   stroke
-	touched  bool    // the sounding note has a stroke
-	detune   float64 // the sounding note's, in semitones: added to every osc and string
-	note     int
-	gain     float64
-	gate     bool
-	gateRows int
+	stroke  stroke
+	touched bool    // the sounding note has a stroke
+	detune  float64 // the sounding note's, in semitones: added to every osc and string
+	note    int
+	gain    float64
+	gate    bool
+	// gateLeft is how many of its caller's steps the note is still held
+	// for (tick). What a step is, the caller knows: the sequencer's is a row.
+	gateLeft int
 	units    []ustate
 	active   bool
 	// grit roughens drive, crush and svf. It glides to gritTo, which apply
@@ -122,9 +124,10 @@ type Voice struct {
 	gainTo, gainStep float64
 	pend             queued
 
-	// gateSamples is the one-shot lane's gate clock (sfx.go). Sequencer
-	// voices gate in rows via step(); one-shots are off the grid, so their
-	// gate expires in samples instead. Zero for sequencer voices.
+	// gateSamples is the one-shot lane's gate clock (sfx.go). A sequenced
+	// voice is held for steps its caller counts (tick); one-shots have no
+	// caller counting, so their gate expires in samples instead. Zero for
+	// sequenced voices.
 	gateSamples int
 
 	// line is a Karplus-Strong line the voice was given with the synth
@@ -136,7 +139,7 @@ type Voice struct {
 	lineOut bool
 }
 
-func (v *Voice) trigger(patch Patch, note, gateRows int, gain float64, seed uint64) {
+func (v *Voice) trigger(patch Patch, note, steps int, gain float64, seed uint64) {
 	// A voice retriggered with the patch it is already sounding carries its
 	// phase, level and filter state into the new note and attacks from where
 	// it is. Starting from zero cut a sounding drone to silence in one sample:
@@ -159,7 +162,7 @@ func (v *Voice) trigger(patch Patch, note, gateRows int, gain float64, seed uint
 	}
 	v.pend = queued{}
 	v.gate = true
-	v.gateRows = gateRows
+	v.gateLeft = steps
 	v.active = true
 	if cap(v.units) < len(patch) {
 		v.units = make([]ustate, len(patch))
@@ -393,12 +396,12 @@ func (v *Voice) firePend() {
 // retrigger starts a note on v without a click: a sounding voice fades out
 // first, and the new note fades in. A voice already below -60 dB, such as a
 // release tail, has nothing left to click, so the note starts at once.
-func (v *Voice) retrigger(patch Patch, note, gateRows int, gain float64, seed uint64) {
+func (v *Voice) retrigger(patch Patch, note, steps int, gain float64, seed uint64) {
 	if !v.active || v.level() < 1e-3 {
-		v.trigger(patch, note, gateRows, gain, seed)
+		v.trigger(patch, note, steps, gain, seed)
 		return
 	}
-	v.pend = queued{patch, note, gain, gateRows, seed}
+	v.pend = queued{patch, note, gain, steps, seed}
 	v.glideGain(0)
 }
 
@@ -2262,7 +2265,7 @@ func (s *Synth) revoice(t, pat, row int) {
 			break
 		}
 		if v.active && v.gate && v.note == clampNote(tr.note) && samePatch(v.patch, tr.patch) {
-			v.gateRows = left
+			v.hold(left)
 			if v.gainTo != tr.gain {
 				v.glideGain(tr.gain)
 			}
@@ -2276,7 +2279,7 @@ func (s *Synth) revoice(t, pat, row int) {
 	if waiting {
 		return // nothing to release: the waiting note takes the voice over
 	}
-	v.gate = false
+	v.release()
 }
 
 func (s *Synth) step() {
@@ -2327,18 +2330,7 @@ func (s *Synth) step() {
 		case tr.note != 0:
 			s.strike(t, tr, seed, s.row, s.pat)
 		default:
-			if v.pend.note != 0 {
-				v.pend.gate--
-				if v.pend.gate <= 0 {
-					v.pend = queued{}
-				}
-			}
-			if v.active && v.gate {
-				v.gateRows--
-				if v.gateRows <= 0 {
-					v.gate = false
-				}
-			}
+			v.tick()
 		}
 	}
 	s.row++

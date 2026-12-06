@@ -257,8 +257,8 @@ func (s *Synth) stepDrums() {
 				span = max(1, half-s.flamLead()) // done before the off 16th's grace
 			}
 			s.rat[d].arm(h.onN, span, h.on, s.drumSeed(d)+2<<32)
-		} else if v.active && v.gate {
-			v.gate = false
+		} else {
+			v.release()
 		}
 		s.offLeft[d] = 0
 		if h.off > 0 {

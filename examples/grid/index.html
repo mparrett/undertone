@@ -31,12 +31,12 @@
   #play:disabled { border-color: var(--line); background: var(--panel); color: var(--mut); }
   #play.on { border-color: var(--lead); background: #2a2414; }
   .chip { padding: 2px 7px; font-size: 12px; border-radius: 6px; color: var(--mut); }
-  .toolbar button, .pair button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
+  .toolbar button, .pair button, .lanebar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
   #transport button { padding: 5px 12px; font-size: 14px; }
   /* compact at every width for a mouse; a touch screen gets controls a finger can hit */
   @media (pointer: coarse) {
     #transport button, #play { padding: 8px 12px; font-size: 16px; }
-    .chip, .toolbar button, .pair button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
+    .chip, .toolbar button, .pair button, .lanebar button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
   }
   .chip.on { color: var(--fg); border-color: var(--mut); background: #22222a; }
   label.tempo { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; font-size: 13px; color: var(--mut); }
@@ -94,7 +94,15 @@
   .busy { display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--drum); }
   .busy input { width: 120px; accent-color: var(--drum); }
   .busy span { min-width: 6.5em; font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--fg); } .pick.lead { --lane: var(--lead); } .pick.bass { --lane: var(--bass); } .pick.pulse { --lane: var(--pulse); } .pick.drums { --lane: var(--drum); }
-  .picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin-bottom: 10px; }
+  /* a lane's bar: under its name and strip, over its cells, in the cells' column; folded away with them */
+  .lanebar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 5px 32px; min-height: 24px; }
+  .lanegroup.shut > .lanebar { display: none; }
+  .lanebar .lab { flex-basis: auto; margin: 0 -8px 0 0; }
+  /* who plays the lane: two halves of one control, the half that holds lit in the lane's colour */
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; color: var(--mut); }
+  .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+  .seg button.on { color: var(--lane); border-color: var(--lane); position: relative; background: #22222a; }
   .pick { position: relative; display: flex; align-items: center; gap: 6px; }
   .pick .lab { flex-basis: auto; margin: 0; color: var(--lane); }
   /* a fixed width, so a longer name does not move what follows it */
@@ -108,7 +116,6 @@
             width: max-content; max-width: min(440px, 90vw); padding: 8px; background: var(--bg);
             border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 32px #000c; }
   .pick.open .drawer { display: flex; }
-  .pick.drums .drawer { left: auto; right: 0; } /* the last pick: open toward the column, not off its edge */
   .drawer .chip.on { color: var(--lane); border-color: var(--lane); }
   /* the pattern's slots: a chip per slot; an empty one is dim */
   .pick.slots { --lane: var(--fg); margin-left: 6px; } .pick.slots .pickbtn { width: auto; } .pick.slots .pickbtn::after { margin-left: 8px; }
@@ -249,6 +256,13 @@
   .c.on.head::after { filter: brightness(1.35); }
   .grid.given .c.on::after { opacity: .35; } /* the generator plays this layer: the lane's notes are there, and rest */
   .gens { display: inline-flex; align-items: center; gap: 4px; }
+  /* a note the generator played on a lane handed to it: an outline on the cell of its pitch and step,
+     left until the playhead comes round. A thick top or bottom edge: it sounded octaves above or below the row. */
+  .c.gen { position: relative; }
+  .c.gen::before { content: ""; position: absolute; inset: 1px; border: 2px solid var(--mark); border-radius: 3px; pointer-events: none; }
+  .c.g4.gen::before { left: 7px; }
+  .lead { --mark: var(--lead); } .bass { --mark: var(--bass); } .pulse { --mark: var(--pulse); } .drums { --mark: var(--drum); }
+  .c.gen.up::before { border-top-width: 5px; } .c.gen.down::before { border-bottom-width: 5px; }
   .grid.silent .c.on::after { opacity: .35; } /* the lane's voice is none: its notes are there, and unheard */
   /* a lane's voice just changed: its lit cells flare in the lane's colour and settle, so the eye lands on what will sound different */
   @keyframes voiced { 0%, 20% { filter: brightness(1.6); box-shadow: 0 0 10px 1px var(--glow); } 100% { box-shadow: 0 0 10px 1px transparent; } }
@@ -315,15 +329,10 @@
     /* each readout keeps the width of its longest text ("100%", "-12 dB · game", "100% · mood's"):
        one that changed width would move the slider under the finger */
     label.tension span { min-width: 4ch; } label.listen span, label.busy span { min-width: 13ch; white-space: nowrap; }
-    /* the voices: lead and bass on one row, the drums and their busy on the next. The pulse's
-       chip goes: it offers no choice here, and a third on a row cuts the names short. */
-    .picks { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px 12px; }
-    .pick.lead, .pick.bass { grid-column: span 6; } .pick.drums { grid-column: span 5; } label.busy { grid-column: span 7; } /* the busy's slider needs the wider share */
-    .picks .pick { min-width: 0; } .picks .pickbtn { flex: 1; width: auto; min-width: 0; }
-    .pick.pulse { display: none; }
-    label.busy { min-width: 0; } label.busy input { flex: 1; width: auto; min-width: 0; }
-    /* the drums are first on their row here and the bass last on its: each drawer opens toward the column */
-    .pick.drums .drawer { left: 0; right: auto; } .pick.bass .drawer { left: auto; right: 0; }
+    /* a lane's bar: the voice takes what the switch leaves, and the busy's slider a row of its own */
+    .lanebar { gap: 6px 10px; } .lanebar .pick { flex: 1 1 7em; min-width: 0; } .lanebar .pickbtn { flex: 1; width: auto; min-width: 0; }
+    .lanebar .pick.pulse { display: none; } /* it offers no choice */
+    label.busy { flex: 1 1 100%; min-width: 0; } label.busy input { flex: 1; width: auto; min-width: 0; }
     /* the chain's chip sits mid-row, where its drawer fits from neither edge: it hangs from the pattern's rows instead */
     #pattern { position: relative; } .pick.chain { position: static; }
   }
@@ -334,13 +343,14 @@
      stretched), and a row's height from what is left of its height: 17
      rows of notes and three drum rows (--rows and --drows: fewer while a
      lane is folded away), under --other, the body's padding,
-     the header (three rows: transport, mood and pattern, voices) and the four lane
-     headers (about 322px as measured 2026-11-24, 48px more while the MIX
+     the header (transport, mood and pattern, backing), the four lane headers and
+     the four lanes' bars (49px more than before the bars, as measured 2026-12-06: they
+     took the voices' row and the grid's out of the header; before that about 322px as measured 2026-11-24, 48px more while the MIX
      strip shows, 44px while the ECHO strip does, 72px with both; --bedh more while the bed's strips show). A note cell is never taller than it is wide. Drum cells
      are half a step wide and as tall, square, up to 32px: wider lanes are
      what give them room. */
   @media (min-width: 900px) {
-    :root { --other: 355px; /* 33px of it the backing row */
+    :root { --other: 404px; /* 33px of it the backing row */
             --bedh: 0px; /* the bed's strips: four of 8px, 2px between, 6px under */
             /* --cell16 is a cell with the grid's 16 steps filling the column. The column keeps
                that width whatever is shown in it: with the ghost on, its four steps and their
@@ -363,7 +373,6 @@
     header h1, header #status { margin-bottom: 10px; }
     header #status { order: 3; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     header .toolbar { order: 5; flex-basis: 100%; }
-    header .picks { order: 6; flex-basis: 100%; }
     /* the switches ride the transport's row, at its right end; the toolbar under it is then one row in the column */
     header > .pair { order: 4; margin-bottom: 10px; gap: 18px; }
     label.tempo { flex: none; width: auto; min-width: 0; }
@@ -374,9 +383,9 @@
     .drums .c, .drums .lbl { height: var(--drow); }
     .drums .lbl { font-size: 10px; } /* the other labels' 12px does not fit a half row at the smallest cell */
     .lbl { font-size: 12px; }
-    :root.mix { --other: 403px; }
-    :root.echo { --other: 399px; } /* the ECHO strip, and the air over it */
-    :root.mix.echo { --other: 427px; }
+    :root.mix { --other: 452px; }
+    :root.echo { --other: 448px; } /* the ECHO strip, and the air over it */
+    :root.mix.echo { --other: 476px; }
     /* the EDN box and the help float over the top of the grid rather than
        opening under it, off the bottom of a grid that fits the window; the
        cells the EDN covers are the ones its text spells out. Esc or the
@@ -435,19 +444,6 @@
   <label class="listen" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">vol <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
     <datalist id="listenmarks"><option value="-12"></option></datalist>
   </div>
-  <!-- what this grid says of itself past its notes: a row of its own, so the backing row keeps its line -->
-  <div class="toolbar"><div class="bar"><span class="lab">grid</span>
-    <span class="gens" title="the generator plays this layer in place of the lane written here, whose cells then rest; this grid's :generated, saved in the link"><span class="lab">generator</span><button class="bed" data-gen="lead">lead</button><button class="bed" data-gen="bass" title="the generator has no bass of its own: handed over, the bass lane rests and nothing plays in its place">bass</button><button class="bed" data-gen="pulse">pulse</button><button class="bed" data-gen="drums">drums</button></span>
-    <span class="gens" title="the lead an octave down or up, for this grid alone; this grid's :octave, saved in the link"><span class="lab">octave</span><button class="bed" id="octdown">-1</button><button class="bed" id="octup">+1</button></span></div></div>
-  <!-- each lane's voice: a chip in the lane's colour that drops its choices over the page; a row of their own, to wrap as they need -->
-  <div class="picks">
-    <div class="pick lead"><span class="lab">lead</span><button class="pickbtn" title="the lead's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="voices"></div></div>
-    <div class="pick bass"><span class="lab">bass</span><button class="pickbtn" title="the bass's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="basses"></div></div>
-    <div class="pick pulse"><span class="lab">pulse</span><button class="pickbtn fixed" disabled title="the pulse plays the mood's own pulse sound; there is no choice of it here">mood's</button></div>
-    <div class="pick drums"><span class="lab">drums</span><button class="pickbtn" title="a groove from the library on the drum lanes, in the mood's kit: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="drumsec"></div></div>
-    <label class="busy" title="the chance each dashed drum step plays, each time it comes round; the mood's own unless moved (double-click goes back to it)">busy
-      <input id="busy" type="range" min="0" max="100" step="5"><span id="busyv"></span></label>
-  </div>
   <!-- what is drawn above the notes -->
   <div class="pair">
     <div class="bar"><span class="lab">view</span>
@@ -489,18 +485,27 @@
   <div class="lane" id="echolane"><span>ECHO</span><canvas class="strip echo idle" id="echostrip"></canvas></div>
   <div class="lanegroup">
     <div class="lane of-lead"><span>LEAD</span><canvas class="strip idle" data-lane="lead"></canvas></div>
+    <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
+    <div class="lanebar" style="--lane: var(--lead)"><div class="pick lead"><button class="pickbtn" title="the lead's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="voices"></div></div><span class="lab">play</span><span class="seg" data-gen="lead" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells rest, and what it plays is outlined on them. This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><span class="gens" title="the lead an octave down or up, for this grid alone; this grid's :octave, saved in the link"><span class="lab">octave</span><button class="bed" id="octdown">-1</button><button class="bed" id="octup">+1</button></span></div>
     <div class="grid lead" id="lead"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-bass"><span>BASS</span><canvas class="strip idle" data-lane="bass"></canvas></div>
+    <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
+    <div class="lanebar" style="--lane: var(--bass)"><div class="pick bass"><button class="pickbtn" title="the bass's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="basses"></div></div><span class="lab">play</span><span class="seg" data-gen="bass" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells rest, and what it plays is outlined on them (the generator has no bass of its own, so generated the bass only rests). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span></div>
     <div class="grid bass" id="bass"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-pulse"><span>PULSE</span><canvas class="strip idle" data-lane="pulse"></canvas></div>
+    <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
+    <div class="lanebar" style="--lane: var(--pulse)"><div class="pick pulse"><button class="pickbtn fixed" disabled title="the pulse plays the mood's own pulse sound; there is no choice of it here">mood's</button></div><span class="lab">play</span><span class="seg" data-gen="pulse" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells rest, and what it plays is outlined on them (its pulse follows tension, and is silent at none). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span></div>
     <div class="grid pulse" id="pulse"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-drums"><span>DRUMS</span><canvas class="strip idle" data-lane="drums"></canvas></div>
+    <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
+    <div class="lanebar" style="--lane: var(--drum)"><div class="pick drums"><button class="pickbtn" title="a groove from the library on the drum lanes, in the mood's kit: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="drumsec"></div></div><span class="lab">play</span><span class="seg" data-gen="drums" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells rest, and what it plays is outlined on them (the mood's own groove, which may be empty at rest). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><label class="busy" title="the chance each dashed drum step plays, each time it comes round; the mood's own unless moved (double-click goes back to it)">busy
+      <input id="busy" type="range" min="0" max="100" step="5"><span id="busyv"></span></label></div>
     <div class="grid drums" id="drums"></div>
   </div>
 
@@ -522,7 +527,7 @@
       <li>A bass voice plays at the level of the pluck it replaces.</li>
       <li>Every note echoes 3 steps later, and again every 3, each fainter: an echo can sound like a note of its own.</li>
       <li>With <b>bed</b> on, the mood's drone, fifth and pad play under the grid, and their chord moves each pass (tonic, then VI or iv) while the grid's rows stay on the key's root, so one loop can sound different from pass to pass.</li>
-      <li><b>generator</b> hands a lane's layer to the generator for this grid: its cells dim and rest, and the mood's own lead, pulse or drums play there (it has no bass, so a bass handed over only rests). <b>octave</b> moves this grid's lead an octave down or up. With <b>arc</b> on, <b>arc on lanes</b> lets its sections level the lanes and <b>memory on lead</b> lets memory vary the lead. All four are the grid's own, so they show in its EDN and each slot of a chain keeps its own.</li></ul></div>
+      <li>Each lane has a bar of its own controls over its cells: its voice, and who plays it. <b>generated</b> in place of <b>written</b>: the lane's layer goes to the generator for this grid, its cells dim and rest, and the mood's own lead, pulse or drums play there, outlined on the cells as they sound (it has no bass, so a generated bass only rests; a thick edge on an outline says the note was octaves above or below its row). <b>octave</b> moves this grid's lead an octave down or up. With <b>arc</b> on, <b>arc on lanes</b> lets its sections level the lanes and <b>memory on lead</b> lets memory vary the lead. All four are the grid's own, so they show in its EDN and each slot of a chain keeps its own.</li></ul></div>
     <div><h3>seeing</h3><ul>
       <li>A lane's name (LEAD, BASS, …) folds its cells away and opens them again; its strip stays, and the lanes left open grow into the room.</li>
       <li>Each lane's strip follows the playhead: ticks are note starts, over the lane's level before the echo; the last pass stays dim.</li>
@@ -849,7 +854,11 @@
       bedShown = !!st.bed;
       dispatchEvent(new Event("resize")); // its strips take room from the cells
     }
-    for (const b of document.querySelectorAll("[data-gen]")) b.classList.toggle("on", st.generated.includes(b.dataset.gen));
+    for (const g of document.querySelectorAll("[data-gen]")) {
+      const gen = st.generated.includes(g.dataset.gen);
+      for (const b of g.children) { const on = (b.dataset.who === "generated") === gen; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
+      if (!gen) for (const c of $(g.dataset.gen).querySelectorAll(".c.gen")) c.classList.remove("gen", "up", "down"); // the lane is its own again
+    }
     for (const k of WRITTEN) $(k).classList.toggle("given", st.generated.includes(k));
     $("octdown").classList.toggle("on", st.octave === -1); $("octup").classList.toggle("on", st.octave === 1);
     $("arclanesbtn").classList.toggle("on", st.arc.length > 0); $("variesbtn").classList.toggle("on", st.varies.includes("lead"));
@@ -1285,8 +1294,12 @@
   };
   $("feel").onchange = sendFeel;
   $("bed").onclick = () => { st.bed = !st.bed; Object.assign(st, extras(st)); paint(); pushGrid(); };
-  for (const b of document.querySelectorAll("[data-gen]")) {
-    b.onclick = () => { const n = b.dataset.gen; st.generated = st.generated.includes(n) ? st.generated.filter((x) => x !== n) : named([...st.generated, n], LAYERS); paint(); pushGrid(); };
+  for (const b of document.querySelectorAll("[data-gen] button")) {
+    b.onclick = () => {
+      const n = b.parentElement.dataset.gen, gen = b.dataset.who === "generated";
+      if (gen === st.generated.includes(n)) return;
+      st.generated = gen ? named([...st.generated, n], LAYERS) : st.generated.filter((x) => x !== n); paint(); pushGrid();
+    };
   }
   $("octdown").onclick = () => { st.octave = st.octave === -1 ? 0 : -1; paint(); pushGrid(); };
   $("octup").onclick = () => { st.octave = st.octave === 1 ? 0 : 1; paint(); pushGrid(); };
@@ -1457,6 +1470,21 @@
   };
   function strike(lane, six) {
     if (six >> 1 === lastRow) light(lane, six); else early.push([lane, six]);
+    if (st.generated.includes("drums")) trace($("drums").querySelector(`.c[data-drum="${lane}"][data-i="${six}"]`), 0);
+  }
+  // What the generator plays on a lane handed to it, drawn where it sounded.
+  // A mark stays until the playhead next reaches its step, so a pattern of
+  // them stands on the lane; the reading and the playhead keep slightly
+  // different clocks, so a mark is spared by the pass that set it.
+  const TRACE_KEEP = 400; // ms
+  function trace(c, oct) {
+    if (!c || (chainSlots.length && heardSlot !== slot)) return; // the grid shown is not the one heard
+    c.classList.add("gen"); c.classList.toggle("up", oct > 0); c.classList.toggle("down", oct < 0);
+    c.traced = performance.now();
+  }
+  function played(k, row, deg, oct) {
+    const lane = ["lead", "bass", "pulse"][k];
+    if (st.generated.includes(lane)) trace($(lane).querySelector(`.c[data-deg="${deg}"][data-step="${row}"]`), oct);
   }
   (function head() {
     let [r, heard, run] = ready && playing ? undertoneGrid.at() : [-1, -1, 0];
@@ -1478,6 +1506,7 @@
       for (const [lane, six] of early) if (six >> 1 === r) light(lane, six);
       early = [];
       if (r >= 0) for (const c of document.querySelectorAll(`.c[data-step="${r}"]`)) c.classList.add("head");
+      if (r >= 0) for (const c of document.querySelectorAll(`.c.gen[data-step="${r}"]`)) if (performance.now() - c.traced > TRACE_KEEP) c.classList.remove("gen", "up", "down");
       lastRow = r;
     }
     requestAnimationFrame(head);
@@ -1649,6 +1678,8 @@
           for (let k = 0; k < 4; k++) hits[k] += cur.hit[k];
           const s = cur.gen === gridGen ? cur.hit[4] || [] : [];
           for (let i = 0; i < s.length; i += 2) strike(s[i], s[i + 1]);
+          const n = cur.gen === gridGen ? cur.hit[5] || [] : [];
+          for (let i = 0; i < n.length; i += 4) played(n[i], n[i + 1], n[i + 2], n[i + 3]);
         }
         // a restart lands with a row change near its time, or with none: on the first step already
         const restarting = jumpAt && t >= jumpAt - 50 && (r !== row || t >= jumpAt + 50);

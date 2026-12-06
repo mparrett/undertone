@@ -88,9 +88,10 @@ func TestKernelLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	methods := 0
-	// top is what the file being read declares at its top: in a music file
-	// those are the music's names, and a kernel method there may not use them
-	var top map[*ast.Object]bool
+	// top reports whether id is a name the file being read declares at its
+	// top: in a music file those are the music's names, and a kernel method
+	// there may not use them
+	var top func(id *ast.Ident) bool
 	check := func(n ast.Node, where string) {
 		// a method's own name is in its type's space, not the package's
 		var own *ast.Ident
@@ -102,7 +103,7 @@ func TestKernelLine(t *testing.T) {
 			case *ast.SelectorExpr:
 				// what is reached through a value is that value's business
 				ast.Inspect(n.X, func(n ast.Node) bool {
-					if id, ok := n.(*ast.Ident); ok && (id.Obj == nil || top[id.Obj]) && music[id.Name] {
+					if id, ok := n.(*ast.Ident); ok && (id.Obj == nil || top(id)) && music[id.Name] {
 						t.Errorf("%s: %s uses %s, a music layer's name", fset.Position(id.Pos()), where, id.Name)
 					}
 					return true
@@ -112,7 +113,7 @@ func TestKernelLine(t *testing.T) {
 				// a literal's key is a field of its type, not a name here
 				if _, ok := n.Key.(*ast.Ident); ok {
 					ast.Inspect(n.Value, func(n ast.Node) bool {
-						if id, ok := n.(*ast.Ident); ok && (id.Obj == nil || top[id.Obj]) && music[id.Name] {
+						if id, ok := n.(*ast.Ident); ok && (id.Obj == nil || top(id)) && music[id.Name] {
 							t.Errorf("%s: %s uses %s, a music layer's name", fset.Position(id.Pos()), where, id.Name)
 						}
 						return true
@@ -122,7 +123,7 @@ func TestKernelLine(t *testing.T) {
 			case *ast.Ident:
 				// Obj is set for what the file itself declares: a local or a
 				// parameter, which is no one's name, or a name at its top
-				if n != own && (n.Obj == nil || top[n.Obj]) && music[n.Name] {
+				if n != own && (n.Obj == nil || top(n)) && music[n.Name] {
 					t.Errorf("%s: %s uses %s, a music layer's name", fset.Position(n.Pos()), where, n.Name)
 				}
 			}
@@ -157,12 +158,8 @@ func TestKernelLine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		top = map[*ast.Object]bool{}
-		if !kernelFiles[p] {
-			for _, o := range f.Scope.Objects {
-				top[o] = true
-			}
-		}
+		own := kernelFiles[p]
+		top = func(id *ast.Ident) bool { return !own && f.Scope.Objects[id.Name] == id.Obj }
 		for _, d := range f.Decls {
 			fn, isFunc := d.(*ast.FuncDecl)
 			if kernelFiles[p] {

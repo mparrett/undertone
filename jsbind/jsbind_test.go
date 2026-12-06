@@ -175,3 +175,46 @@ func TestSettingsFromJavaScript(t *testing.T) {
 		t.Error("a mood that is not one derived")
 	}
 }
+
+// A shot registered and fired from JavaScript, as an object and as text; a
+// spec the reader or the engine refuses says why.
+func TestSpecsAndTriggersFromJavaScript(t *testing.T) {
+	p, _ := engine.DeriveMood("forge", 1, 0, 0)
+	syn := engine.NewSynth(p)
+	api := map[string]any{}
+	Add(api, syn, p)
+	u := js.ValueOf(api)
+	// a built-in shot under two new names: its EDN as text, and that text
+	// read into an object
+	base, _ := engine.ShotByName(engine.ShotNames()[0])
+	base.Name = "jsbind-tock"
+	if got := u.Call("registerShot", base.EDN()).String(); got != "" {
+		t.Fatal(got)
+	}
+	obj := u.Call("readEDN", base.EDN()).Get("value")
+	obj.Set("name", "jsbind-tick")
+	if got := u.Call("registerShot", obj).String(); got != "" {
+		t.Fatal(got)
+	}
+	for _, n := range []string{"jsbind-tick", "jsbind-tock"} {
+		if _, ok := engine.ShotByName(n); !ok {
+			t.Errorf("%s was not registered", n)
+		}
+	}
+	for verb, bad := range map[string]string{
+		"registerShot":    `{name: "x", patch: []}`,
+		"registerLead":    `{name: "x", gate: 1.5, patch: []}`,
+		"registerPalette": `{name: "x", bell: "chime"}`,
+		"cut":             `{fade: 3}`,
+	} {
+		if got := u.Call(verb, eval(bad)).String(); got == "" {
+			t.Errorf("%s took %s", verb, bad)
+		}
+	}
+	if got := u.Call("trigger", eval(`[{shot: "jsbind-tick", degree: 2, gain: 0.5, seed: "18446744073709551615"}, {gain: 1}]`)).String(); got != "" {
+		t.Error(got)
+	}
+	if got := u.Call("cut", eval(`{group: "ui", "fade-ms": 10}`)).String(); got != "" {
+		t.Error(got)
+	}
+}

@@ -21,7 +21,7 @@
 //	musicGain(g)             the bed's gain: 0 silences it while shots still feed its delay
 //	                         and room
 //	shot(name, degree, gain) trigger a shot on a degree of the bed's scale
-//	trigger(json)            a take: one shot map or a vector of them, as undertone/trigger
+//	trigger(take)            a take: one shot map or a vector of them, as undertone/trigger
 //	                         reads them: {shot, note | degree (+ octave), gain, pan,
 //	                         delay-ms, seed, group}; returns which were staged, as JSON
 //	cut(group, fadeMs)       stop a group's shots, as undertone/cut; how many waiting were dropped
@@ -43,19 +43,19 @@
 package main
 
 import (
+	"errors"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
 	"math"
-	"strconv"
-	"strings"
 	"sync/atomic"
 	"syscall/js"
 
 	"github.com/mparrett/undertone/engine"
 	"github.com/mparrett/undertone/internal/debugoverlay"
 	"github.com/mparrett/undertone/jsbind"
+	"github.com/mparrett/undertone/score"
 	"github.com/mparrett/undertone/webaudio"
 )
 
@@ -84,84 +84,20 @@ func errString(err error) string {
 	return ""
 }
 
-// seed reads a JSON number or a decimal string. A game's seeds are full 64-bit
-// (a JSON number loses them past 2^53), and lg passes them as int64, so a
-// string may be negative; it is read as int64 and kept as its bits, as
-// undertone/trigger does.
-type seed uint64
-
-func (s *seed) UnmarshalJSON(b []byte) error {
-	t := strings.Trim(string(b), `"`)
-	if t == "" || t == "null" {
-		*s = 0
-		return nil
+// take reads a take: one trigger map or a vector of them, as
+// undertone/trigger takes, through the reader every host shares. The page
+// hands it over as an object, or as the JSON text of one.
+func take(v js.Value) (shots []engine.Shot, err error) {
+	if v.Type() == js.TypeString {
+		// JSON.parse throws on text that is not JSON, which reaches Go as a panic
+		defer func() {
+			if r := recover(); r != nil {
+				shots, err = nil, fmt.Errorf("a take is not JSON: %v", r)
+			}
+		}()
+		v = js.Global().Get("JSON").Call("parse", v.String())
 	}
-	if v, err := strconv.ParseInt(t, 10, 64); err == nil {
-		*s = seed(v)
-		return nil
-	}
-	v, err := strconv.ParseUint(t, 10, 64)
-	if err != nil {
-		return fmt.Errorf("seed %s: want an integer, or one as a decimal string", b)
-	}
-	*s = seed(v)
-	return nil
-}
-
-// shotJSON is one shot of a take, in undertone/trigger's keys. A pointer
-// field is one the take may leave out.
-type shotJSON struct {
-	Shot    string   `json:"shot"`
-	Note    *int     `json:"note"`
-	Degree  *int     `json:"degree"`
-	Octave  int      `json:"octave"`
-	Gain    *float64 `json:"gain"`
-	Pan     *float64 `json:"pan"`
-	DelayMS float64  `json:"delay-ms"`
-	Seed    seed     `json:"seed"`
-	Send    *float64 `json:"send"` // 1 as authored, 0 no send to the delay
-	Verb    *float64 `json:"verb"` // the same for the room
-	Group   string   `json:"group"`
-}
-
-func (j shotJSON) shot() engine.Shot {
-	sh := engine.Shot{Name: j.Shot, Gain: 1, Pan: 0.5, DelayMS: j.DelayMS, Seed: uint64(j.Seed), Octave: j.Octave, Group: j.Group}
-	if j.Gain != nil {
-		sh.Gain = *j.Gain
-	}
-	if j.Pan != nil {
-		sh.Pan = *j.Pan
-	}
-	if j.Send != nil {
-		sh.Dry = 1 - *j.Send
-	}
-	if j.Verb != nil {
-		sh.DryVerb = 1 - *j.Verb
-	}
-	switch {
-	case j.Note != nil:
-		sh.Note, sh.HasNote = *j.Note, true
-	case j.Degree != nil:
-		sh.Degree, sh.HasDegree = *j.Degree, true
-	}
-	return sh
-}
-
-// take reads one shot map or a vector of them.
-func take(data string) ([]engine.Shot, error) {
-	var many []shotJSON
-	if err := json.Unmarshal([]byte(data), &many); err != nil {
-		var one shotJSON
-		if err := json.Unmarshal([]byte(data), &one); err != nil {
-			return nil, err
-		}
-		many = []shotJSON{one}
-	}
-	out := make([]engine.Shot, len(many))
-	for i, j := range many {
-		out[i] = j.shot()
-	}
-	return out, nil
+	return score.Trigger(jsbind.Value(v)), nil
 }
 
 func main() {
@@ -179,7 +115,7 @@ func main() {
 	// render, its measurement and its hash all describe the same thing.
 	// Seconds left out (or 0) mean until silent: pcm and hash below.
 	newTake := func(a []js.Value) (engine.Take, bool) {
-		shots, err := take(a[0].String())
+		shots, err := take(a[0])
 		if err != nil {
 			return engine.Take{}, false
 		}
@@ -297,6 +233,44 @@ func main() {
 			return "[]"
 		}),
 		"get": js.FuncOf(func(_ js.Value, a []js.Value) any { return get(a[0].String(), a[1].String()) }),
+		// readSound reads the EDN of a shot, a lead or a palette, a def of
+		// one too, with the reader a game's goes through: {k, s, name} as
+		// JSON, s as get returns a spec, or {error}.
+		"readSound": js.FuncOf(func(_ js.Value, a []js.Value) any {
+			fail := func(err error) any { return marshal(map[string]string{"error": err.Error()}) }
+			v, err := score.Read(a[0].String())
+			if err != nil {
+				return fail(err)
+			}
+			m, _ := score.Defined(v).(map[string]any)
+			var k, name string
+			var s any
+			switch {
+			case m == nil:
+				return fail(errors.New("expected a map, {:name … }"))
+			case m["gate-ms"] != nil:
+				sh, e := score.Shot(m)
+				k, s, name, err = "shot", sh, sh.Name, e
+			case m["gate"] != nil:
+				l, e := score.Lead(m)
+				k, s, name, err = "lead", l, l.Name, e
+			case m["kit"] != nil || m["drone"] != nil:
+				p, e := score.Palette(m)
+				if m["kit"] == nil {
+					// the page shows a kit's lanes, so the default kit is spelled out
+					for i := range p.Kit {
+						p.Kit[i].Default = true
+					}
+				}
+				k, s, name, err = "palette", p, p.Name, e
+			default:
+				return fail(errors.New("not a shot (:gate-ms), lead (:gate) or palette (:kit)"))
+			}
+			if err != nil {
+				return fail(err)
+			}
+			return marshal(map[string]any{"k": k, "s": s, "name": name})
+		}),
 		"register": js.FuncOf(func(_ js.Value, a []js.Value) any {
 			_, err := spec(a[0].String(), a[1].String(), true)
 			return errString(err)
@@ -367,7 +341,7 @@ func main() {
 		// what a render or a measurement reads
 		"setVolume": js.FuncOf(func(_ js.Value, a []js.Value) any { vol.Set(a[0].Float()); return nil }),
 		"trigger": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			shots, err := take(a[0].String())
+			shots, err := take(a[0])
 			if err != nil {
 				return marshal(map[string]string{"error": err.Error()})
 			}

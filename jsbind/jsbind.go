@@ -159,6 +159,10 @@ func failed(err error) any { return map[string]any{"error": err.Error()} }
 //	                          undertone/derive-spec, the map setParameters takes: mood is a mood's
 //	                          entry or a built-in mood's name, and a seed past 2^53 a decimal
 //	                          string; {value} or {error}
+//	registerShot(spec), registerLead(spec), registerPalette(spec)
+//	                          undertone/register-shot and its two fellows
+//	trigger(shots)            undertone/trigger: one trigger map or a vector of them
+//	cut(map)                  undertone/cut: {group, "fade-ms"}
 //	playTheme(theme)          undertone/play-theme
 //	reviseTheme(theme, when)  undertone/revise-theme: when is "row", "grid" or "loop"
 //	endTheme(count)           undertone/end-theme: {grids: n}, {bars: n} or {rows: n}
@@ -213,6 +217,66 @@ func Add(api map[string]any, syn *engine.Synth, start engine.Params) *Binding {
 		}
 		return map[string]any{"value": JS(derived)}
 	})
+	// a spec is read, then judged by the engine as it is registered
+	register := func(read func(v any) error) js.Func {
+		return js.FuncOf(func(_ js.Value, a []js.Value) any {
+			v, err := arg(a, 0)
+			if err != nil {
+				return err.Error()
+			}
+			return said(read(v))
+		})
+	}
+	api["registerShot"] = register(func(v any) error {
+		s, err := score.Shot(v)
+		if err != nil {
+			return err
+		}
+		return engine.RegisterShot(s)
+	})
+	api["registerLead"] = register(func(v any) error {
+		s, err := score.Lead(v)
+		if err != nil {
+			return err
+		}
+		return engine.RegisterLead(s)
+	})
+	api["registerPalette"] = register(func(v any) error {
+		s, err := score.Palette(v)
+		if err != nil {
+			return err
+		}
+		return engine.RegisterPalette(s)
+	})
+	// A host may have a verb of its own under a name lg has, which answers
+	// with more than lg's does (the studio's trigger says which shots were
+	// staged): it stands.
+	if _, own := api["trigger"]; !own {
+		api["trigger"] = js.FuncOf(func(_ js.Value, a []js.Value) any {
+			v, err := arg(a, 0)
+			if err != nil {
+				return err.Error()
+			}
+			for _, sh := range score.Trigger(v) {
+				syn.TriggerShot(sh)
+			}
+			return ""
+		})
+	}
+	if _, own := api["cut"]; !own {
+		api["cut"] = js.FuncOf(func(_ js.Value, a []js.Value) any {
+			v, err := arg(a, 0)
+			if err != nil {
+				return err.Error()
+			}
+			group, fadeMS, err := score.Cut(v)
+			if err != nil {
+				return err.Error()
+			}
+			syn.Cut(group, fadeMS)
+			return ""
+		})
+	}
 	api["playTheme"] = js.FuncOf(func(_ js.Value, a []js.Value) any {
 		v, err := arg(a, 0)
 		if err != nil {

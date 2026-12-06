@@ -45,3 +45,38 @@ func TestHandBackSoundsTheBedOnThePatternsChord(t *testing.T) {
 		t.Fatal("no seed had the cycle's chord differ from the generator's: the test proves nothing")
 	}
 }
+
+// What a hand-back brings back is the pattern as it was built, not a second
+// build: memory decides a pad by who wrote the lead, and that has changed by
+// the time a theme ends.
+func TestGeneratedIsThePatternAsBuilt(t *testing.T) {
+	for seed := uint64(1); seed <= 12; seed++ {
+		p, _ := DeriveMood("village", seed, 2, 0)
+		s := NewSynth(p)
+		render(s, (3*rows+5)*s.samplesPerRow+77)
+		if !s.motif.started {
+			t.Fatal("the arc is not running")
+		}
+		gen := s.generated(s.pat)
+		for _, tr := range bedTracks {
+			// rows yet to step: finishRow has not put the arc's levels on them
+			for r := s.row; r < rows; r++ {
+				if got, want := gen[tr][r], s.pats[tr][r]; got.note != want.note || got.gateRows != want.gateRows {
+					t.Fatalf("seed %d track %d row %d: generated %+v, playing %+v", seed, tr, r, got, want)
+				}
+			}
+		}
+	}
+}
+
+// A section may close the filters all the way from fully open: its Open is
+// an offset on the mood's, so it keeps its meaning out to 2 either way.
+func TestPhrasingOpenKeepsItsRange(t *testing.T) {
+	p, _ := DeriveMood("dungeon", 1, 0, 1)
+	ph := *p.MoodPhrasing
+	ph.Shade[secBreak].Open = -1.8
+	p.Phrasing = &ph
+	if got := p.sanitized().Phrasing.Shade[secBreak].Open; got != -1.8 {
+		t.Fatalf("an Open of -1.8 was cut to %v", got)
+	}
+}

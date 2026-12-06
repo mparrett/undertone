@@ -1233,7 +1233,7 @@ func (p Params) sanitized() Params {
 		unit(&c.Ease, 0, 1)
 		for i := range c.Shade {
 			s := &c.Shade[i]
-			unit(&s.Open, -1, 1)
+			unit(&s.Open, -2, 2) // an offset on an open of -1..1
 			unit(&s.Grit, -1, 1)
 			unit(&s.Dark, 0, 1)
 			unit(&s.Wash, -1, 1)

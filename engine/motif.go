@@ -435,10 +435,13 @@ type motifState struct {
 	ph Phrasing
 	me Memory
 
-	sp       Params // the params shaded for this pattern
-	from, to Shade  // the colour gliding out and the one gliding in
-	glideIn  bool   // this pattern is the section's first: glide over its rows
-	cur      Shade  // the colour last pushed
+	sp Params // the params shaded for this pattern
+	// the pattern as built, before a grid wrote over it or blanked its bed:
+	// what a mid-pattern hand-back brings back (generated)
+	built    [nTracks][rows]trackRow
+	from, to Shade // the colour gliding out and the one gliding in
+	glideIn  bool  // this pattern is the section's first: glide over its rows
+	cur      Shade // the colour last pushed
 
 	// what the last boundary did to each lane, for MotifTrace
 	lastLead, lastPad string
@@ -476,22 +479,15 @@ func (s *Synth) generatedLead(pat, row int) {
 }
 
 // generated is what the generator plays in pat, as the pattern playing was
-// built: under the arc, on the cycle's chord in the section's colour with
-// memory's lines, and otherwise its own draw. It changes nothing. reshape
-// writes the lines it decides back to memory, and who wrote the lead may
-// have changed since the pattern began (a theme has just ended), so memory
-// is put back as it was: this is a look, not a new statement of the lines.
+// built: under the arc the pattern kept from the build, on the cycle's chord
+// in the section's colour with memory's lines, and otherwise its own draw.
+// Building it again would not do: who wrote the lead may have changed since
+// (a theme has just ended), and memory would decide the pad anew.
 func (s *Synth) generated(pat int) [nTracks][rows]trackRow {
-	m := &s.motif
-	if !m.started {
-		return buildPatterns(s.params, pat)
+	if m := &s.motif; m.started {
+		return m.built
 	}
-	was := *m
-	pats, l := drawPattern(m.sp, pat, m.drawChord())
-	m.reshape(&m.sp, pat, &l, s.variedLead())
-	l.voice(&m.sp, &pats)
-	*m = was
-	return pats
+	return buildPatterns(s.params, pat)
 }
 
 // motifNow redoes the pattern for an AtOnce change mid-pattern. New
@@ -527,6 +523,7 @@ func (s *Synth) motifBuild(pat int) {
 	m.reshape(&m.sp, pat, &l, s.variedLead())
 	m.playsWritten = l.lead.written
 	l.voice(&m.sp, &s.pats)
+	m.built = s.pats
 }
 
 // pushShade sets the voices, the reverb and the mix stage to the section's

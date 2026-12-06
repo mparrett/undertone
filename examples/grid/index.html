@@ -7,7 +7,7 @@
 <style>
   :root {
     --bg: #0d0d10; --panel: #15151a; --line: #26262e; --fg: #d6d1c2; --mut: #8a8576;
-    --lead: #e0b84f; --bass: #5fa8c9; --pulse: #c96a5f; --drum: #9cc46a; --head: #ffffff14;
+    --lead: #e0b84f; --bass: #5fa8c9; --pulse: #c96a5f; --drum: #9cc46a; --back: #a08fd0; --head: #ffffff14;
     /* as wide as the screen allows, up to a size that keeps the whole grid in view */
     --cell: clamp(17px, calc((100vw - 32px - 32px - 3 * 6px) / 16), 28px);
     /* a row's height; on a phone cells are square, on a wide screen rows take the height and cells the width */
@@ -159,6 +159,14 @@
   /* off until the mix button turns it on */
   #mixlane, #echolane { display: none; }
   :root.mix #mixlane, :root.echo #echolane { display: grid; }
+  /* the bed as it plays: a slim strip for each of its layers, level only, shown while the bed is on.
+     What the arc takes out of the bed, and brings back, shows here and nowhere else on the page. */
+  #bedlanes { display: none; margin-bottom: 6px; }
+  :root.bedon #bedlanes { display: block; }
+  #bedlanes .lane { margin: 0; } /* not a lane's own 5px under it: --bedh counts 2px between */
+  #bedlanes .lane + .lane { margin-top: 2px; }
+  #bedlanes .lane span { font-size: 9px; line-height: 8px; }
+  .strip.back { height: 8px; }
   /* the echo: what the shared delay returns, every lane's at once; off until the echo button turns it on */
   .strip.echo { height: 18px; }
   /* the first step of each beat after the first is 6px wider, padded on the left: beat groups */
@@ -198,7 +206,7 @@
     /* the grid and the ghost together sit in the middle, the header moving with them */
     /* the boxes laid over the grid cover its cells and the ghost, moved as the lanes are */
     html.next.edn #ednsec, html.next.help #helpsec { left: calc(32px - 2 * var(--cell) - 6px); right: calc(-2 * var(--cell) - 6px); }
-    html.next .lanegroup, html.next #mixlane, html.next #echolane { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
+    html.next .lanegroup, html.next #mixlane, html.next #echolane, html.next #bedlanes { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
     .ghost .g { padding: 1px; }
     .ghost .g::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--panel); border: 1px dashed var(--line); }
     .lead .ghost .g.on::after { background: var(--lead); border: 1px solid var(--lead); }
@@ -328,18 +336,20 @@
      lane is folded away), under --other, the body's padding,
      the header (three rows: transport, mood and pattern, voices) and the four lane
      headers (about 322px as measured 2026-11-24, 48px more while the MIX
-     strip shows, 44px while the ECHO strip does, 72px with both). A note cell is never taller than it is wide. Drum cells
+     strip shows, 44px while the ECHO strip does, 72px with both; --bedh more while the bed's strips show). A note cell is never taller than it is wide. Drum cells
      are half a step wide and as tall, square, up to 32px: wider lanes are
      what give them room. */
   @media (min-width: 900px) {
     :root { --other: 355px; /* 33px of it the backing row */
+            --bedh: 0px; /* the bed's strips: four of 8px, 2px between, 6px under */
             /* --cell16 is a cell with the grid's 16 steps filling the column. The column keeps
                that width whatever is shown in it: with the ghost on, its four steps and their
                12px gap go inside, and every cell narrows to make the room. */
             --cell16: clamp(22px, calc((100vw - 64px - 32px - 18px) / 16), 56px);
             --cell: var(--cell16);
             --drow: min(calc(var(--cell) / 2), 32px);
-            --row: clamp(20px, min(calc((100dvh - var(--other) - var(--drows, 3) * var(--drow)) / var(--rows, 17)), var(--cell)), 44px); }
+            --row: clamp(20px, min(calc((100dvh - var(--other) - var(--bedh) - var(--drows, 3) * var(--drow)) / var(--rows, 17)), var(--cell)), 44px); }
+    :root.bedon { --bedh: 44px; }
     body { padding: 0 32px 32px; }
     main { max-width: none; }
     /* the bar's background runs edge to edge; its contents line up with the grid's column under it */
@@ -384,7 +394,7 @@
       :root { --cell16: clamp(22px, round(down, calc((100vw - 64px - 32px - 18px) / 16), 2px), 56px);
               --cell: var(--cell16);
               --drow: min(round(down, calc(var(--cell) / 2), 1px), 32px);
-              --row: clamp(20px, round(down, min(calc((100dvh - var(--other) - var(--drows, 3) * var(--drow)) / var(--rows, 17)), var(--cell)), 1px), 44px); }
+              --row: clamp(20px, round(down, min(calc((100dvh - var(--other) - var(--bedh) - var(--drows, 3) * var(--drow)) / var(--rows, 17)), var(--cell)), 1px), 44px); }
     }
   }
 </style>
@@ -468,6 +478,12 @@
     <div id="arclog"></div>
     <div id="arckey"><span class="k build">build</span><span class="k hold">hold</span><span class="k thin">thin</span><span class="k break">break</span><span class="k return">return</span>
       <span class="note">one mark per pattern, newest at the right: the arc's section, a bar where a phrase began, and under it the slot that played</span></div>
+  </div>
+  <div id="bedlanes" title="the bed's layers as they play: the arc takes them out and brings them back">
+    <div class="lane"><span>DRONE</span><canvas class="strip back idle" data-bed="drone"></canvas></div>
+    <div class="lane"><span>FIFTH</span><canvas class="strip back idle" data-bed="fifth"></canvas></div>
+    <div class="lane"><span>PAD</span><canvas class="strip back idle" data-bed="pad"></canvas></div>
+    <div class="lane"><span>AIR</span><canvas class="strip back idle" data-bed="air"></canvas></div>
   </div>
   <div class="lane" id="mixlane"><span>MIX</span><canvas class="strip mix idle" id="mixstrip"></canvas></div>
   <div class="lane" id="echolane"><span>ECHO</span><canvas class="strip echo idle" id="echostrip"></canvas></div>
@@ -828,6 +844,11 @@
     mp.textContent = st.mood; lp.textContent = st.voice; bp.textContent = st.bassVoice || "pluck"; dp.textContent = picked || "mood's";
     $("lead").classList.toggle("silent", st.voice === NONE); $("bass").classList.toggle("silent", st.bassVoice === NONE);
     $("bed").classList.toggle("on", st.bed);
+    // !!: a pattern from before the bed was kept has none, and toggle with undefined flips each time
+    if (document.documentElement.classList.toggle("bedon", !!st.bed) !== bedShown) {
+      bedShown = !!st.bed;
+      dispatchEvent(new Event("resize")); // its strips take room from the cells
+    }
     for (const b of document.querySelectorAll("[data-gen]")) b.classList.toggle("on", st.generated.includes(b.dataset.gen));
     for (const k of WRITTEN) $(k).classList.toggle("given", st.generated.includes(k));
     $("octdown").classList.toggle("on", st.octave === -1); $("octup").classList.toggle("on", st.octave === 1);
@@ -1269,6 +1290,7 @@
   }
   $("octdown").onclick = () => { st.octave = st.octave === -1 ? 0 : -1; paint(); pushGrid(); };
   $("octup").onclick = () => { st.octave = st.octave === 1 ? 0 : 1; paint(); pushGrid(); };
+  let bedShown = false; // whether the bed's strips are on the page, as paint last left them
   // The MIX strip is a way of looking, not part of the pattern: it stays out
   // of the link and is remembered by this browser, where storage allows.
   function showMix(on) {
@@ -1472,6 +1494,13 @@
       const cv = document.querySelector(`.strip[data-lane=${lane}]`);
       return { cv, g: cv.getContext("2d"), color: css.getPropertyValue(lane === "drums" ? "--drum" : "--" + lane).trim() };
     });
+    // the bed's layers, in the order levels() gives them after the echo
+    const B = ["drone", "fifth", "pad", "air"].map((name) => {
+      const cv = document.querySelector(`.strip[data-bed=${name}]`);
+      return { cv, g: cv.getContext("2d"), color: css.getPropertyValue("--back").trim(), bed: true };
+    });
+    let HB = 0;
+    const BED_FLOOR = 0.0005; // under this a layer is its own tail dying away, and the scale stops growing
     const mix = $("mixstrip"), mg = mix.getContext("2d");
     const echoCv = $("echostrip"), eg = echoCv.getContext("2d");
     const E = { color: css.getPropertyValue("--fg").trim() }; // the echo's readings, as a lane's
@@ -1493,13 +1522,13 @@
       xs.push((row[STEPS - 1].getBoundingClientRect().right - box.left) * dpr);
       const was = W;
       W = Math.round(box.width * dpr); H = Math.round(box.height * dpr);
-      HM = -1; HE = -1; // the mix and echo strips take their size when next drawn
-      for (const l of [...L, E]) {
-        if (l.cv) { l.cv.width = W; l.cv.height = H; }
-        if (l === E) { // raw readings, scaled when drawn
+      HM = -1; HE = -1; HB = -1; // the mix, echo and bed strips take their size when next drawn
+      for (const l of [...L, ...B, E]) {
+        if (l.cv && !l.bed) { l.cv.width = W; l.cv.height = H; }
+        if (l === E || l.bed) { // raw readings, scaled when drawn
           const raw = new Float32Array(W);
-          if (was && E.raw) for (let c = 0; c < W; c++) raw[c] = E.raw[Math.min(was - 1, Math.floor(c * was / W))];
-          E.raw = raw;
+          if (was && l.raw) for (let c = 0; c < W; c++) raw[c] = l.raw[Math.min(was - 1, Math.floor(c * was / W))];
+          l.raw = raw;
         }
         const lv = new Float32Array(W), hit = new Uint8Array(W), pass = new Uint32Array(W); // pass 0: never written
         // What was drawn comes along, stretched to the new width: the mix
@@ -1552,6 +1581,21 @@
       mg.globalCompositeOperation = "source-over";
       cursor(mg, x, HM);
     }
+    // The bed's layers, each on its own strip: a level and no ticks, as they
+    // hold more than they strike. The bed sits far under the lanes, so its
+    // strips scale to the loudest reading on any of the four: one scale for
+    // all, so a layer the arc has taken out reads as empty beside the rest.
+    function drawBed(x) {
+      const h = Math.round(B[0].cv.getBoundingClientRect().height * dpr); // 0 while hidden
+      if (h !== HB) { HB = h; for (const l of B) { l.cv.width = W; l.cv.height = h; } }
+      if (!HB) return;
+      let ref = BED_FLOOR;
+      for (const l of B) for (let c = 0; c < W; c++) if (l.pass[c] && l.raw[c] > ref) ref = l.raw[c];
+      for (const l of B) {
+        for (let c = 0; c < W; c++) l.lv[c] = Math.sqrt(l.raw[c] / ref); // the root, as the lanes': air is a small part of the drone
+        l.g.clearRect(0, 0, W, HB); paint(l.g, l, x, HB, 0.25, 0.65, 1); cursor(l.g, x, HB);
+      }
+    }
     // The echo on a strip of its own, drawn as a lane's level is: a bump
     // some steps after a hit is that hit coming back. Echoes are far quieter
     // than the notes they repeat, so the strip scales itself to the loudest
@@ -1584,7 +1628,7 @@
     (function tick(t) {
       const on = ready && playing;
       if (on !== was) {
-        for (const cv of [mix, echoCv, ...L.map((l) => l.cv)]) cv.classList.toggle("idle", !on);
+        for (const cv of [mix, echoCv, ...L.map((l) => l.cv), ...B.map((l) => l.cv)]) cv.classList.toggle("idle", !on);
         if (on && was !== null) {
           // Stop froze the output with its queue, so everything resumes late
           // by the pause: the readings still waiting, and the step under way.
@@ -1623,6 +1667,10 @@
           if (hits[k]) { l.hit[x] = 1; hits[k] = 0; }
           draw(l, x);
         });
+        B.forEach((l, k) => {
+          const v = cur ? cur.lv[5 + k] : 0; // read while hidden too, so the strips are full when shown
+          for (const [a, b, p] of spans) for (let c = a; c <= b; c++) { l.raw[c] = v; l.pass[c] = p || pass; }
+        });
         { const v = cur ? cur.lv[4] : 0;
           for (const [a, b, p] of spans) for (let c = a; c <= b; c++) { E.raw[c] = v; E.hit[c] = 0; E.pass[c] = p || pass; }
           // An arrival: the meter holds a peak and lets it fall, so it rises
@@ -1636,14 +1684,14 @@
             if (v - echoTrough > ECHO_RISE * echoRef && v > ECHO_FLOOR) { E.hit[x] = 1; echoRising = true; echoTrough = v; }
           }
           echoWas = v; }
-        drawMix(x); drawEcho(x);
+        drawMix(x); drawEcho(x); drawBed(x);
         at = x;
       }
       requestAnimationFrame(tick);
     })(0);
     // a new width or zoom moves the columns, and what was drawn no longer lies over them
     const stale = () => Math.round(L[0].cv.getBoundingClientRect().width * (devicePixelRatio || 1)) !== W;
-    addEventListener("resize", () => { if (stale()) { measure(); for (const l of L) draw(l, at); } drawMix(at); drawEcho(at); });
+    addEventListener("resize", () => { if (stale()) { measure(); for (const l of L) draw(l, at); } drawMix(at); drawEcho(at); drawBed(at); });
     // A click on the MIX or ECHO strip wipes what it has drawn, to watch it
     // fill again from the cursor on. The mix is drawn from the lanes' own
     // readings, so its click clears their strips too.

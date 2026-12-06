@@ -484,7 +484,8 @@ func main() {
 			if cur.Bass == voiceNone {
 				l[7] = 0
 			}
-			return []any{l[3], l[7], l[5], l[engine.DrumsLayer], syn.EchoLevel()} // LayerNames order: lead 3, bass 7, pulse 5
+			// LayerNames order: lead 3, bass 7, pulse 5; then the bed's layers, for its strips: drone 0, fifth 1, pad 2, air 4
+			return []any{l[3], l[7], l[5], l[engine.DrumsLayer], syn.EchoLevel(), l[0], l[1], l[2], l[4]}
 		}),
 		"onsets": js.FuncOf(func(js.Value, []js.Value) any {
 			var evs []engine.NoteEvent

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"math"
+	"slices"
 	"sync/atomic"
 )
 
@@ -349,3 +350,213 @@ func (v *Voice) hold(steps int) { v.gateLeft = steps }
 
 // release lets the sounding note go now, to ring out as its patch does.
 func (v *Voice) release() { v.gate = false }
+
+// level is a mixer bus's gain. The caller sets a target from any goroutine;
+// the level glides to it on the synthesis side, so a duck under a big
+// one-shot and the recovery after it do not click. seen is the target being
+// glided to; live is false until the first frame.
+//
+// Before the first frame a Set is the level playback starts at, taken at
+// once, so startup renders as if it were always there. A Glide asked for
+// then runs from that level (start, 1 if nothing was set): a game that sets
+// 0 and then glides up gets its fade-in even when both calls land before
+// the output has rendered anything, as they do when the title screen asks
+// for the fade a moment after music-start.
+type level struct {
+	to         atomic.Pointer[levelTarget]
+	gain, step float64
+	left       int
+	seen       *levelTarget
+	live       bool
+}
+
+// levelTarget is one Set/Glide call on a level; set marks a Set. start is
+// the level a first frame begins at under this target: the last Set's
+// gain, carried along in each target so the pair is read in one load.
+type levelTarget struct {
+	gain, start float64
+	frames      int
+	set         bool
+}
+
+func (b *level) init() {
+	b.seen = &levelTarget{gain: 1, start: 1}
+	b.gain = 1
+	b.to.Store(b.seen)
+}
+
+// set is a Set*Gain: g over levelGlide while playing, and the starting
+// level before the first frame.
+func (b *level) set(g float64) {
+	g = clampLevel(g)
+	b.to.Store(&levelTarget{gain: g, start: g, frames: glideFrames(levelGlide), set: true})
+}
+
+// glide asks for g, clamped to 0..1, over the given seconds, keeping the
+// starting level of the target it replaces. The compare-and-swap keeps a
+// concurrent set's start from being lost.
+func (b *level) glide(g, seconds float64) {
+	t := &levelTarget{gain: clampLevel(g), frames: glideFrames(seconds)}
+	for {
+		old := b.to.Load()
+		t.start = old.start
+		if b.to.CompareAndSwap(old, t) {
+			return
+		}
+	}
+}
+
+func clampLevel(g float64) float64 {
+	if !(g >= 0) { // also catches NaN
+		return 0
+	}
+	return math.Min(g, 1)
+}
+
+func glideFrames(seconds float64) int {
+	if !(seconds >= 0) {
+		seconds = 0
+	}
+	// Round up, so a glide shorter than a frame still takes one rather than
+	// becoming the instant step (frames 0) it exists to avoid. Past a minute
+	// only risks overflowing the frame count.
+	return int(math.Ceil(math.Min(seconds, 60) * SampleRate))
+}
+
+// next advances the level one frame toward the last requested target.
+func (b *level) next() float64 {
+	if t := b.to.Load(); t != b.seen {
+		b.seen = t
+		if !b.live {
+			b.gain = t.start
+		}
+		if t.frames == 0 || (!b.live && t.set) {
+			b.gain, b.left = t.gain, 0
+		} else {
+			b.step, b.left = (t.gain-b.gain)/float64(t.frames), t.frames
+		}
+	}
+	b.live = true
+	if b.left > 0 {
+		b.left--
+		b.gain += b.step
+		if b.left == 0 {
+			b.gain = b.seen.gain // land exactly, so 1 is byte-identical again
+		}
+	}
+	return b.gain
+}
+
+// levelGlide is the Set*Gain glide: short enough to sound like a switch,
+// long enough that a large step does not click.
+const levelGlide = 0.05
+
+// band-edge one-pole coefficients (120/350/1200 Hz) and ~400ms decay
+var mcoef = [3]float64{
+	1 - math.Exp(-2*math.Pi*120/SampleRate),
+	1 - math.Exp(-2*math.Pi*350/SampleRate),
+	1 - math.Exp(-2*math.Pi*1200/SampleRate),
+}
+
+const mdecay = 0.99974
+
+func (s *kernel) meter(l, r float64) {
+	mono := (l + r) / 2
+	for i, c := range mcoef {
+		s.mlp[i] += c * (mono - s.mlp[i])
+	}
+	bands := [4]float64{
+		s.mlp[0],            // sub
+		s.mlp[1] - s.mlp[0], // low-mid
+		s.mlp[2] - s.mlp[1], // mid
+		mono - s.mlp[2],     // high
+	}
+	for i, b := range bands {
+		if b < 0 {
+			b = -b
+		}
+		s.menv[i] = flush(s.menv[i] * mdecay)
+		if b > s.menv[i] {
+			s.menv[i] = b
+		}
+	}
+}
+
+// publishLevels makes the envelopes readable from other goroutines. Read
+// calls it once per buffer, not once per sample: a meter is drawn a few
+// dozen times a second.
+func (s *kernel) publishLevels() {
+	for i := range s.menv {
+		atomic.StoreUint64(&s.mout[i], math.Float64bits(s.menv[i]))
+	}
+}
+
+// Levels returns the per-band envelopes (sub, low-mid, mid, high) as of the
+// end of the last Read. Safe to call from any goroutine.
+func (s *kernel) Levels() [4]float64 {
+	var v [4]float64
+	for i := range v {
+		v[i] = math.Float64frombits(atomic.LoadUint64(&s.mout[i]))
+	}
+	return v
+}
+
+// SetMusicGain scales the music bed (sequencer voices, drums and their delay
+// sends) by g, clamped to 0..1, leaving one-shots at their own level. Playback
+// glides to g over levelGlide; a call before the first frame is the level
+// playback starts at.
+// Safe to call from any goroutine; 1 renders byte-identically to no call at
+// all.
+func (s *kernel) SetMusicGain(g float64) { s.musicLevel.set(g) }
+
+// GlideMusicGain is SetMusicGain over the given seconds: a game ducks the
+// bed under a big one-shot with a short glide and brings it back with a
+// longer one. A later call starts from wherever the last glide had reached;
+// one before the first frame starts from the last SetMusicGain (or 1), so
+// SetMusicGain(0) then a glide up fades the music in from silence.
+func (s *kernel) GlideMusicGain(g, seconds float64) { s.musicLevel.glide(g, seconds) }
+
+// SetSfxGain scales every one-shot, with its reverb and delay sends, by g,
+// clamped to 0..1, leaving the music alone: the game's effects volume, as
+// SetMusicGain is its music volume. Glides and starts like SetMusicGain;
+// 1 renders byte-identically to no call at all.
+func (s *kernel) SetSfxGain(g float64) { s.sfxLevel.set(g) }
+
+// GlideSfxGain is SetSfxGain over the given seconds.
+func (s *kernel) GlideSfxGain(g, seconds float64) { s.sfxLevel.glide(g, seconds) }
+
+// fitDelay keeps the delay three rows long as the tempo changes; set once,
+// it fell off the grid as soon as tension raised the tempo. The ring is first
+// rotated to read from its start, so the echoes due soonest play on without a
+// jump; a shorter line keeps those, and a longer one follows them with
+// silence rather than an old echo. Only a tempo slower than any this synth has
+// played allocates.
+func (s *kernel) fitDelay(n int) {
+	if n == len(s.dl) {
+		return
+	}
+	for _, d := range []*[]float64{&s.dl, &s.dr} {
+		line := *d
+		rotate(line, s.dpos)
+		if n > cap(line) {
+			grown := make([]float64, n)
+			copy(grown, line)
+			*d = grown
+			continue
+		}
+		old := len(line)
+		line = line[:n]
+		if n > old {
+			clear(line[old:])
+		}
+		*d = line
+	}
+	s.dpos = 0
+}
+
+// rotate moves a[k:] to the front of a, in place.
+func rotate(a []float64, k int) {
+	slices.Reverse(a[:k])
+	slices.Reverse(a[k:])
+	slices.Reverse(a)
+}

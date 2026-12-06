@@ -53,7 +53,7 @@ func TestAnObjectAndEDNTextAreTheSameTheme(t *testing.T) {
 
 func TestValueReadsWhatJavaScriptHas(t *testing.T) {
 	got := Value(eval(`{n: 3, f: 0.5, big: 2 ** 60, s: "x", yes: true, none: null, missing: undefined, list: [1, [2]], fn: (a) => a}`))
-	want := map[string]any{"n": int64(3), "f": 0.5, "big": float64(1 << 60), "s": "x", "yes": true, "none": nil, "missing": nil,
+	want := map[string]any{"n": int64(3), "f": 0.5, "big": float64(1 << 60), "s": "x", "yes": true, "none": nil,
 		"list": []any{int64(1), []any{int64(2)}}}
 	m := got.(map[string]any)
 	if _, ok := m["fn"].(score.Symbol); !ok {
@@ -69,7 +69,7 @@ func TestValueReadsWhatJavaScriptHas(t *testing.T) {
 func TestThemeVerbs(t *testing.T) {
 	syn := engine.NewSynth(engine.DeriveDungeon(7, 2, 0))
 	api := map[string]any{}
-	Add(api, syn)
+	Add(api, syn, engine.Params{})
 	u := js.ValueOf(api)
 	// rendering is what lands a theme
 	run := func() { syn.Read(make([]byte, 4*4096)) }
@@ -115,5 +115,63 @@ func TestThemeVerbs(t *testing.T) {
 	}
 	if got := js.Global().Call("eval", `(({then, n}) => JSON.stringify([then, n]))(u.readEDN("{:then :loop :n [1 2.5]}").value)`).String(); got != `["loop",[1,2.5]]` {
 		t.Errorf("readEDN gave %s", got)
+	}
+}
+
+// A mood derived and laid over the settings from JavaScript is the mood the
+// engine derives, with what the map adds on top; and a refused map changes
+// nothing.
+func TestSettingsFromJavaScript(t *testing.T) {
+	want, _ := engine.DeriveMood("forge", 1<<60+7, 2, 0.5)
+	syn := engine.NewSynth(want)
+	api := map[string]any{}
+	b := Add(api, syn, want)
+	var sent []engine.Params
+	b.Send = func(p engine.Params, w score.When) engine.Landing { sent = append(sent, p); return w.Send(syn, p) }
+	u := js.ValueOf(api)
+
+	// the seed is past 2^53, so it goes and comes back as a string
+	d := u.Call("deriveSpec", "forge", "1152921504606846983", 2, 0.5)
+	if e := d.Get("error"); !e.IsUndefined() {
+		t.Fatal(e.String())
+	}
+	if got := d.Get("value").Get("seed"); got.Type() != js.TypeString || got.String() != "1152921504606846983" {
+		t.Errorf("the seed came back %v", got)
+	}
+	if r := u.Call("setParameters", d.Get("value"), "now"); !r.Get("error").IsUndefined() {
+		t.Fatal(r.Get("error").String())
+	}
+	got := b.Params
+	if got.Seed != want.Seed || got.BPM != want.BPM || got.LeadName != want.LeadName || got.Root != want.Root ||
+		!reflect.DeepEqual(got.Scale, want.Scale) || !reflect.DeepEqual(got.Palette, want.Palette) ||
+		!reflect.DeepEqual(got.MoodPhrasing, want.MoodPhrasing) || !reflect.DeepEqual(got.MoodMemory, want.MoodMemory) {
+		t.Errorf("derived and set from JavaScript\n %+v\nthe engine's own\n %+v", got, want)
+	}
+
+	// a partial map over it, as an object and as text; a glide
+	u.Call("setParameters", eval(`{bpm: 90, mute: ["drums"], lead: undefined}`))
+	u.Call("setParameters", `{:feel 0.5 :bass :reed}`, eval(`{over: 2}`))
+	if p := b.Params; p.BPM != 90 || p.Mute != engine.LayerDrums || p.Feel != 0.5 || p.LeadName != want.LeadName {
+		t.Errorf("after two partial maps: bpm %v mute %v feel %v lead %q", p.BPM, p.Mute, p.Feel, p.LeadName)
+	}
+	if len(sent) != 3 {
+		t.Errorf("%d sends; want 3", len(sent))
+	}
+	for _, bad := range []string{`{mute: ["drumz"]}`, `{palette: "nowhere"}`} {
+		if r := u.Call("setParameters", eval(bad)); r.Get("error").IsUndefined() {
+			t.Errorf("%s was taken", bad)
+		}
+	}
+	if r := u.Call("setParameters", eval(`{}`), "soon"); r.Get("error").IsUndefined() {
+		t.Error(`a when of "soon" was taken`)
+	}
+	if len(sent) != 3 || b.Params.BPM != 90 {
+		t.Error("a refused map changed the settings")
+	}
+	if r := u.Call("deriveSpec", "forge", eval("2 ** 60"), 0, 0); r.Get("error").IsUndefined() {
+		t.Error("a seed past 2^53 was taken as a number, already rounded")
+	}
+	if r := u.Call("deriveSpec", "nowhere", 1, 0, 0); r.Get("error").IsUndefined() {
+		t.Error("a mood that is not one derived")
 	}
 }

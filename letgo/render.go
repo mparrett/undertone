@@ -10,6 +10,7 @@ import (
 	"github.com/nooga/let-go/pkg/vm"
 
 	"github.com/mparrett/undertone/engine"
+	"github.com/mparrett/undertone/score"
 )
 
 // step is one call in a render script, applied once frame frames have been
@@ -139,15 +140,15 @@ func parseScript(v vm.Value, p engine.Params, seconds float64) ([]step, error) {
 			if !ok {
 				return nil, fmt.Errorf("step %d: :set-parameters takes a map, or [map when]", i)
 			}
-			at, err := paramsWhen(when)
+			at, err := score.SettingsWhen(plain(when))
 			if err != nil {
 				return nil, fmt.Errorf("step %d: %w", i, err)
 			}
-			if err := mergeParams(&p, lgm); err != nil {
+			if err := score.Settings(&p, plain(lgm)); err != nil {
 				return nil, fmt.Errorf("step %d: %w", i, err)
 			}
 			q := p
-			apply = func(s *engine.Synth) { at.send(s, q) }
+			apply = func(s *engine.Synth) { at.Send(s, q) }
 		case "play-theme":
 			th, err := theme(arg)
 			if err != nil {

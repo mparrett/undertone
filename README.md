@@ -530,16 +530,22 @@ theme file holds, what a page's text box holds, and the object a page passes.
 
 A grid and a theme are each described once, in a table of keys that the reader
 and the writer both walk, and a key that is not in it is an error from every
-host. As of 2026-12-05 a theme is what goes through it; a host's settings, its
-own shots, leads, palettes and moods, and a shot fired are still read by each
-host for itself.
+host. As of 2026-12-05 a theme, the settings (the map `undertone/set-parameters`
+takes, and when it lands) and a mood's entry go through it; a host's own shots,
+leads and palettes, and a shot fired, are still read by each host for itself.
+The grid page keeps its own settings: half of them are its arc dials, which
+the map has no keys for.
 
 `jsbind` is the engine's binding for JavaScript, as `letgo` is lg's: the same
 verbs in camel case, taking the same shapes, or the EDN text as a string. So
-far a theme's: `playTheme(theme)`, `reviseTheme(theme, when)`,
+far the settings', `setParameters(map, when)` and `deriveSpec(mood, seed, level,
+tension)`, and a theme's: `playTheme(theme)`, `reviseTheme(theme, when)`,
 `endTheme(count)`, `themePlaying()`, and beside them `readTheme`, `themeEDN`
-and `readEDN`. A verb answers `""`, or why not. `jsbind.Add(api, synth)` adds
-them to a page's object of functions; the studio and the grid page use them.
+and `readEDN`. A theme's verbs answer `""`, or why not; one that has something
+to hand back answers `{value}` or `{error}`. A seed past 2^53 goes each way as
+a decimal string, since a JavaScript number cannot hold one.
+`jsbind.Add(api, synth)` adds them to a page's object of functions; the studio
+and the grid page use them.
 
 ## In the browser
 

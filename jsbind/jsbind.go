@@ -14,6 +14,9 @@
 package jsbind
 
 import (
+	"errors"
+	"strconv"
+	"strings"
 	"syscall/js"
 
 	"github.com/mparrett/undertone/engine"
@@ -47,7 +50,11 @@ func Value(v js.Value) any {
 		out := make(map[string]any, keys.Length())
 		for i := 0; i < keys.Length(); i++ {
 			k := keys.Index(i).String()
-			out[k] = Value(v.Get(k))
+			// a key that is undefined is one left out, as JavaScript reads
+			// it: null is how a page says nothing on purpose
+			if e := v.Get(k); e.Type() != js.TypeUndefined {
+				out[k] = Value(e)
+			}
 		}
 		return out
 	case js.TypeUndefined, js.TypeNull:
@@ -84,6 +91,11 @@ func JS(v any) any {
 	case score.Symbol:
 		return string(t)
 	case int64:
+		// a seed is 64 bits and a number here loses one past 2^53: such a
+		// one goes as a decimal string, which the reader takes back
+		if t <= -1<<53 || t >= 1<<53 {
+			return strconv.FormatInt(t, 10)
+		}
 		return float64(t)
 	}
 	return v
@@ -113,9 +125,40 @@ func said(err error) any {
 	return ""
 }
 
+// Binding is the settings as they stand, which each setParameters is laid
+// over, and where they are sent.
+type Binding struct {
+	Params engine.Params
+	// Send sends the settings on. Nil sends them to the synth as they are; a
+	// host with more than one synth, or with settings of its own that the
+	// map has no key for, sends them itself.
+	Send func(p engine.Params, w score.When) engine.Landing
+}
+
+// named is a verb's argument that is a name or a map: a string is the name
+// itself, as "now" or ":now", unless it opens a map, when it is EDN text.
+func named(a []js.Value, i int) (any, error) {
+	if i >= len(a) {
+		return nil, nil
+	}
+	if a[i].Type() == js.TypeString && !strings.HasPrefix(strings.TrimSpace(a[i].String()), "{") {
+		return score.Keyword(strings.TrimPrefix(a[i].String(), ":")), nil
+	}
+	return Arg(a[i])
+}
+
+func failed(err error) any { return map[string]any{"error": err.Error()} }
+
 // Add adds the binding's verbs to api, a page's or a game's object of
-// functions, acting on syn. What is here so far is a theme's verbs.
+// functions, acting on syn. start is the settings syn began with, which the
+// first setParameters is laid over.
 //
+//	setParameters(map, when)  undertone/set-parameters: when is "pattern" (as none is), "now" or
+//	                          {over: seconds}; {value: where it lands} or {error}
+//	deriveSpec(mood, seed, level, tension)
+//	                          undertone/derive-spec, the map setParameters takes: mood is a mood's
+//	                          entry or a built-in mood's name, and a seed past 2^53 a decimal
+//	                          string; {value} or {error}
 //	playTheme(theme)          undertone/play-theme
 //	reviseTheme(theme, when)  undertone/revise-theme: when is "row", "grid" or "loop"
 //	endTheme(count)           undertone/end-theme: {grids: n}, {bars: n} or {rows: n}
@@ -123,7 +166,53 @@ func said(err error) any {
 //	readTheme(theme)          the theme as the reader took it, without playing it: {value} or {error}
 //	readEDN(text)             EDN text as an object: {value} or {error}
 //	themeEDN(theme)           a theme as the EDN text lg takes: {value} or {error}
-func Add(api map[string]any, syn *engine.Synth) {
+func Add(api map[string]any, syn *engine.Synth, start engine.Params) *Binding {
+	b := &Binding{Params: start}
+	api["setParameters"] = js.FuncOf(func(_ js.Value, a []js.Value) any {
+		v, err := arg(a, 0)
+		if err != nil {
+			return failed(err)
+		}
+		at, err := named(a, 1)
+		if err != nil {
+			return failed(err)
+		}
+		w, err := score.SettingsWhen(at)
+		if err != nil {
+			return failed(err)
+		}
+		// laid over a copy, so a map that is refused leaves nothing behind
+		p := b.Params
+		if err := score.Settings(&p, v); err != nil {
+			return failed(err)
+		}
+		b.Params = p
+		send := b.Send
+		if send == nil {
+			send = func(p engine.Params, w score.When) engine.Landing { return w.Send(syn, p) }
+		}
+		return map[string]any{"value": JS(score.LandingValue(send(p, w)))}
+	})
+	api["deriveSpec"] = js.FuncOf(func(_ js.Value, a []js.Value) any {
+		if len(a) != 4 {
+			return failed(errors.New("deriveSpec takes a mood, a seed, a level and a tension"))
+		}
+		mood, err := named(a, 0)
+		if err != nil {
+			return failed(err)
+		}
+		// a seed as a string is the number, not text to read
+		seed, ok := score.Seed(Value(a[1]))
+		level, ok2 := Value(a[2]).(int64)
+		if !ok || !ok2 || a[3].Type() != js.TypeNumber {
+			return failed(errors.New("deriveSpec wants an integer seed and level, and a number for tension; a seed past 2^53 goes as a decimal string"))
+		}
+		derived, err := score.DeriveSpec(mood, seed, int(level), a[3].Float())
+		if err != nil {
+			return failed(err)
+		}
+		return map[string]any{"value": JS(derived)}
+	})
 	api["playTheme"] = js.FuncOf(func(_ js.Value, a []js.Value) any {
 		v, err := arg(a, 0)
 		if err != nil {
@@ -213,4 +302,5 @@ func Add(api map[string]any, syn *engine.Synth) {
 		}
 		return map[string]any{"value": score.Pretty(score.ThemeValue(t))}
 	})
+	return b
 }

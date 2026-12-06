@@ -1,6 +1,8 @@
 package letgo
 
 import (
+	"fmt"
+
 	"github.com/nooga/let-go/pkg/vm"
 
 	"github.com/mparrett/undertone/score"
@@ -57,4 +59,48 @@ func plain(v vm.Value) any {
 		return out
 	}
 	return v
+}
+
+// unplain is a plain value as lg holds it: the way back out of the door, for
+// what the reader answers with. A name is a keyword, a map's keys are too.
+func unplain(v any) vm.Value {
+	switch t := v.(type) {
+	case nil:
+		return vm.NIL
+	case vm.Value:
+		return t
+	case bool:
+		return vm.Boolean(t)
+	case int64:
+		return vm.Int(t)
+	case int:
+		return vm.Int(t)
+	case float64:
+		return vm.Float(t)
+	case string:
+		return vm.String(t)
+	case score.Keyword:
+		return vm.Keyword(t)
+	case score.Symbol:
+		return vm.Symbol(t)
+	case score.Pairs:
+		kvs := make([]vm.Value, 0, 2*len(t))
+		for _, p := range t {
+			kvs = append(kvs, vm.Keyword(p.Key), unplain(p.Value))
+		}
+		return vm.NewPersistentMap(kvs)
+	case map[string]any:
+		kvs := make([]vm.Value, 0, 2*len(t))
+		for k, e := range t {
+			kvs = append(kvs, vm.Keyword(k), unplain(e))
+		}
+		return vm.NewPersistentMap(kvs)
+	case []any:
+		out := make([]vm.Value, len(t))
+		for i, e := range t {
+			out[i] = unplain(e)
+		}
+		return vm.NewArrayVector(out)
+	}
+	panic(fmt.Sprintf("letgo: no lg value for a %T", v))
 }

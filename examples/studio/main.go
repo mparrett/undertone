@@ -17,9 +17,9 @@
 //	stack(json)              the stack after each of a patch's units (engine.StackTrace):
 //	                         [{Signal: [bool, ...], Error}], as JSON, or {error} when
 //	                         the units don't parse
-//	bed(json)                play a mood under the sound: {mood, seed, level, tension,
-//	                         palette, lead, muted, musicGain}; "" or the error. musicGain 0
-//	                         silences the bed while shots still feed its delay and room
+//	setParameters(map, when) the bed under the sound, and deriveSpec for a mood's map: jsbind's
+//	musicGain(g)             the bed's gain: 0 silences it while shots still feed its delay
+//	                         and room
 //	shot(name, degree, gain) trigger a shot on a degree of the bed's scale
 //	trigger(json)            a take: one shot map or a vector of them, as undertone/trigger
 //	                         reads them: {shot, note | degree (+ octave), gain, pan,
@@ -72,11 +72,6 @@ func (g *gate) Read(p []byte) (int, error) {
 	return g.src.Read(p)
 }
 
-var layers = map[string]engine.Layers{
-	"drone": engine.LayerDrone, "fifth": engine.LayerFifth, "pad": engine.LayerPad, "lead": engine.LayerLead,
-	"air": engine.LayerAir, "pulse": engine.LayerPulse, "drums": engine.LayerDrums, "bass": engine.LayerBass,
-}
-
 func marshal(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
@@ -87,20 +82,6 @@ func errString(err error) string {
 		return err.Error()
 	}
 	return ""
-}
-
-// bedReq is what the page plays under the sound being edited.
-type bedReq struct {
-	Mood    string   `json:"mood"`
-	Seed    seed     `json:"seed"`
-	Level   int      `json:"level"`
-	Tension float64  `json:"tension"`
-	Palette string   `json:"palette"` // "" keeps the mood's
-	Lead    string   `json:"lead"`    // "" keeps the mood's picks
-	Muted   []string `json:"muted"`
-	// MusicGain scales the bed, 1 when left out; 0 leaves only the shots and
-	// the delay and room they send to.
-	MusicGain *float64 `json:"musicGain"`
 }
 
 // seed reads a JSON number or a decimal string. A game's seeds are full 64-bit
@@ -189,7 +170,10 @@ func main() {
 	syn := engine.NewSynth(p0)
 	var noteCursor uint64
 	noteBuf := make([]engine.NoteEvent, 0, 256)
-	cur, gain := p0, 1.0 // what the bed plays, for a take's fresh synth
+	gain := 1.0
+	// the bed's settings as they stand, for a take's fresh synth: the
+	// binding's, set as the page's verbs are added below
+	var binding *jsbind.Binding
 
 	// newTake reads (take json, seconds) as an engine.Take over the bed, so a
 	// render, its measurement and its hash all describe the same thing.
@@ -212,7 +196,7 @@ func main() {
 		// The bed is the mood's full mix, without its arc: a take is a few
 		// seconds from the start, and with the arc that is the build, which
 		// a game plays only once. A shot is measured against the mood.
-		bed := cur
+		bed := binding.Params
 		bed.NoPhrasing, bed.NoMemory = true, true
 		return engine.Take{Params: bed, MusicGain: g, Shots: shots, Seconds: secs}, true
 	}
@@ -328,36 +312,10 @@ func main() {
 			}
 			return marshal(engine.StackTrace(units))
 		}),
-		"bed": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			var r bedReq
-			if err := json.Unmarshal([]byte(a[0].String()), &r); err != nil {
-				return err.Error()
-			}
-			m, ok := engine.MoodByName(r.Mood)
-			if !ok {
-				return "no mood " + r.Mood
-			}
-			if r.Palette != "" {
-				m.Palette = r.Palette
-			}
-			if r.Lead != "" {
-				m.Leads = []string{r.Lead}
-			}
-			p, err := m.Derive(uint64(r.Seed), r.Level, r.Tension)
-			if err != nil {
-				return err.Error()
-			}
-			for _, l := range r.Muted {
-				p.Mute |= layers[l]
-			}
-			syn.SetParameters(p, engine.AtOnce)
-			gain = 1
-			if r.MusicGain != nil {
-				gain = *r.MusicGain
-			}
+		"musicGain": js.FuncOf(func(_ js.Value, a []js.Value) any {
+			gain = a[0].Float()
 			syn.SetMusicGain(gain)
-			cur = p
-			return ""
+			return nil
 		}),
 		// padNotes is the note each audition pad 1-8 plays under the bed's
 		// mood: by lane, a shot's degree from the root ("shot"), as
@@ -365,11 +323,11 @@ func main() {
 		// ("lead", "bass"), where a lead's or palette's pads play. null before
 		// the bed has a scale.
 		"padNotes": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			if len(cur.Scale) == 0 {
+			if len(binding.Params.Scale) == 0 {
 				return nil
 			}
-			base := cur.Root
-			switch lead, bass := engine.GridBases(cur); a[0].String() {
+			base := binding.Params.Root
+			switch lead, bass := engine.GridBases(binding.Params); a[0].String() {
 			case "lead":
 				base = lead
 			case "bass":
@@ -377,7 +335,7 @@ func main() {
 			}
 			out := make([]any, 8)
 			for d := range out {
-				out[d] = engine.DegreeNote(cur, base, d+1)
+				out[d] = engine.DegreeNote(binding.Params, base, d+1)
 			}
 			return js.ValueOf(out)
 		}),
@@ -472,7 +430,7 @@ func main() {
 	}
 	// a theme's verbs are the binding's: playTheme, readTheme, themeEDN,
 	// endTheme, themePlaying
-	jsbind.Add(api, syn)
+	binding = jsbind.Add(api, syn, p0)
 	js.Global().Set("undertoneStudio", js.ValueOf(api))
 	js.Global().Call("undertoneStudioReady")
 	select {}

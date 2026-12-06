@@ -475,6 +475,25 @@ func (s *Synth) generatedLead(pat, row int) {
 	copy(s.pats[trackLead][row:], pats[trackLead][row:])
 }
 
+// generated is what the generator plays in pat, as the pattern playing was
+// built: under the arc, on the cycle's chord in the section's colour with
+// memory's lines, and otherwise its own draw. It changes nothing. reshape
+// writes the lines it decides back to memory, and who wrote the lead may
+// have changed since the pattern began (a theme has just ended), so memory
+// is put back as it was: this is a look, not a new statement of the lines.
+func (s *Synth) generated(pat int) [nTracks][rows]trackRow {
+	m := &s.motif
+	if !m.started {
+		return buildPatterns(s.params, pat)
+	}
+	was := *m
+	pats, l := drawPattern(m.sp, pat, m.drawChord())
+	m.reshape(&m.sp, pat, &l, s.variedLead())
+	l.voice(&m.sp, &pats)
+	*m = was
+	return pats
+}
+
 // motifNow redoes the pattern for an AtOnce change mid-pattern. New
 // phrasing or memory values are taken at once; turning either on or off
 // waits for the boundary, where the arc starts afresh.
@@ -488,6 +507,10 @@ func (s *Synth) motifNow(pat, row int) {
 	if mem != m.mem {
 		m.me = me
 	}
+	// the section's colour under the phrasing just taken. A glide under way
+	// keeps where it came from and ends here; with none, pushShade sets it,
+	// and the voices and the bus stage smooth the step themselves.
+	m.to = m.shade(m.sec)
 	s.motifBuild(pat)
 	s.pushShade(row)
 }
@@ -617,7 +640,10 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 	m.prevWrote = m.wrote[m.line]
 
 	if !first {
-		m.glideIn = m.sec != secWas || m.secPos == 0
+		// a new section, or the section's colour changed under it: another
+		// mood's phrasing, or this one's colours or depth edited. The
+		// layers follow the phrasing in force at once, and so must this.
+		m.glideIn = m.sec != secWas || m.secPos == 0 || m.shade(m.sec) != m.to
 		if m.glideIn {
 			m.from, m.to = m.cur, m.shade(m.sec)
 		}

@@ -1218,6 +1218,35 @@ func (p Params) sanitized() Params {
 			p.Memory = &c
 		}
 	}
+	if ph := p.Phrasing; ph != nil {
+		// a copy, as for Memory. A section's colour reaches the bus stage,
+		// which glides to it and feeds the delay and the room: a NaN there
+		// never leaves, whatever settings follow.
+		c := *ph
+		unit := func(x *float64, lo, hi float64) {
+			if math.IsNaN(*x) {
+				*x = 0
+			}
+			*x = max(lo, min(*x, hi))
+		}
+		unit(&c.BreakChance, 0, 1)
+		unit(&c.Ease, 0, 1)
+		for i := range c.Shade {
+			s := &c.Shade[i]
+			unit(&s.Open, -1, 1)
+			unit(&s.Grit, -1, 1)
+			unit(&s.Dark, 0, 1)
+			unit(&s.Wash, -1, 1)
+			unit(&s.Room, -2, 2) // an offset on a size of -1..1
+			unit(&s.Echo, -1, 4)
+			unit(&s.Busy, -1, 1)
+		}
+		// Drop is a slice, so the structs do not compare: the fields that
+		// can have changed do
+		if c.BreakChance != ph.BreakChance || c.Ease != ph.Ease || c.Shade != ph.Shade {
+			p.Phrasing = &c
+		}
+	}
 	for _, x := range []*float64{&p.Room.Size, &p.Room.Damp} {
 		if math.IsNaN(*x) {
 			*x = 0

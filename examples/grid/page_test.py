@@ -409,6 +409,21 @@ def layout(browser, url):
         check("no page errors (phone)", not p.errors, p.errors)
 
 
+def generated_notes(browser, url):
+    """A lane handed to the generator shows what the generator plays on it."""
+    marks = "document.querySelectorAll('#lead .c.gen').length"
+    with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
+        p.play()
+        time.sleep(1.5)
+        check("a written lane has no generator's marks", p.js(marks) == 0, p.js(marks))
+        p.pg.click("[data-gen=lead] [data-who=generated]")
+        check("generated, the lead's cells show what it plays", p.reaches(f"{marks} > 0", 40), p.js(marks))
+        check("no more than one to a step", p.js("(() => { const s = [...document.querySelectorAll('#lead .c.gen')].map((c) => c.dataset.step); return new Set(s).size === s.length; })()"))
+        p.pg.click("[data-gen=lead] [data-who=written]")
+        check("written again, the marks go", p.js(marks) == 0, p.js(marks))
+        check("no page errors (generated notes)", not p.errors, p.errors)
+
+
 def bed_strips(browser, url):
     """The bed's layers each have a strip, drawn while the bed plays and gone with it."""
     # columns of a strip with anything drawn but the cursor, which is one column of near white
@@ -464,7 +479,7 @@ def grid_sets(browser, url):
     with Page(browser, url, [opened]) as p:
         check("a grid starts with no octave and empty sets", p.js("[st.octave, st.generated, st.arc, st.varies]") == [0, [], [], []], p.js("[st.octave, st.generated, st.arc, st.varies]"))
         check("the arc's two buttons wait for the arc", p.js("arclanesbtn.hidden && variesbtn.hidden"))
-        p.pg.click("[data-gen=drums]")
+        p.pg.click("[data-gen=drums] [data-who=generated]")
         p.pg.click("#octup")
         p.pg.click("#arcbtn")
         p.pg.click("#arclanesbtn")
@@ -473,9 +488,11 @@ def grid_sets(browser, url):
         got = p.js("[st.octave, st.generated, st.arc, st.varies]")
         check("the controls set them", got == [1, ["drums"], ["lead", "bass", "pulse", "drums"], ["lead"]], got)
         check("a lane the generator plays is dimmed", p.js("drums.classList.contains('given') && !lead.classList.contains('given')"))
-        p.pg.click("[data-gen=bass]")
+        who = "[...document.querySelectorAll('.seg')].map((g) => g.dataset.gen + ':' + g.querySelector('.on').dataset.who).join()"
+        check("each lane says who plays it", p.js(who) == "lead:written,bass:written,pulse:written,drums:generated", p.js(who))
+        p.pg.click("[data-gen=bass] [data-who=generated]")
         check("the bass too, which then rests", p.js("bass.classList.contains('given') && st.generated.join() === 'drums,bass'"), p.js("st.generated"))
-        p.pg.click("[data-gen=bass]")
+        p.pg.click("[data-gen=bass] [data-who=written]")
         check("the link carries them", "oc=1;gn=drums;ar=lead,bass,pulse,drums;vr=lead" in p.js("location.hash"), p.js("location.hash"))
         g = p.js("liveGrid()")
         check("and so does the grid the engine is sent", [g["octave"], g["generated"], g["arc"], g["varies"], g["bed"]] == [1, ["drums"], ["lead", "bass", "pulse", "drums"], ["lead"], True], g)
@@ -489,7 +506,7 @@ def grid_sets(browser, url):
             threw = p.js(f"(() => {{ try {{ gridOf({json.dumps(bad)}); return false; }} catch (e) {{ return true; }} }})()")
             check(f"{bad} is refused", threw)
         p.pg.click("#octup")
-        p.pg.click("[data-gen=drums]")
+        p.pg.click("[data-gen=drums] [data-who=written]")
         p.pg.click("#arclanesbtn")
         p.pg.click("#variesbtn")
         p.settle()
@@ -512,7 +529,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

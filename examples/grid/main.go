@@ -35,8 +35,9 @@
 //	                 lane is drawn
 //	levels()         [lead, bass, pulse, drums, echo]: each lane's level, dry, as of the last block
 //	                 rendered, then the echo's: what the shared delay returns, all lanes' at once
-//	onsets()         [lead, bass, pulse, drums, struck]: how many notes each lane started since the last call,
-//	                 and struck, the drum sixteenths that sounded, as lane, sixteenth pairs
+//	onsets()         [lead, bass, pulse, drums, struck, played]: how many notes each lane started since the last call,
+//	                 struck, the drum sixteenths that sounded, as lane, sixteenth pairs, and played, the notes
+//	                 struck on lead, bass and pulse, as lane, row, degree, octaves-off-the-rows fours
 //	queued()         milliseconds of audio rendered but not yet heard: how far levels and onsets lead the ear
 //	audition(json)   play a grid once, alone, without touching the pattern: a cell heard before it is placed
 //	key()            the current key and the notes of each lane's rows 1 and 8, as JSON
@@ -291,6 +292,21 @@ var modeNames = map[string]string{
 	"[0 3 5 7 10]":     "minor pentatonic",
 }
 
+// degreeOf is the row of a lane, whose first is base, that note sits on, and
+// how many octaves off it: a generated line is free of the lane's eight
+// rows, so it is drawn on the row of its pitch with the octave beside it.
+// The nearest octave wins, and the lane's own before any.
+func degreeOf(p engine.Params, base, note int) (deg, oct int, ok bool) {
+	for _, o := range []int{0, 1, -1, 2, -2, 3, -3} {
+		for d := 1; d <= engine.Degrees; d++ {
+			if engine.DegreeNote(p, base, d)+12*o == note {
+				return d, o, true
+			}
+		}
+	}
+	return 0, 0, false
+}
+
 // keyJSON describes where the grid's rows land: the key, and the note each
 // lane's rows 1 and 8 play (row 8 is row 1 an octave up in a seven-note
 // scale, and higher in a five-note one).
@@ -494,8 +510,27 @@ func main() {
 			// drum sixteenths struck, as lane and sixteenth of the pattern:
 			// the page lights a step that played
 			var struck []any
+			// notes struck on the lead, bass and pulse, as lane, row, degree and
+			// octaves off the lane's rows: the page draws what the generator plays
+			// on a lane handed to it. A note on no degree of the scale is left out.
+			var played []any
+			var p engine.Params
+			var lead, bass int
+			based := false
 			from := syn.RunStart()
 			for _, e := range evs {
+				if k, ok := lanes[e.Layer]; ok && k < 3 && e.Kind != engine.DrumOn && e.Kind != engine.DrumOff && e.Pattern*16+e.Row >= from {
+					if !based {
+						p = derive(cur)
+						lead, bass = engine.GridBases(p)
+						based = true
+					}
+					if k == 2 {
+						played = append(played, k, e.Row, 1, 0)
+					} else if d, oct, ok := degreeOf(p, []int{lead, bass}[k], e.Note); ok {
+						played = append(played, k, e.Row, d, oct)
+					}
+				}
 				// a hit from before the run began (a restart, or a new run, since the
 				// last poll) belongs to a run the page no longer draws: patterns only
 				// count up, so it is one that comes before RunStart
@@ -510,7 +545,7 @@ func main() {
 					out[k] = out[k].(int) + 1
 				}
 			}
-			return append(out, struck)
+			return append(out, struck, played)
 		}),
 		"queued": js.FuncOf(func(js.Value, []js.Value) any {
 			if p := player.Load(); p != nil {

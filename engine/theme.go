@@ -294,7 +294,7 @@ func (s *Synth) resumeBed(playing Layers) {
 	if playing&BedLayers == BedLayers {
 		return
 	}
-	gen := buildPatterns(s.params, s.pat)
+	gen := s.generated(s.pat)
 	for _, t := range bedTracks {
 		if playing&trackLayers(t) != 0 {
 			continue // it never stopped: the grid left it to the generator

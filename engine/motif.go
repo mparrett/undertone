@@ -435,10 +435,13 @@ type motifState struct {
 	ph Phrasing
 	me Memory
 
-	sp       Params // the params shaded for this pattern
-	from, to Shade  // the colour gliding out and the one gliding in
-	glideIn  bool   // this pattern is the section's first: glide over its rows
-	cur      Shade  // the colour last pushed
+	sp Params // the params shaded for this pattern
+	// the pattern as built, before a grid wrote over it or blanked its bed:
+	// what a mid-pattern hand-back brings back (generated)
+	built    [nTracks][rows]trackRow
+	from, to Shade // the colour gliding out and the one gliding in
+	glideIn  bool  // this pattern is the section's first: glide over its rows
+	cur      Shade // the colour last pushed
 
 	// what the last boundary did to each lane, for MotifTrace
 	lastLead, lastPad string
@@ -475,6 +478,18 @@ func (s *Synth) generatedLead(pat, row int) {
 	copy(s.pats[trackLead][row:], pats[trackLead][row:])
 }
 
+// generated is what the generator plays in pat, as the pattern playing was
+// built: under the arc the pattern kept from the build, on the cycle's chord
+// in the section's colour with memory's lines, and otherwise its own draw.
+// Building it again would not do: who wrote the lead may have changed since
+// (a theme has just ended), and memory would decide the pad anew.
+func (s *Synth) generated(pat int) [nTracks][rows]trackRow {
+	if m := &s.motif; m.started {
+		return m.built
+	}
+	return buildPatterns(s.params, pat)
+}
+
 // motifNow redoes the pattern for an AtOnce change mid-pattern. New
 // phrasing or memory values are taken at once; turning either on or off
 // waits for the boundary, where the arc starts afresh.
@@ -488,6 +503,10 @@ func (s *Synth) motifNow(pat, row int) {
 	if mem != m.mem {
 		m.me = me
 	}
+	// the section's colour under the phrasing just taken. A glide under way
+	// keeps where it came from and ends here; with none, pushShade sets it,
+	// and the voices and the bus stage smooth the step themselves.
+	m.to = m.shade(m.sec)
 	s.motifBuild(pat)
 	s.pushShade(row)
 }
@@ -504,6 +523,7 @@ func (s *Synth) motifBuild(pat int) {
 	m.reshape(&m.sp, pat, &l, s.variedLead())
 	m.playsWritten = l.lead.written
 	l.voice(&m.sp, &s.pats)
+	m.built = s.pats
 }
 
 // pushShade sets the voices, the reverb and the mix stage to the section's
@@ -617,7 +637,10 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 	m.prevWrote = m.wrote[m.line]
 
 	if !first {
-		m.glideIn = m.sec != secWas || m.secPos == 0
+		// a new section, or the section's colour changed under it: another
+		// mood's phrasing, or this one's colours or depth edited. The
+		// layers follow the phrasing in force at once, and so must this.
+		m.glideIn = m.sec != secWas || m.secPos == 0 || m.shade(m.sec) != m.to
 		if m.glideIn {
 			m.from, m.to = m.cur, m.shade(m.sec)
 		}

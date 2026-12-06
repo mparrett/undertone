@@ -10,6 +10,8 @@ import (
 	"github.com/mparrett/undertone/engine"
 )
 
+func at(m *vm.PersistentMap, k string) vm.Value { return m.ValueAtOr(vm.Keyword(k), vm.NIL) }
+
 // set-parameters answers where the change will land: the next pattern's
 // first row by default and for :pattern, the row sounding for :now; nil while
 // the music is stopped. Any other when is an error, and so is the native the

@@ -64,6 +64,7 @@ working vocabulary. `engine/` is the source of truth for anything in code font.
 | **palette** | A mood's patch bank: which patch each track uses, plus a drum kit. |
 | **kit** | The patches for the three drum lanes, either village or industrial. |
 | **shot pool** | Eight voices reserved for one-shots, mixed above the music gain, so the shots never steal the music's voices. A new shot takes a free voice, or else steals the quietest. |
+| **kernel**, **sound engine** | The part that makes sound and knows no music: voices, the delay and the room, shots, the two bus levels, the meters (`kernel`, inside `Synth`). The music layer, everything from `Params` to the row clock, sits over it and hands notes down. `TestKernelLine` keeps the music's names out of it. |
 | **thinning** | The same shot on the same note can't start again within 30 ms (`shotGapMS`), so a burst of identical triggers can't take every shot voice and cut the other sounds. Of repeats in one frame, the loudest plays. |
 | **buses** | The shared stereo delay and reverb that `send` and `verb` feed, then a `tanh` on the mix. |
 | **`io.Reader`** | `Synth.Read` fills interleaved PCM. It is the one output boundary, and every host reads through it. |

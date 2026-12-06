@@ -1678,6 +1678,10 @@ func drawPattern(p Params, pat, chordIdx int) (out [nTracks][rows]trackRow, l li
 // ---- synth: io.Reader producing 16-bit LE stereo ----
 
 type Synth struct {
+	// the sound engine: voices, buses, shots, levels and meters (kernel.go).
+	// What is below this field is the music layer's.
+	kernel
+
 	params        Params
 	next          atomic.Pointer[paramCmd] // staged; applied at the next pattern boundary
 	cur           atomic.Pointer[paramCmd] // params, published for other goroutines (resolveDegree)
@@ -1694,17 +1698,10 @@ type Synth struct {
 	late     [2]lateNote
 	rowLeft  int
 	row, pat int
-	voices   []Voice
 	pats     [nTracks][rows]trackRow
-	dl, dr   []float64 // delay lines
-	dpos     int
-	bus      sends // this frame's delay and reverb sends
-	verb     *reverb
-	fx       sfx // one-shot lane (sfx.go); the sequencer never sees it
 
 	// drum lanes (drums.go), silent in moods without a groove
 	drums   [nDrums][rows]drumHit
-	dvoices [nDrums]Voice
 	offLeft [nDrums]int // frames until each lane's off 16th; 0 = none armed
 	offGain [nDrums]float64
 	offSeed [nDrums]uint64
@@ -1724,11 +1721,6 @@ type Synth struct {
 	leadIn bool
 	graced bool // the next row's graces have played
 
-	// VU meter tap: read-only from the synthesis path's view — nothing
-	// here feeds back into the samples, so renders stay byte-identical.
-	mlp  [3]float64 // one-pole states at the band edges
-	menv [4]float64 // per-band peak envelopes (attack instant, slow decay)
-	mout [4]uint64  // envelopes published as float bits for cross-goroutine reads
 	// the same per layer (layerlevels.go)
 	layers layerMeter
 
@@ -1760,25 +1752,12 @@ type Synth struct {
 	silent                 bool
 	now                    atomic.Pointer[paramCmd] // staged for the next block (AtOnce)
 	glide                  glide                    // a change on its way over time (glide.go)
-	nframe                 int64                    // frames rendered, synthesis-side
-	frames                 atomic.Int64             // nframe as of the end of the last Read
 	rowLog                 rowLog
 	notes                  noteRing // notes started, for a host to draw (notes.go)
 	motif                  motifState
 	// the row stepped last, which the drum countdowns fire within: not
 	// s.row-1 after a theme cuts the pattern short
 	stepRow, stepPat int
-
-	// The music and one-shot bus levels. Mixer controls rather than Params:
-	// they never change what the score derives, only how loud the bed and
-	// the one-shots sit against each other.
-	musicLevel, sfxLevel level
-
-	clock renderClock // times each Read (stats.go)
-
-	// the frame a Read ended inside: its last partN bytes are still unread
-	part  [4]byte
-	partN int
 
 	// sweep counts the boundary mailbox being emptied, twice each time, and
 	// swept is the pattern after the last boundary to do so (SetParameters)
@@ -1894,7 +1873,7 @@ var mcoef = [3]float64{
 
 const mdecay = 0.99974
 
-func (s *Synth) meter(l, r float64) {
+func (s *kernel) meter(l, r float64) {
 	mono := (l + r) / 2
 	for i, c := range mcoef {
 		s.mlp[i] += c * (mono - s.mlp[i])
@@ -1919,7 +1898,7 @@ func (s *Synth) meter(l, r float64) {
 // publishLevels makes the envelopes readable from other goroutines. Read
 // calls it once per buffer, not once per sample: a meter is drawn a few
 // dozen times a second.
-func (s *Synth) publishLevels() {
+func (s *kernel) publishLevels() {
 	for i := range s.menv {
 		atomic.StoreUint64(&s.mout[i], math.Float64bits(s.menv[i]))
 	}
@@ -1927,7 +1906,7 @@ func (s *Synth) publishLevels() {
 
 // Levels returns the per-band envelopes (sub, low-mid, mid, high) as of the
 // end of the last Read. Safe to call from any goroutine.
-func (s *Synth) Levels() [4]float64 {
+func (s *kernel) Levels() [4]float64 {
 	var v [4]float64
 	for i := range v {
 		v[i] = math.Float64frombits(atomic.LoadUint64(&s.mout[i]))
@@ -1940,7 +1919,7 @@ func NewSynth(p Params) *Synth {
 	// even one whose mood never sends to it: a mood or one-shot that does may
 	// arrive at any pattern boundary, on the audio thread, which must not
 	// allocate them.
-	s := &Synth{voices: make([]Voice, nTracks), verb: newReverb(), leadIn: true}
+	s := &Synth{kernel: kernel{voices: make([]Voice, nTracks), verb: newReverb()}, leadIn: true}
 	s.notes.epoch = newEpoch()
 	// Every voice's unit states too (about 80 KB), for the same reason: left
 	// to its first note, a voice allocated on the audio thread whenever that
@@ -1973,23 +1952,23 @@ func NewSynth(p Params) *Synth {
 // playback starts at.
 // Safe to call from any goroutine; 1 renders byte-identically to no call at
 // all.
-func (s *Synth) SetMusicGain(g float64) { s.musicLevel.set(g) }
+func (s *kernel) SetMusicGain(g float64) { s.musicLevel.set(g) }
 
 // GlideMusicGain is SetMusicGain over the given seconds: a game ducks the
 // bed under a big one-shot with a short glide and brings it back with a
 // longer one. A later call starts from wherever the last glide had reached;
 // one before the first frame starts from the last SetMusicGain (or 1), so
 // SetMusicGain(0) then a glide up fades the music in from silence.
-func (s *Synth) GlideMusicGain(g, seconds float64) { s.musicLevel.glide(g, seconds) }
+func (s *kernel) GlideMusicGain(g, seconds float64) { s.musicLevel.glide(g, seconds) }
 
 // SetSfxGain scales every one-shot, with its reverb and delay sends, by g,
 // clamped to 0..1, leaving the music alone: the game's effects volume, as
 // SetMusicGain is its music volume. Glides and starts like SetMusicGain;
 // 1 renders byte-identically to no call at all.
-func (s *Synth) SetSfxGain(g float64) { s.sfxLevel.set(g) }
+func (s *kernel) SetSfxGain(g float64) { s.sfxLevel.set(g) }
 
 // GlideSfxGain is SetSfxGain over the given seconds.
-func (s *Synth) GlideSfxGain(g, seconds float64) { s.sfxLevel.glide(g, seconds) }
+func (s *kernel) GlideSfxGain(g, seconds float64) { s.sfxLevel.glide(g, seconds) }
 
 // Landing is where a change will land, as the synth planned it when asked.
 type Landing struct {
@@ -2163,24 +2142,7 @@ func (s *Synth) setParams(p Params) {
 	s.params = p
 	s.samplesPerRow = int(SampleRate * 60 / (p.BPM * 2)) // 2 rows per beat: ambient rows are long
 	s.fitDelay(s.samplesPerRow * 3)
-	// The music's voices only: one-shots stay at grit 0, as SetMusicGain
-	// leaves their level alone, so an sfx sounds the same in any fight.
-	for _, vs := range [][]Voice{s.voices, s.dvoices[:]} {
-		for i := range vs {
-			vs[i].gritTo = p.Grit
-			if !vs[i].active {
-				vs[i].grit = p.Grit
-			}
-		}
-	}
-	// Open reaches the bed only: a drum's filters are its tuning, which a
-	// level should not move.
-	for i := range s.voices {
-		s.voices[i].openTo = p.Open
-		if !s.voices[i].active {
-			s.voices[i].open = p.Open
-		}
-	}
+	s.setKnobs(p.Grit, p.Open)
 	s.verb.setRoom(p.Room)
 }
 
@@ -2190,7 +2152,7 @@ func (s *Synth) setParams(p Params) {
 // jump; a shorter line keeps those, and a longer one follows them with
 // silence rather than an old echo. Only a tempo slower than any this synth has
 // played allocates.
-func (s *Synth) fitDelay(n int) {
+func (s *kernel) fitDelay(n int) {
 	if n == len(s.dl) {
 		return
 	}

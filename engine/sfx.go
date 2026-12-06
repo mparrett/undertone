@@ -461,7 +461,7 @@ func (s *Synth) TriggerShot(sh Shot) bool {
 // what is already in the echo rings on but nothing new feeds it. A shot
 // triggered after the Cut plays. It reports how many waiting shots it
 // dropped. An empty group cuts nothing.
-func (s *Synth) Cut(group string, fadeMS float64) int {
+func (s *kernel) Cut(group string, fadeMS float64) int {
 	if group == "" {
 		return 0
 	}
@@ -520,11 +520,11 @@ func (s *Synth) resolveDegree(degree, octave int) int {
 // gain scales the patch's own levels; pan is 0..1; delayMS offsets the start,
 // by up to maxDelayMS. It reports whether the shot was staged: false for an
 // unknown name or a delay out of range.
-func (s *Synth) Trigger(name string, note int, gain, pan, delayMS float64, seed uint64) bool {
+func (s *kernel) Trigger(name string, note int, gain, pan, delayMS float64, seed uint64) bool {
 	return s.trigger(name, note, gain, pan, delayMS, seed, 0, 0, "")
 }
 
-func (s *Synth) trigger(name string, note int, gain, pan, delayMS float64, seed uint64, dry, dryVerb float64, group string) bool {
+func (s *kernel) trigger(name string, note int, gain, pan, delayMS float64, seed uint64, dry, dryVerb float64, group string) bool {
 	d, ok := lookupShot(name)
 	if !ok {
 		return false
@@ -628,7 +628,7 @@ func unsend(p Patch, dry, dryVerb float64) {
 // runShots activates due triggers and mixes the live one-shot voices.
 // Called once per frame; the fast path (nothing pending, or nothing new and
 // nothing due yet) is a few comparisons and no lock.
-func (s *Synth) runShots(l, r *float64, bus *sends) {
+func (s *kernel) runShots(l, r *float64, bus *sends) {
 	fx := &s.fx
 	if fx.cutting.Load() {
 		// Before this frame's due shots start, so a shot triggered after a

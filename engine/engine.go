@@ -1721,9 +1721,6 @@ type Synth struct {
 	leadIn bool
 	graced bool // the next row's graces have played
 
-	// the kernel's meter tap again, per layer (layerlevels.go)
-	layers layerMeter
-
 	// hand-written pattern (grid.go): nil plays the generator alone
 	grid atomic.Pointer[Grid]
 	// staged by Rewind, for the audio thread to take at the next block
@@ -1920,6 +1917,8 @@ func NewSynth(p Params) *Synth {
 	// arrive at any pattern boundary, on the audio thread, which must not
 	// allocate them.
 	s := &Synth{kernel: kernel{voices: make([]Voice, nTracks), verb: newReverb()}, leadIn: true}
+	// each track's voice is metered as its layer, and can be muted as it
+	s.muted, s.chanOf, s.drumChan = make([]bool, nTracks), trackLayer[:], layerDrums
 	s.notes.epoch = newEpoch()
 	// Every voice's unit states too (about 80 KB), for the same reason: left
 	// to its first note, a voice allocated on the audio thread whenever that
@@ -2144,6 +2143,10 @@ func (s *Synth) setParams(p Params) {
 	s.fitDelay(s.samplesPerRow * 3)
 	s.setKnobs(p.Grit, p.Open)
 	s.verb.setRoom(p.Room)
+	for t := range s.voices {
+		s.muted[t] = p.Mute&(1<<trackLayer[t]) != 0
+	}
+	s.drumsMuted = p.Mute&LayerDrums != 0
 }
 
 // fitDelay keeps the delay three rows long as the tempo changes; set once,
@@ -2407,68 +2410,8 @@ func (s *Synth) frame() (int16, int16) {
 		s.flamsAhead(true)
 	}
 	s.rowLeft--
-	s.nframe++
-	var l, r float64
-	s.bus = sends{}
-	var ml, mr float64 // where a muted layer plays
-	var mbus sends
-	for i := range s.voices {
-		if s.voices[i].active {
-			if s.params.Mute&(1<<trackLayer[i]) != 0 {
-				before := ml + mr
-				s.voices[i].run(&ml, &mr, &mbus)
-				s.layers.see(trackLayer[i], ml+mr-before)
-			} else {
-				before := l + r
-				s.voices[i].run(&l, &r, &s.bus)
-				s.layers.see(trackLayer[i], l+r-before)
-			}
-		}
-	}
-	if s.params.Mute&LayerDrums != 0 {
-		bus, before := s.bus, ml+mr
-		s.runDrums(&ml, &mr)
-		s.bus = bus
-		s.layers.see(layerDrums, ml+mr-before)
-	} else {
-		before := l + r
-		s.runDrums(&l, &r)
-		s.layers.see(layerDrums, l+r-before)
-	}
-	if s.nframe%layerFold == 0 {
-		s.layers.fold(layerFoldDecay)
-	}
-	if s.motif.started {
-		s.motif.mix.run(&l, &r, &s.bus)
-	}
-	if g := s.musicLevel.next(); g != 1 {
-		l, r = l*g, r*g
-		s.bus.delay, s.bus.verb = s.bus.delay*g, s.bus.verb*g
-	}
-	// At 1 the shots add straight into the mix: summing them apart first
-	// would reorder the float additions and move every golden render.
-	if g := s.sfxLevel.next(); g == 1 {
-		s.runShots(&l, &r, &s.bus)
-	} else {
-		var sl, sr float64
-		var sb sends
-		s.runShots(&sl, &sr, &sb)
-		l, r = l+sl*g, r+sr*g
-		s.bus.delay, s.bus.verb = s.bus.delay+sb.delay*g, s.bus.verb+sb.verb*g
-	}
-	// cross-fed stereo delay
-	wl, wr := s.dl[s.dpos], s.dr[s.dpos]
-	s.dl[s.dpos] = flush(s.bus.delay + wr*0.5)
-	s.dr[s.dpos] = flush(s.bus.delay*0.7 + wl*0.5)
-	s.dpos = (s.dpos + 1) % len(s.dl)
-	l += wl * 0.5
-	r += wr * 0.5
-	s.layers.see(layerEcho, (wl+wr)*0.5)
-	vl, vr := s.verb.process(s.bus.verb)
-	l, r = l+vl, r+vr
-	l, r = math.Tanh(l*0.8), math.Tanh(r*0.8)
-	s.meter(l, r)
-	return int16(l * 32000), int16(r * 32000)
+	s.tickDrums()
+	return s.render()
 }
 
 // Read fills p with 16-bit little-endian stereo frames, four bytes each. A p
@@ -2503,7 +2446,7 @@ func (s *Synth) Read(p []byte) (int, error) {
 	// playhead set by it would run a frame ahead of the bytes.
 	s.frames.Store(s.nframe - int64(min(s.partN, 1)))
 	s.publishLevels()
-	s.layers.publish(int(s.nframe % layerFold))
+	s.chans.publish(int(s.nframe % layerFold))
 	s.clock.record(t0, frames)
 	return len(p), nil
 }

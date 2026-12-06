@@ -372,8 +372,8 @@ func TestRatchetStrikesThreeTimesInItsSixteenth(t *testing.T) {
 	half := s.samplesPerRow / 2
 	for f := 0; f <= half; f++ { // the hit's frame, then up to the off 16th
 		before := s.dvoices[1].gain
-		var l, r float64
-		s.runDrums(&l, &r)
+		s.tickDrums()
+		s.nframe++
 		if g := s.dvoices[1].gain; g != before {
 			gains = append(gains, g)
 			at = append(at, f)

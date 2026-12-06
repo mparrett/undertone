@@ -365,7 +365,7 @@ func (r *ratchet) arm(n, span int, gain float64, seed uint64) {
 	}
 	gap := max(1, span/n)
 	// left counts one more than gap: every arm happens in a frame whose
-	// runDrums then ticks it, and a re-strike in the hit's own frame would
+	// tickDrums then ticks it, and a re-strike in the hit's own frame would
 	// cut the hit off
 	*r = ratchet{left: gap + 1, gap: gap, n: n - 1, gain: gain * 0.75, seed: seed}
 }
@@ -379,22 +379,22 @@ func (v *Voice) strike(k drumSound, gain float64, seed uint64) {
 	v.trigger(k.patch, k.note, 1, gain, seed)
 }
 
-// runDrums fires any off 16th that is due and renders the drum voices.
-func (s *Synth) runDrums(l, r *float64) {
-	// the countdowns fire within the last row stepped, after frame has
-	// moved the frame count past the frame being rendered
+// tickDrums fires any grace, off 16th or ratchet that is due in the frame
+// about to render. A hit reaches only its own lane's voice, so all of them
+// can be struck before any voice runs.
+func (s *Synth) tickDrums() {
+	// the countdowns fire within the last row stepped
 	row, pat := s.stepRow, s.stepPat
 	for d := range s.dvoices {
-		v := &s.dvoices[d]
 		if s.graceLeft[d] > 0 {
 			if s.graceLeft[d]--; s.graceLeft[d] == 0 {
-				s.hit(d, DrumGrace, s.sound(d), s.graceGain[d], s.graceSeed[d], s.nframe-1, row, pat)
+				s.hit(d, DrumGrace, s.sound(d), s.graceGain[d], s.graceSeed[d], s.nframe, row, pat)
 			}
 		}
 		if s.offLeft[d] > 0 {
 			s.offLeft[d]--
 			if s.offLeft[d] == 0 {
-				s.hit(d, DrumOff, s.sound(d), s.offGain[d], s.offSeed[d], s.nframe-1, row, pat)
+				s.hit(d, DrumOff, s.sound(d), s.offGain[d], s.offSeed[d], s.nframe, row, pat)
 				// the off 16th's ratchet fills what is left of the row, up to
 				// the grace of a flam on the next row
 				span := s.rowLeft
@@ -406,15 +406,12 @@ func (s *Synth) runDrums(l, r *float64) {
 		}
 		if rt := &s.rat[d]; rt.left > 0 {
 			if rt.left--; rt.left == 0 {
-				s.hit(d, DrumRatchet, s.sound(d), rt.gain, rt.seed, s.nframe-1, row, pat)
+				s.hit(d, DrumRatchet, s.sound(d), rt.gain, rt.seed, s.nframe, row, pat)
 				rt.gain, rt.seed, rt.n = rt.gain*0.75, rt.seed+1, rt.n-1
 				if rt.n > 0 {
 					rt.left = rt.gap
 				}
 			}
-		}
-		if v.active {
-			v.run(l, r, &s.bus)
 		}
 	}
 }

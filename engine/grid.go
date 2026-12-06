@@ -464,9 +464,6 @@ func (s *Synth) RowAt(frame int64) int {
 	return -1
 }
 
-// Frames is how many frames the synth has rendered.
-func (s *Synth) Frames() int64 { return s.frames.Load() }
-
 // rowLog remembers when recent rows started: each entry packs the start
 // frame (<<8) with the row number, pat holds the entry's pattern, th where
 // a theme was (themeWord) and run how many rows into its run the row was. It

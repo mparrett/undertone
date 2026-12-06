@@ -23,7 +23,7 @@ const echoGapMS = 50
 // shotsIdle reports whether the one-shot lane has nothing left to play: no
 // trigger waiting for its time and no voice sounding. Call it only from the
 // goroutine reading s; it reads the audio thread's state unguarded.
-func (s *Synth) shotsIdle() bool {
+func (s *kernel) shotsIdle() bool {
 	if s.fx.waiting.Load() || s.fx.fresh.Load() {
 		return false
 	}

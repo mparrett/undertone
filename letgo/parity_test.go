@@ -167,10 +167,19 @@ func engineExports(t *testing.T) []string {
 					typ = st.X
 				}
 				id, ok := typ.(*ast.Ident)
-				if !ok || !id.IsExported() {
+				if !ok {
 					continue
 				}
-				name = id.Name + "." + name
+				recv := id.Name
+				// Synth embeds its sound engine, so a kernel method is one a
+				// Synth has
+				if recv == "kernel" {
+					recv = "Synth"
+				}
+				if !ast.IsExported(recv) {
+					continue
+				}
+				name = recv + "." + name
 			}
 			out = append(out, name)
 		}

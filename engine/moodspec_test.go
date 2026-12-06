@@ -2,6 +2,7 @@ package engine
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -128,17 +129,36 @@ func TestRoomExports(t *testing.T) {
 	}
 }
 
-// A phrasing built in Go may carry an empty entry in its drop list. It drops
-// nothing, and writing the mood out must not fall over it.
-func TestMoodSpecEDNWithAnEmptyDrop(t *testing.T) {
+// A phrasing built in Go may carry a drop entry that names no layer, or
+// several. The arc ranks layers by their place in the list, so such an entry
+// is taken out where the phrasing comes in: what plays and what is written
+// out are then the same list.
+func TestDropEntriesNameOneLayer(t *testing.T) {
 	s, ok := MoodByName("dungeon")
 	if !ok || s.Phrasing == nil {
 		t.Fatal("the dungeon has no phrasing")
 	}
 	ph := *s.Phrasing
-	ph.Drop = []Layers{LayerLead, 0, LayerPulse}
+	ph.Drop = []Layers{LayerLead, 0, LayerPulse, LayerPad | LayerAir}
 	s.Phrasing = &ph
 	if got := s.EDN(); !strings.Contains(got, ":drop [:lead :pulse]") {
 		t.Fatalf("the drop list was written as:\n%s", got)
+	}
+	p, _ := DeriveMood("dungeon", 1, 0, 1)
+	p.Phrasing = &ph
+	q := p.sanitized()
+	if !slices.Equal(q.Phrasing.Drop, []Layers{LayerLead, LayerPulse}) {
+		t.Fatalf("the drop list plays as %v", q.Phrasing.Drop)
+	}
+	if len(ph.Drop) != 4 {
+		t.Fatal("the caller's drop list was changed")
+	}
+	if c := clonePhrasing(&ph); !slices.Equal(c.Drop, []Layers{LayerLead, LayerPulse}) {
+		t.Fatalf("a registered mood keeps the drop list %v", c.Drop)
+	}
+	// a sound list is the caller's own, uncopied
+	sound := []Layers{LayerLead, LayerPulse}
+	if got := soundDrop(sound); &got[0] != &sound[0] {
+		t.Fatal("a sound drop list was copied")
 	}
 }

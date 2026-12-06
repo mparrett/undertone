@@ -1241,9 +1241,10 @@ func (p Params) sanitized() Params {
 			unit(&s.Echo, -1, 4)
 			unit(&s.Busy, -1, 1)
 		}
+		c.Drop = soundDrop(c.Drop)
 		// Drop is a slice, so the structs do not compare: the fields that
 		// can have changed do
-		if c.BreakChance != ph.BreakChance || c.Ease != ph.Ease || c.Shade != ph.Shade {
+		if c.BreakChance != ph.BreakChance || c.Ease != ph.Ease || c.Shade != ph.Shade || len(c.Drop) != len(ph.Drop) {
 			p.Phrasing = &c
 		}
 	}

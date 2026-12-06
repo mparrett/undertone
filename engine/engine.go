@@ -498,7 +498,8 @@ func drawPattern(p Params, pat, chordIdx int) (out [nTracks][rows]trackRow, l li
 // ---- synth: io.Reader producing 16-bit LE stereo ----
 
 type Synth struct {
-	// the sound engine: voices, buses, shots, levels and meters (kernel.go).
+	// the sound engine: voices, buses, shots, levels and meters (kernel.go,
+	// with voice.go, patches.go and reverb.go).
 	// What is below this field is the music layer's.
 	kernel
 

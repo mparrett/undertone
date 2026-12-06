@@ -98,26 +98,17 @@ func TestKernelLine(t *testing.T) {
 		if fn, ok := n.(*ast.FuncDecl); ok && fn.Recv != nil {
 			own = fn.Name
 		}
-		ast.Inspect(n, func(n ast.Node) bool {
+		var walk func(n ast.Node) bool
+		walk = func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.SelectorExpr:
 				// what is reached through a value is that value's business
-				ast.Inspect(n.X, func(n ast.Node) bool {
-					if id, ok := n.(*ast.Ident); ok && (id.Obj == nil || top(id)) && music[id.Name] {
-						t.Errorf("%s: %s uses %s, a music layer's name", fset.Position(id.Pos()), where, id.Name)
-					}
-					return true
-				})
+				ast.Inspect(n.X, walk)
 				return false
 			case *ast.KeyValueExpr:
 				// a literal's key is a field of its type, not a name here
 				if _, ok := n.Key.(*ast.Ident); ok {
-					ast.Inspect(n.Value, func(n ast.Node) bool {
-						if id, ok := n.(*ast.Ident); ok && (id.Obj == nil || top(id)) && music[id.Name] {
-							t.Errorf("%s: %s uses %s, a music layer's name", fset.Position(id.Pos()), where, id.Name)
-						}
-						return true
-					})
+					ast.Inspect(n.Value, walk)
 					return false
 				}
 			case *ast.Ident:
@@ -128,7 +119,8 @@ func TestKernelLine(t *testing.T) {
 				}
 			}
 			return true
-		})
+		}
+		ast.Inspect(n, walk)
 	}
 	// the kernel's types: a method of one is the kernel's wherever it is written
 	kernelTypes := map[string]bool{}
@@ -162,23 +154,23 @@ func TestKernelLine(t *testing.T) {
 		top = func(id *ast.Ident) bool { return !own && f.Scope.Objects[id.Name] == id.Obj }
 		for _, d := range f.Decls {
 			fn, isFunc := d.(*ast.FuncDecl)
+			recv := ""
+			if isFunc && fn.Recv != nil {
+				typ := fn.Recv.List[0].Type
+				if st, ok := typ.(*ast.StarExpr); ok {
+					typ = st.X
+				}
+				if id, ok := typ.(*ast.Ident); ok {
+					recv = id.Name
+				}
+			}
+			if recv == "kernel" {
+				methods++
+			}
 			if kernelFiles[p] {
 				check(d, p)
-				if isFunc && fn.Recv != nil {
-					methods++
-				}
-				continue
-			}
-			if !isFunc || fn.Recv == nil {
-				continue
-			}
-			typ := fn.Recv.List[0].Type
-			if st, ok := typ.(*ast.StarExpr); ok {
-				typ = st.X
-			}
-			if id, ok := typ.(*ast.Ident); ok && kernelTypes[id.Name] {
-				methods++
-				check(fn, id.Name+"."+fn.Name.Name)
+			} else if kernelTypes[recv] {
+				check(fn, recv+"."+fn.Name.Name)
 			}
 		}
 	}

@@ -3,7 +3,7 @@
 How undertone makes a sample, what it cannot do yet, and what it would take to
 reach darker, rougher ambience: industrial scores in the vein of *The Downward
 Spiral* ("Hurt", "Closer") and *Ghosts I–IV*. This describes the engine as of
-2026-10-17; `engine/engine.go` is the source of truth.
+2026-10-17; `engine/voice.go` (the opcodes and the VM) and `engine/patches.go` (the patch tables) are the source of truth.
 
 ## How a sample is made
 

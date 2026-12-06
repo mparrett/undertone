@@ -4,12 +4,16 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/nooga/let-go/pkg/vm"
 
 	"github.com/mparrett/undertone/engine"
 )
@@ -75,7 +79,7 @@ var lgSide = map[string]string{
 	"LeadNames":            "go:listing for the studio's pickers; an unknown :lead or :bass errors with the list",
 	"LaneNames":            "go:labels for NoteEvent.Lane; note-events gives lanes as keywords",
 	"LayerNames":           "go:labels for Layers bits; lg names layers as keywords",
-	"LayersNamed":          "go:a format's reader of layer names; lg reads a grid's :generated, :arc and :varies itself",
+	"LayersNamed":          "go:score's reader of layer names, behind a grid's :generated, :arc and :varies, the settings' :mute and a phrasing's :drop",
 	"Grid.Check":           "go:a format's check of a grid's sets; play-theme runs it on every grid",
 
 	// registries
@@ -308,4 +312,122 @@ func fieldOf(p *engine.Params, name string) reflect.Value {
 		v = v.FieldByName(part)
 	}
 	return v
+}
+
+// jsSide is the decision, made when an undertone/ native lands, of what the
+// JavaScript binding (package jsbind) has for it: "js:<name>", the verb of
+// the same shape, or "host:<reason>", left to the page's own Go on purpose.
+// The two bindings are written by hand, and this is what keeps one from
+// gaining a verb the other never hears of. It holds the names only: that a
+// verb takes the same shape in both is kept by both reading through score.
+var jsSide = map[string]string{
+	"set-parameters":   "js:setParameters",
+	"derive-spec":      "js:deriveSpec",
+	"register-shot":    "js:registerShot",
+	"register-lead":    "js:registerLead",
+	"register-palette": "js:registerPalette",
+	"trigger":          "js:trigger",
+	"cut":              "js:cut",
+	"play-theme":       "js:playTheme",
+	"revise-theme":     "js:reviseTheme",
+	"end-theme":        "js:endTheme",
+	"theme-playing?":   "js:themePlaying",
+
+	"music-start":      "host:a page opens its own audio output (package webaudio), inside the tap that iOS wants",
+	"music-stop":       "host:the same",
+	"set-queue":        "host:the output's queue is the page's, set on its webaudio.Player",
+	"set-music-gain":   "host:a page calls the synth; no page but the studio sets one, with a verb of its own",
+	"set-sfx-gain":     "host:the same",
+	"glide-music-gain": "host:the same",
+	"glide-sfx-gain":   "host:the same",
+	"position":         "host:what a page reads back is not yet one shape; each page's Go answers in its own",
+	"audio-stats":      "host:the same",
+	"layer-levels":     "host:the same",
+	"levels":           "host:the same",
+	"note-events":      "host:the same",
+	"moods-edn":        "host:a page lists moods by name (engine.MoodNames) and derives one by name with deriveSpec",
+	"render-wav":       "host:a page renders with engine.Take in its own Go, to a buffer and not a file",
+}
+
+// jsOnly is what the JavaScript binding has that lg does not need: lg reads
+// its own source, so it has no use for a reader of text.
+var jsOnly = map[string]string{
+	"readEDN":   "EDN text as an object, which lg's reader does for lg",
+	"readTheme": "the theme as the reader took it, for a page's text box",
+	"themeEDN":  "a theme as text, for a page's text box",
+}
+
+// Every undertone/ native has a decided JavaScript side, every verb that side
+// names is one jsbind adds, and jsbind adds none that is not accounted for.
+func TestJSParity(t *testing.T) {
+	c, _ := lgRuntime(t)
+	// the natives, as the runtime lists them: every public of the namespace,
+	// however it was registered
+	listed, err := c.Run(`(vec (map str (keys (ns-publics 'undertone))))`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	natives := map[string]bool{}
+	names, _ := asVec(listed)
+	for _, n := range names {
+		natives[string(n.(vm.String))] = true
+	}
+	if len(natives) < 20 {
+		t.Fatalf("the runtime lists only %d natives in undertone", len(natives))
+	}
+	// jsbind's verbs, from every file of its source
+	verbs := map[string]bool{}
+	srcs, _ := filepath.Glob(filepath.Join("..", "jsbind", "*.go"))
+	for _, f := range srcs {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`api\["(\w+)"\] = `).FindAllStringSubmatch(string(b), -1) {
+			verbs[m[1]] = true
+		}
+	}
+	if len(verbs) < 10 {
+		t.Fatalf("found only %d verbs in jsbind's source: has how it adds them changed?", len(verbs))
+	}
+	used := map[string]bool{}
+	for n := range natives {
+		side, ok := jsSide[n]
+		if !ok {
+			t.Errorf("undertone/%s has no JavaScript side: add it to jsSide in parity_test.go, as a jsbind verb or host-only with the reason", n)
+			continue
+		}
+		kind, what, _ := strings.Cut(side, ":")
+		switch kind {
+		case "js":
+			used[what] = true
+			if !verbs[what] {
+				t.Errorf("undertone/%s: jsbind has no %s", n, what)
+			}
+		case "host":
+			if what == "" {
+				t.Errorf("undertone/%s: host-only needs its reason", n)
+			}
+		default:
+			t.Errorf("undertone/%s: JavaScript side %q: want js: or host:", n, side)
+		}
+	}
+	for n := range jsSide {
+		if !natives[n] {
+			t.Errorf("jsSide lists undertone/%s, which is no native", n)
+		}
+	}
+	for v := range verbs {
+		if !used[v] && jsOnly[v] == "" {
+			t.Errorf("jsbind's %s is no native's JavaScript side: add it to jsSide, or to jsOnly with the reason", v)
+		}
+	}
+	for v := range jsOnly {
+		if !verbs[v] {
+			t.Errorf("jsOnly lists %s, which jsbind no longer has", v)
+		}
+	}
 }

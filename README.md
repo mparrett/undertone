@@ -282,7 +282,9 @@ audio seam ([nooga/let-go#255](https://github.com/nooga/let-go/issues/255)).
 Each engine export has an lg counterpart, a native or a `set-parameters` key,
 or is Go-only on purpose, with the reason. `letgo/parity_test.go` keeps that
 decision: a new export, or a `Params` field without a key, fails it until
-someone records which.
+someone records which. The same test holds the JavaScript binding to lg's by
+name: each `undertone/` native has a `jsbind` verb, or is left to a page's own
+Go with the reason, so neither binding gains a verb the other never hears of.
 
 | native | |
 |---|---|

@@ -15,6 +15,8 @@ working vocabulary. `engine/` is the source of truth for anything in code font.
 | **derive**, **derivation** | Turning (mood, seed, level, tension) into `Params` (`DeriveMood`). This is the only place level and tension exist. Downstream sees only knobs. |
 | **one-shot**, **shot** | A short sound fired by an event, such as a footstep or a hit, optionally pitched in the music's key (`Trigger`). A game can add its own through `ShotSpec`. |
 | **specs** | The data a game brings instead of Go code: `MoodSpec` for a mood, `PaletteSpec` and `LeadSpec` for a patch bank and a lead, `ShotSpec` for a one-shot. Each is validated before it can reach the audio thread. |
+| **score**, **the reader** | The one place what a host sends is read (package `score`): a theme, the settings, a spec, a trigger. It takes plain Go values, so the same map reads the same from lg, from a JavaScript object and from EDN text. |
+| **binding**, **door** | A host's way in to the reader: `letgo` for lg, `jsbind` for JavaScript, `score.Read` for EDN text. Where both bindings have a verb it takes the same shape, since both read through `score`; `letgo/parity_test.go` keeps the names accounted for, each lg verb with its `jsbind` one or the reason a page does it in its own Go. |
 
 ## Control
 

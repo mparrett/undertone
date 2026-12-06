@@ -43,9 +43,9 @@
 package main
 
 import (
-	"errors"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -97,7 +97,7 @@ func take(v js.Value) (shots []engine.Shot, err error) {
 		}()
 		v = js.Global().Get("JSON").Call("parse", v.String())
 	}
-	return score.Trigger(jsbind.Value(v)), nil
+	return score.Trigger(jsbind.Value(v))
 }
 
 func main() {

@@ -180,8 +180,12 @@ func cutArgs(v vm.Value) (string, float64, error) {
 	return group, fadeMS, nil
 }
 
-// shots reads one trigger map or a vector of them, as score reads them.
-func shots(v vm.Value) []engine.Shot { return score.Trigger(plain(v)) }
+// shots reads one trigger map or a vector of them, as score reads them. A
+// seed it cannot read plays as none, since a trigger answers nothing.
+func shots(v vm.Value) []engine.Shot {
+	out, _ := score.Trigger(plain(v))
+	return out
+}
 
 // Start opens the audio device and begins streaming. Exported because the
 // demo drivers call it directly — in the browser it must run inside a user

@@ -48,7 +48,10 @@ func TestTriggerAndCut(t *testing.T) {
 	v, _ := Read(`[{:shot :tink :degree 2 :octave 1 :gain 0.5 :send 0 :group :ui :seed "18446744073709551615"}
 	               {:gain 1}
 	               {:shot "tock" :note 60 :degree 3}]`)
-	got := Trigger(v)
+	got, err := Trigger(v)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := []engine.Shot{
 		{Name: "tink", Gain: 0.5, Pan: 0.5, Dry: 1, Group: "ui", Degree: 2, HasDegree: true, Octave: 1, Seed: 1<<64 - 1},
 		{Name: "tock", Gain: 1, Pan: 0.5, Note: 60, HasNote: true},
@@ -56,8 +59,21 @@ func TestTriggerAndCut(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
-	if one := Trigger(map[string]any{"shot": "tink"}); len(one) != 1 {
+	if one, _ := Trigger(map[string]any{"shot": "tink"}); len(one) != 1 {
 		t.Errorf("one trigger map read as %d shots", len(one))
+	}
+	// a seed written unsigned, bare, is its 64 bits; one that cannot be read is said
+	big, _ := Read(`{:shot :tink :seed 18446744073709551615}`)
+	if sh, err := Trigger(big); err != nil || sh[0].Seed != 1<<64-1 {
+		t.Errorf("an unsigned seed: %+v, %v", sh, err)
+	}
+	for _, bad := range []any{"abc", float64(1 << 60), 1.5} {
+		if sh, err := Trigger(map[string]any{"shot": "tink", "seed": bad}); err == nil || len(sh) != 1 {
+			t.Errorf("a seed of %v: %d shots, %v", bad, len(sh), err)
+		}
+	}
+	if _, err := Read(`99999999999999999999999`); err == nil {
+		t.Error("a whole number past 64 bits was read")
 	}
 	if g, ms, err := Cut(map[string]any{"group": Keyword("ui")}); err != nil || g != "ui" || ms != 30 {
 		t.Errorf("cut: %q %v %v", g, ms, err)

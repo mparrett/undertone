@@ -257,7 +257,11 @@ func Add(api map[string]any, syn *engine.Synth, start engine.Params) *Binding {
 			if err != nil {
 				return err.Error()
 			}
-			for _, sh := range score.Trigger(v) {
+			shots, err := score.Trigger(v)
+			if err != nil {
+				return err.Error()
+			}
+			for _, sh := range shots {
 				syn.TriggerShot(sh)
 			}
 			return ""

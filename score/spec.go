@@ -163,8 +163,11 @@ func units(v any) ([]engine.UnitSpec, error) {
 }
 
 // Trigger reads what undertone/trigger takes: one trigger map or a vector of
-// them. A map without :shot is passed over.
-func Trigger(v any) []engine.Shot {
+// them. A map without :shot is passed over. A seed that is there and cannot
+// be read is an error, with the shots as they read without it: the shot
+// would play, on another seed than the one written.
+func Trigger(v any) ([]engine.Shot, error) {
+	var err error
 	maps, _ := v.([]any)
 	if m, ok := asMap(v); ok {
 		maps = []any{m}
@@ -198,10 +201,15 @@ func Trigger(v any) []engine.Shot {
 		}
 		// a seed is a whole number, or one as a decimal string where a
 		// number would lose it
-		sh.Seed, _ = Seed(m["seed"])
+		if m["seed"] != nil {
+			var ok bool
+			if sh.Seed, ok = Seed(m["seed"]); !ok && err == nil {
+				err = fmt.Errorf("%s: :seed %s is not a 64-bit whole number; one past 2^53 from JavaScript goes as a decimal string", n, show(m["seed"]))
+			}
+		}
 		out = append(out, sh)
 	}
-	return out
+	return out, err
 }
 
 // Cut reads what undertone/cut takes, {:group g :fade-ms ms}; :fade-ms

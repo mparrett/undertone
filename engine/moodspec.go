@@ -44,8 +44,26 @@ func clonePhrasing(p *Phrasing) *Phrasing {
 		return nil
 	}
 	c := *p
-	c.Drop = slices.Clone(p.Drop)
+	c.Drop = slices.Clone(soundDrop(p.Drop))
 	return &c
+}
+
+// soundDrop is a drop list with only the entries that name one layer. The
+// arc ranks layers by their place in the list, so an entry naming none, or
+// several, would hold a place and drop nothing; and a mood written out
+// names each entry as one layer. It is d itself when every entry is sound.
+func soundDrop(d []Layers) []Layers {
+	ok := func(l Layers) bool { return bits.OnesCount8(uint8(l)) == 1 }
+	if !slices.ContainsFunc(d, func(l Layers) bool { return !ok(l) }) {
+		return d
+	}
+	out := make([]Layers, 0, len(d))
+	for _, l := range d {
+		if ok(l) {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 func cloneMemory(m *Memory) *Memory {
@@ -280,8 +298,11 @@ func (s MoodSpec) EDN() string {
 func (t *Phrasing) edn(num func(float64) string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, " :phrasing  {:phrase-min %d :phrase-max %d :break-chance %s\n", t.PhraseMin, t.PhraseMax, num(t.BreakChance))
-	drop := make([]string, len(t.Drop))
-	for i, l := range t.Drop {
+	// as it plays (soundDrop): an entry naming no layer would index the
+	// names past their end
+	sound := soundDrop(t.Drop)
+	drop := make([]string, len(sound))
+	for i, l := range sound {
 		drop[i] = ":" + LayerNames()[bits.TrailingZeros8(uint8(l))]
 	}
 	fmt.Fprintf(&b, "             :drop [%s]", strings.Join(drop, " "))

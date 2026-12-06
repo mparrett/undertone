@@ -152,7 +152,11 @@ func toPhrasing(t *engine.Phrasing) *phrasingJSON {
 	}
 	j := &phrasingJSON{PhraseMin: t.PhraseMin, PhraseMax: t.PhraseMax, BreakChance: t.BreakChance, Shade: t.Shade, Drop: []string{}}
 	for _, l := range t.Drop {
-		j.Drop = append(j.Drop, layerOf(l))
+		// one layer an entry, as the engine takes it: any other would index
+		// the names past their end
+		if bits.OnesCount8(uint8(l)) == 1 {
+			j.Drop = append(j.Drop, layerOf(l))
+		}
 	}
 	return j
 }

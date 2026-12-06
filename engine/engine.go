@@ -86,9 +86,9 @@ type ustate struct {
 	// comb, room: retriggered legato, so the ring carries into the new note
 	// rather than the line being emptied, which would cut it with a click
 	held bool
-	// tf is the note's touch on this unit (feel.go): an env's decay, a
+	// tf is the note's stroke on this unit: an env's decay, a
 	// lowpass's cutoff or an out's gain is multiplied by it. 1 for a note
-	// with no touch, which leaves every product the float it was.
+	// with no stroke, which leaves every product the float it was.
 	tf float64
 	// tfTo is where an out's tf is gliding: a note struck over one still
 	// ringing moves an upper partial's level there rather than stepping it.
@@ -97,12 +97,11 @@ type ustate struct {
 
 type Voice struct {
 	patch Patch
-	// touch is how the voice's next note is struck (feel.go). The sequencer
-	// sets it before it triggers or retriggers an authored note, and a note
-	// waiting in pend is struck with it when it fires. Zero for every other
-	// voice.
-	touch    touch
-	touched  bool    // the sounding note has a touch
+	// stroke is how the voice's next note is struck. Whoever starts a note
+	// sets it before triggering or retriggering, and a note waiting in pend
+	// is struck with it when it fires. Zero unless set.
+	stroke   stroke
+	touched  bool    // the sounding note has a stroke
 	detune   float64 // the sounding note's, in semitones: added to every osc and string
 	note     int
 	gain     float64
@@ -121,9 +120,7 @@ type Voice struct {
 	// fadeFrames rather than stepping it, which would click. A note it has to
 	// replace waits in pend until the old one has faded to silence.
 	gainTo, gainStep float64
-	pend             trackRow
-	pendRows         int
-	pendSeed         uint64
+	pend             queued
 
 	// gateSamples is the one-shot lane's gate clock (sfx.go). Sequencer
 	// voices gate in rows via step(); one-shots are off the grid, so their
@@ -150,8 +147,8 @@ func (v *Voice) trigger(patch Patch, note, gateRows int, gain float64, seed uint
 	// ringing would step the gain, and click; it glides there instead, as a
 	// mood change's does. Untouched notes in a lane share a level, and step
 	// as they always have.
-	glide := legato && (v.touched || v.touch != (touch{}))
-	v.touched = v.touch != (touch{})
+	glide := legato && (v.touched || v.stroke != (stroke{}))
+	v.touched = v.stroke != (stroke{})
 	v.patch = patch
 	v.note = clampNote(note)
 	if glide {
@@ -160,7 +157,7 @@ func (v *Voice) trigger(patch Patch, note, gateRows int, gain float64, seed uint
 		v.gain = gain
 		v.gainTo = gain
 	}
-	v.pend = trackRow{}
+	v.pend = queued{}
 	v.gate = true
 	v.gateRows = gateRows
 	v.active = true
@@ -169,7 +166,7 @@ func (v *Voice) trigger(patch Patch, note, gateRows int, gain float64, seed uint
 	}
 	v.units = v.units[:len(patch)]
 	v.lineOut = false
-	v.detune = v.touch.detune
+	v.detune = v.stroke.detune
 	chain := 0 // the outs before this unit: chain 0 is the patch's first partial
 	for i := range v.units {
 		u := &v.units[i]
@@ -190,7 +187,7 @@ func (v *Voice) trigger(patch Patch, note, gateRows int, gain float64, seed uint
 			u.held, u.kpos, u.tick = true, kpos, tick
 		}
 		u.sweep = 1
-		u.tf = v.touch.unit(patch[i].op, chain)
+		u.tf = v.stroke.unit(patch[i].op, chain)
 		u.tfTo = u.tf
 		if patch[i].op == opOut {
 			chain++
@@ -386,22 +383,22 @@ func (v *Voice) stepGain() {
 // firePend starts the pending note from silence: the old note has faded out
 // or died, so nothing of it carries over.
 func (v *Voice) firePend() {
-	tr := v.pend
+	q := v.pend
 	v.active = false
-	v.trigger(tr.patch, tr.note, v.pendRows, tr.gain, v.pendSeed)
+	v.trigger(q.patch, q.note, q.gate, q.gain, q.seed)
 	v.gain = 0
-	v.glideGain(tr.gain)
+	v.glideGain(q.gain)
 }
 
-// retrigger starts tr on v without a click: a sounding voice fades out
+// retrigger starts a note on v without a click: a sounding voice fades out
 // first, and the new note fades in. A voice already below -60 dB, such as a
 // release tail, has nothing left to click, so the note starts at once.
-func (v *Voice) retrigger(tr trackRow, gateRows int, seed uint64) {
+func (v *Voice) retrigger(patch Patch, note, gateRows int, gain float64, seed uint64) {
 	if !v.active || v.level() < 1e-3 {
-		v.trigger(tr.patch, tr.note, gateRows, tr.gain, seed)
+		v.trigger(patch, note, gateRows, gain, seed)
 		return
 	}
-	v.pend, v.pendRows, v.pendSeed = tr, gateRows, seed
+	v.pend = queued{patch, note, gain, gateRows, seed}
 	v.glideGain(0)
 }
 
@@ -1690,7 +1687,7 @@ type Synth struct {
 	samplesPerRow int
 	// touch is how each authored note of the pattern is struck, by lane and
 	// row (feel.go); applyGrid fills it, and a fresh pattern clears it.
-	touch [2][rows]touch
+	touch [2][rows]stroke
 	// lateBy is how many frames after its row each authored note starts, by
 	// lane and row, and late the note of each lane that is waiting to
 	// (feel.go).
@@ -2231,7 +2228,7 @@ func (s *Synth) redrawNow() {
 		s.pats = buildPatterns(s.params, pat)
 		s.drums = buildDrums(s.params, pat)
 	}
-	s.touch, s.lateBy = [2][rows]touch{}, [2][rows]int{}
+	s.touch, s.lateBy = [2][rows]stroke{}, [2][rows]int{}
 	for r := 0; r <= row; r++ {
 		s.finishRow(pat, r)
 	}
@@ -2271,7 +2268,7 @@ func (s *Synth) revoice(t, pat, row int) {
 			}
 		} else if !waiting {
 			s.setTouch(t, r)
-			v.retrigger(tr, left, s.params.Seed+uint64(pat*rows+r))
+			v.retrigger(tr.patch, tr.note, left, tr.gain, s.params.Seed+uint64(pat*rows+r))
 			s.noteAt(t, NoteRevoice, tr.note, tr.gain, r, pat)
 		}
 		return
@@ -2304,7 +2301,7 @@ func (s *Synth) step() {
 			s.glide.c = nil // a newer change replaces one on its way
 			s.apply(c)
 		}
-		s.touch, s.lateBy = [2][rows]touch{}, [2][rows]int{}
+		s.touch, s.lateBy = [2][rows]stroke{}, [2][rows]int{}
 	}
 	if s.glide.c != nil {
 		s.glide.row(s)
@@ -2331,9 +2328,9 @@ func (s *Synth) step() {
 			s.strike(t, tr, seed, s.row, s.pat)
 		default:
 			if v.pend.note != 0 {
-				v.pendRows--
-				if v.pendRows <= 0 {
-					v.pend = trackRow{}
+				v.pend.gate--
+				if v.pend.gate <= 0 {
+					v.pend = queued{}
 				}
 			}
 			if v.active && v.gate {
@@ -2358,7 +2355,7 @@ func (s *Synth) strike(t int, tr trackRow, seed uint64, row, pat int) {
 	if v.pend.note != 0 || v.gain != v.gainTo || v.active && !samePatch(v.patch, tr.patch) {
 		// mid-fade, a trigger would step the gain; on a new patch it
 		// would cut the old one off
-		v.retrigger(tr, tr.gateRows, seed)
+		v.retrigger(tr.patch, tr.note, tr.gateRows, tr.gain, seed)
 		s.noteAt(t, NoteRetrigger, tr.note, tr.gain, row, pat)
 		return
 	}

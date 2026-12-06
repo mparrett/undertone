@@ -407,7 +407,7 @@ func TestRetriggerOverAnInaudibleAttackStartsAtOnce(t *testing.T) {
 	if v.level() >= 1e-3 {
 		t.Fatalf("level %v: the attack is not yet inaudible; the test needs a quieter start", v.level())
 	}
-	v.retrigger(trackRow{45, 0.6, 16, drone}, 16, 2)
+	v.retrigger(drone, 45, 16, 0.6, 2)
 	if !samePatch(v.patch, drone) || v.pend.note != 0 {
 		t.Error("a new note over an inaudible attack waited for a fade")
 	}

@@ -16,7 +16,6 @@ import (
 // notes, and then render plays the frame.
 //
 // The line is not yet clean: a voice still counts a note's length in rows,
-// holds a waiting note as the sequencer's trackRow and knows feel's touch,
 // and the music layer starts a note by reaching for the voice. Each method
 // here, though, is the kernel's alone, and TestKernelLine keeps a music word
 // from being written into one.
@@ -268,4 +267,58 @@ func (x *busStage) run(l, r *float64, b *sends) {
 		b.verb *= 1 + x.wash
 	}
 	b.delay *= 1 + x.echo
+}
+
+// stroke is how one note is struck, as offsets from the patch as written, so
+// the zero stroke is the patch itself. Whoever starts a note decides it; the
+// voice only plays it. The music layer's word for the stroke it gives a note
+// is the note's touch (feel.go), and its tests keep that word.
+type stroke struct {
+	bright float64 // brightness - 1: upper partials' level and decay, a lowpass's cutoff
+	ring   float64 // ring - 1: every envelope's decay
+	detune float64 // semitones
+}
+
+// unit is the factor the stroke puts on a unit: an env's decay, a lowpass's
+// cutoff, an out's gain. chain counts the outs before the unit, so chain 0
+// is the patch's first partial, the fundamental, which brightness leaves
+// alone.
+//
+// The rule is the listening mock's, and it reads a patch by its shape: an
+// additive voice (chime, kalimba) gets quieter, shorter upper partials on a
+// softer note, and a filtered one (pluck, reed) a lower cutoff. A voice
+// with one partial and no filter (bell, clang) has no brightness to move,
+// and takes only the level, ring and tuning. An svf is left alone: Open
+// already glides its cutoff.
+func (t stroke) unit(op, chain int) float64 {
+	if t == (stroke{}) {
+		return 1
+	}
+	b := 1 + t.bright
+	switch op {
+	case opEnv:
+		if chain > 0 {
+			return (1 + t.ring) * b
+		}
+		return 1 + t.ring
+	case opLpf:
+		return b * b
+	case opOut:
+		if chain > 0 {
+			return b * b
+		}
+	}
+	return 1
+}
+
+// queued is a note waiting for its voice: the one sounding fades to silence
+// first, and the note starts then, from nothing. gate counts down while it
+// waits, in the same steps a sounding note's does, so a note that waits
+// longer than it would have lasted is dropped. The zero value is no note.
+type queued struct {
+	patch Patch
+	note  int
+	gain  float64
+	gate  int
+	seed  uint64
 }

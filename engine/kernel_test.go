@@ -25,12 +25,18 @@ var musicInEngine = []string{
 	"LayerDrone", "LayerFifth", "LayerPad", "LayerLead", "LayerAir", "LayerPulse", "LayerDrums", "LayerBass",
 }
 
+// kernelFiles are the sound engine's own: nothing in one may use a music
+// layer's name. A kernel method in any other file is held to the same.
+var kernelFiles = map[string]bool{
+	"kernel.go": true, "voice.go": true, "patches.go": true, "reverb.go": true,
+}
+
 // kernelMay are the music files' names the kernel uses on purpose.
 var kernelMay = map[string]string{
 	"nDrums": "how many drum voices it holds; which lane each is, it does not know",
 }
 
-// Every method of the kernel, and the file that declares it, is free of the
+// Every method of the kernel, and every file of its own, is free of the
 // music layer's names: those the music's files declare, and the ones listed
 // for engine.go. The compiler already keeps a kernel method from a Synth's
 // music fields; this keeps it from the package's. It reads names, not
@@ -82,38 +88,59 @@ func TestKernelLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	methods := 0
+	// top reports whether id is a name the file being read declares at its
+	// top: in a music file those are the music's names, and a kernel method
+	// there may not use them
+	var top func(id *ast.Ident) bool
 	check := func(n ast.Node, where string) {
-		ast.Inspect(n, func(n ast.Node) bool {
+		// a method's own name is in its type's space, not the package's
+		var own *ast.Ident
+		if fn, ok := n.(*ast.FuncDecl); ok && fn.Recv != nil {
+			own = fn.Name
+		}
+		var walk func(n ast.Node) bool
+		walk = func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.SelectorExpr:
 				// what is reached through a value is that value's business
-				ast.Inspect(n.X, func(n ast.Node) bool {
-					if id, ok := n.(*ast.Ident); ok && id.Obj == nil && music[id.Name] {
-						t.Errorf("%s: %s uses %s, a music layer's name", fset.Position(id.Pos()), where, id.Name)
-					}
-					return true
-				})
+				ast.Inspect(n.X, walk)
 				return false
 			case *ast.KeyValueExpr:
 				// a literal's key is a field of its type, not a name here
 				if _, ok := n.Key.(*ast.Ident); ok {
-					ast.Inspect(n.Value, func(n ast.Node) bool {
-						if id, ok := n.(*ast.Ident); ok && id.Obj == nil && music[id.Name] {
-							t.Errorf("%s: %s uses %s, a music layer's name", fset.Position(id.Pos()), where, id.Name)
-						}
-						return true
-					})
+					ast.Inspect(n.Value, walk)
 					return false
 				}
 			case *ast.Ident:
-				// Obj is set for what the file itself declares: a local, a
-				// parameter, or a name of its own at the top
-				if n.Obj == nil && music[n.Name] {
+				// Obj is set for what the file itself declares: a local or a
+				// parameter, which is no one's name, or a name at its top
+				if n != own && (n.Obj == nil || top(n)) && music[n.Name] {
 					t.Errorf("%s: %s uses %s, a music layer's name", fset.Position(n.Pos()), where, n.Name)
 				}
 			}
 			return true
-		})
+		}
+		ast.Inspect(n, walk)
+	}
+	// the kernel's types: a method of one is the kernel's wherever it is written
+	kernelTypes := map[string]bool{}
+	for p := range kernelFiles {
+		f, err := parser.ParseFile(fset, p, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range f.Decls {
+			if g, ok := d.(*ast.GenDecl); ok {
+				for _, sp := range g.Specs {
+					if ts, ok := sp.(*ast.TypeSpec); ok {
+						kernelTypes[ts.Name.Name] = true
+					}
+				}
+			}
+		}
+	}
+	if !kernelTypes["kernel"] || !kernelTypes["Voice"] {
+		t.Fatalf("the kernel's files declare %v: are kernelFiles still its files?", kernelTypes)
 	}
 	for _, p := range paths {
 		if strings.HasSuffix(p, "_test.go") {
@@ -123,25 +150,27 @@ func TestKernelLine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		own := kernelFiles[p]
+		top = func(id *ast.Ident) bool { return !own && f.Scope.Objects[id.Name] == id.Obj }
 		for _, d := range f.Decls {
 			fn, isFunc := d.(*ast.FuncDecl)
-			if p == "kernel.go" {
-				check(d, "kernel.go")
-				if isFunc && fn.Recv != nil {
-					methods++
+			recv := ""
+			if isFunc && fn.Recv != nil {
+				typ := fn.Recv.List[0].Type
+				if st, ok := typ.(*ast.StarExpr); ok {
+					typ = st.X
 				}
-				continue
+				if id, ok := typ.(*ast.Ident); ok {
+					recv = id.Name
+				}
 			}
-			if !isFunc || fn.Recv == nil {
-				continue
-			}
-			typ := fn.Recv.List[0].Type
-			if st, ok := typ.(*ast.StarExpr); ok {
-				typ = st.X
-			}
-			if id, ok := typ.(*ast.Ident); ok && id.Name == "kernel" {
+			if recv == "kernel" {
 				methods++
-				check(fn, "kernel."+fn.Name.Name)
+			}
+			if kernelFiles[p] {
+				check(d, p)
+			} else if kernelTypes[recv] {
+				check(fn, recv+"."+fn.Name.Name)
 			}
 		}
 	}

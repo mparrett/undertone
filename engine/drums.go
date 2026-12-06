@@ -370,15 +370,6 @@ func (r *ratchet) arm(n, span int, gain float64, seed uint64) {
 	*r = ratchet{left: gap + 1, gap: gap, n: n - 1, gain: gain * 0.75, seed: seed}
 }
 
-// strike hits a drum lane afresh. trigger's legato path suits drones but not
-// drums: a lane that hits every 16th is still active at its next hit, and
-// carrying its envelope and phase over would soften every transient and
-// start the clap's re-hits mid-burst.
-func (v *Voice) strike(k drumSound, gain float64, seed uint64) {
-	v.active = false
-	v.trigger(k.patch, k.note, 1, gain, seed)
-}
-
 // tickDrums fires any grace, off 16th or ratchet that is due in the frame
 // about to render. A hit reaches only its own lane's voice, so all of them
 // can be struck before any voice runs.

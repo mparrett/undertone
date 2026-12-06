@@ -120,6 +120,15 @@ func (r *reader) form() (any, error) {
 		if n, err := strconv.ParseInt(t, 10, 64); err == nil {
 			return n, nil
 		}
+		// A whole number past int64 is a seed written unsigned: it is kept
+		// as its 64 bits, as lg holds one, and not rounded into a float.
+		if strings.Trim(t, "0123456789") == "" {
+			u, err := strconv.ParseUint(t, 10, 64)
+			if err != nil {
+				return nil, r.errorf("%s is too large: a whole number here is 64 bits", t)
+			}
+			return int64(u), nil
+		}
 		// only what is written as a float: 12N or 0x10 is not one
 		if strings.Trim(t, "0123456789.eE+-") == "" {
 			if f, err := strconv.ParseFloat(t, 64); err == nil {

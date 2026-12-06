@@ -954,66 +954,12 @@ function setPlaying(on) {
   $("play").innerHTML = playing ? "&#10074;&#10074; stop" : "&#9654; play";
 }
 
-// ---- a small EDN reader: maps, vectors, keywords, numbers, strings ----
-function readEDN(src) {
-  let i = 0;
-  const ws = () => { while (i < src.length) { if (/[\s,]/.test(src[i])) i++; else if (src[i] === ";") { while (i < src.length && src[i] !== "\n") i++; } else break; } };
-  const val = () => {
-    ws(); const c = src[i];
-    if (c === "{") { i++; const m = {}; for (;;) { ws(); if (src[i] === "}") { i++; return m; } const k = val(); m[k] = val(); } }
-    if (c === "[" || c === "(") { const end = c === "[" ? "]" : ")"; i++; const v = []; for (;;) { ws(); if (src[i] === end) { i++; return v; } v.push(val()); } }
-    if (c === '"') {
-      let s = "", j = i + 1;
-      for (; j < src.length && src[j] !== '"'; j++) s += src[j] === "\\" && j + 1 < src.length ? src[++j] : src[j];
-      if (j >= src.length) throw new Error(`EDN: a string opened at ${i} never closes`);
-      i = j + 1; return s;
-    }
-    const m = /^[^\s,{}\[\]()";]+/.exec(src.slice(i)); if (!m) throw new Error(`EDN: unexpected ${c ?? "end"} at ${i}`);
-    i += m[0].length; const t = m[0];
-    if (t[0] === ":") return t;
-    if (!isNaN(+t)) return +t;
-    if (t === "true" || t === "false") return t === "true";
-    if (t === "nil") return null;
-    return t;
-  };
-  const v = val(); ws();
-  if (i < src.length) throw new Error(`EDN: unexpected ${src[i]} at ${i}, after the end`);
-  return v;
-}
-const kw = (x) => typeof x === "string" && x[0] === ":" ? x.slice(1) : x;
-const unitsOf = (v) => {
-  if (!Array.isArray(v)) throw new Error("EDN: a patch is a vector of units, [[:env …] [:osc …] …]");
-  return v.map((u, n) => {
-  if (!Array.isArray(u) || typeof u[0] !== "string" || u[0][0] !== ":") throw new Error(`EDN: unit ${n} should be a vector starting with an op, like [:mul]`);
-  let [op, ...rest] = u;
-  op = kw(op); let shape = "";
-  // as the engine's reader: an osc names its shape second, and only an osc names one
-  if (op === "osc") {
-    if (typeof rest[1] !== "string") throw new Error(`EDN: unit ${n} osc needs a shape second, like [:osc 0 :sine 0 1]`);
-    shape = kw(rest[1]); rest.splice(1, 1);
-  }
-  if (rest.some((x) => typeof x !== "number")) throw new Error(`EDN: unit ${n} ${op} takes numbers only`);
-  return { Op: op, Shape: shape, Args: rest };
-  });
-};
-const patchOf = (p) => typeof p === "string" ? { Name: kw(p), Units: [] }
-  : Array.isArray(p) ? { Name: "", Units: unitsOf(p) } : { Name: kw(p[":name"] || ""), Units: unitsOf(p[":patch"]) };
-
-// Read a shot, lead or palette map; throws on bad EDN or an unknown shape.
+// Read a shot, lead or palette map, a def of one too, with the reader a
+// game's sound goes through; throws with what it says is wrong.
 function soundOf(text) {
-  const m = readEDN(text);
-  if (!m || typeof m !== "object" || Array.isArray(m)) throw new Error("EDN: expected a map, {:name … }");
-  const name = kw(m[":name"]);
-  let k, s;
-  if (":gate-ms" in m) { k = "shot"; s = { Name: name, GateMS: m[":gate-ms"], Units: unitsOf(m[":patch"]) }; }
-  else if (":gate" in m) { k = "lead"; s = { Name: name, Gate: m[":gate"], ...patchOf(m[":patch"]), }; s.Name = name; }
-  else if (":kit" in m || ":drone" in m) {
-    k = "palette"; s = { Name: name, Kit: [] };
-    for (const t of TRACKS) if (m[":" + t]) s[cap(t)] = patchOf(m[":" + t]);
-    s.Kit = (m[":kit"] || [":default", ":default", ":default"]).map((d) => d === ":default" ? { Name: "", Units: [], Note: 0, Default: true }
-      : { ...patchOf(d[":patch"]), Note: d[":note"], Default: false });
-  } else throw new Error("EDN: not a shot (:gate-ms), lead (:gate) or palette (:kit)");
-  return { k, s, name };
+  const r = JSON.parse(U().readSound(text));
+  if (r.error) throw new Error(r.error);
+  return r;
 }
 // Apply the EDN box. From a link (keep=false) the box is then rewritten from
 // the sound; while typing (keep=true) the text and caret stay as typed.
@@ -1104,21 +1050,22 @@ function showKeyTake() {
   $("takeedn").value = `[{:shot :${spec.Name} :degree 0 :gain ${+$("sgain").value}}]`;
 }
 function parseTake(text) {
-  // readEDN reads numbers as JS numbers; a 64-bit seed must stay whole
-  const forms = readEDN("[" + text.replace(/(:seed\s+)(-?\d+)/g, '$1"$2"') + "\n]");
+  // the binding's reader: names come without their colon, and a seed past 2^53 as a string
+  const read = U().readEDN("[" + text + "\n]");
+  if (read.error) throw new Error(read.error);
+  const forms = read.value;
   let tk = null; const names = [];
   for (const f of forms) {
     if (Array.isArray(f)) tk = f;
-    else if (f && typeof f === "object" && ":gate-ms" in f) {
-      const n = kw(f[":name"]);
-      const err = U().register("shot", JSON.stringify({ Name: n, GateMS: f[":gate-ms"], Units: unitsOf(f[":patch"]) }));
+    else if (f && typeof f === "object" && "gate-ms" in f) {
+      const n = f.name;
+      const err = U().registerShot(f);
       if (err) throw new Error(`${n}: ${err}`);
       registered.shot.add(n); names.push(n);
-    } else if (f && typeof f === "object" && ":shot" in f) tk = [f];
+    } else if (f && typeof f === "object" && "shot" in f) tk = [f];
   }
   if (!tk || !tk.length) throw new Error("no take: paste a vector of trigger maps, [{:shot :tink :degree 0} …]");
-  const trs = tk.map((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [kw(k), kw(v)])));
-  return { trs, names };
+  return { trs: tk, names };
 }
 // Cut the text after each top-level vector, skipping strings and comments;
 // anything after the last vector (say, shot maps) joins the last piece.

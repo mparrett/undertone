@@ -23,7 +23,6 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -172,71 +171,19 @@ func (m *Music) cut(v vm.Value) (vm.Value, error) {
 	return vm.NIL, nil
 }
 
-// cutArgs reads {:group g :fade-ms ms}; :fade-ms defaults to 30.
+// cutArgs reads undertone/cut's map, as score reads it.
 func cutArgs(v vm.Value) (string, float64, error) {
-	lgm, ok := v.(*vm.PersistentMap)
-	if !ok {
-		return "", 0, fmt.Errorf("undertone/cut: takes a map {:group g :fade-ms ms}")
+	group, fadeMS, err := score.Cut(plain(v))
+	if err != nil {
+		return "", 0, fmt.Errorf("undertone/cut: %w", err)
 	}
-	group, ok := kwStr(lgm, "group")
-	if !ok || group == "" {
-		return "", 0, fmt.Errorf("undertone/cut: :group must be a keyword or a non-empty string")
-	}
-	fadeMS := 30.0
-	flt(lgm, "fade-ms", &fadeMS)
 	return group, fadeMS, nil
 }
 
-// shots reads one trigger map or a vector of them; a map without :shot is
-// skipped.
+// shots reads one trigger map or a vector of them, as score reads them. A
+// seed it cannot read plays as none, since a trigger answers nothing.
 func shots(v vm.Value) []engine.Shot {
-	var out []engine.Shot
-	var maps []*vm.PersistentMap
-	if pm, ok := v.(*vm.PersistentMap); ok {
-		maps = append(maps, pm)
-	} else if vec, ok := asVec(v); ok {
-		for _, e := range vec {
-			if pm, ok := e.(*vm.PersistentMap); ok {
-				maps = append(maps, pm)
-			}
-		}
-	}
-	for _, lgm := range maps {
-		name, ok := kwStr(lgm, "shot")
-		if !ok {
-			continue
-		}
-		sh := engine.Shot{Name: name, Gain: 1, Pan: 0.5}
-		flt(lgm, "gain", &sh.Gain)
-		flt(lgm, "pan", &sh.Pan)
-		flt(lgm, "delay-ms", &sh.DelayMS)
-		// :send and :verb scale the patch's send to the delay and the room
-		// (1 as authored, 0 none); the engine takes them as cuts.
-		send, verb := 1.0, 1.0
-		flt(lgm, "send", &send)
-		flt(lgm, "verb", &verb)
-		sh.Dry, sh.DryVerb = 1-send, 1-verb
-		// :group tags the shot for undertone/cut (a keyword or a string).
-		sh.Group, _ = kwStr(lgm, "group")
-		if integer(lgm, "note", &sh.Note) {
-			sh.HasNote = true
-		} else if integer(lgm, "degree", &sh.Degree) {
-			sh.HasDegree = true
-			integer(lgm, "octave", &sh.Octave)
-		}
-		// Seeds may arrive as an lg int or as a decimal string (a seed that
-		// has to survive a JSON hop loses int64 precision as a number).
-		// Accept both.
-		var seed int
-		if integer(lgm, "seed", &seed) {
-			sh.Seed = uint64(seed)
-		} else if s, ok := kwStr(lgm, "seed"); ok {
-			if v, err := strconv.ParseInt(s, 10, 64); err == nil {
-				sh.Seed = uint64(v)
-			}
-		}
-		out = append(out, sh)
-	}
+	out, _ := score.Trigger(plain(v))
 	return out
 }
 
@@ -499,101 +446,6 @@ type output interface {
 	Resume()
 }
 
-// shotSpec reads an lg shot map into a spec; RegisterShot judges the patch.
-func shotSpec(v vm.Value) (engine.ShotSpec, error) {
-	var s engine.ShotSpec
-	m, ok := v.(*vm.PersistentMap)
-	if !ok {
-		return s, fmt.Errorf("want a map, got %s", v.Type().Name())
-	}
-	if s.Name, ok = kwStr(m, "name"); !ok {
-		return s, fmt.Errorf("want :name as a keyword or string")
-	}
-	if !flt(m, "gate-ms", &s.GateMS) {
-		return s, fmt.Errorf("want :gate-ms as a number")
-	}
-	var err error
-	s.Units, err = unitSpecs(at(m, "patch"))
-	return s, err
-}
-
-// unitSpecs reads an lg patch vector, [[:env ...] [:osc ...] ...], into units.
-func unitSpecs(v vm.Value) ([]engine.UnitSpec, error) {
-	units, ok := asVec(v)
-	if !ok {
-		return nil, fmt.Errorf("want :patch as a vector of units")
-	}
-	var out []engine.UnitSpec
-	for i, uv := range units {
-		u, ok := asVec(uv)
-		if !ok || len(u) == 0 {
-			return nil, fmt.Errorf("unit %d: want a vector such as [:out 0.5 0.5]", i)
-		}
-		var us engine.UnitSpec
-		if k, ok := u[0].(vm.Keyword); ok {
-			us.Op = string(k)
-		}
-		for j, x := range u[1:] {
-			switch x := x.(type) {
-			case vm.Float:
-				us.Args = append(us.Args, float64(x))
-			case vm.Int:
-				us.Args = append(us.Args, float64(x))
-			case vm.Keyword:
-				// an osc names its shape second: [:osc transpose :sine sweep decay]
-				if us.Op != "osc" || j != 1 {
-					return nil, fmt.Errorf("unit %d: %s at %d; only an osc names a shape, second", i, x, j+1)
-				}
-				us.Shape = string(x)
-			default:
-				return nil, fmt.Errorf("unit %d: %s is not a number or a shape", i, x.Type().Name())
-			}
-		}
-		out = append(out, us)
-	}
-	return out, nil
-}
-
-// lg map readers.
-// Absent keys leave the target untouched; that is the partial-merge contract.
-
-func at(m *vm.PersistentMap, k string) vm.Value {
-	return m.ValueAtOr(vm.Keyword(k), vm.NIL)
-}
-
-// flt accepts both lg ints and floats, so a derivation may write :bpm 60.
-func flt(m *vm.PersistentMap, k string, dst *float64) bool {
-	switch v := at(m, k).(type) {
-	case vm.Float:
-		*dst = float64(v)
-	case vm.Int:
-		*dst = float64(v)
-	default:
-		return false
-	}
-	return true
-}
-
-func integer(m *vm.PersistentMap, k string, dst *int) bool {
-	v, ok := at(m, k).(vm.Int)
-	if !ok {
-		return false
-	}
-	*dst = int(v)
-	return true
-}
-
-// kwStr reads a key that may be written as either :chime or "chime".
-func kwStr(m *vm.PersistentMap, k string) (string, bool) {
-	switch v := at(m, k).(type) {
-	case vm.Keyword:
-		return string(v), true
-	case vm.String:
-		return string(v), true
-	}
-	return "", false
-}
-
 // current is the Music instance the audio natives act on. It is indirect
 // because namespace registration must happen exactly once per process: a
 // second vm.NewNamespace("undertone") does replace the registry entry, but lg code
@@ -701,7 +553,7 @@ func installNS() {
 	// {:name :ping :gate-ms 20 :patch [[:env 0.001 0.2 0 0.1] [:osc 0 :sine 0 1] [:mul] [:out 0.5 0.5]]}.
 	// Unlike a trigger it reports a bad patch, since one is a bug in the game.
 	ns.Def("register-shot", native("register-shot", 1, func(a []vm.Value) (vm.Value, error) {
-		s, err := shotSpec(a[0])
+		s, err := score.Shot(plain(a[0]))
 		if err == nil {
 			err = engine.RegisterShot(s)
 		}
@@ -715,7 +567,7 @@ func installNS() {
 	// ... :kit [:default {:note 35 :patch :slam} :default]}. A track is a
 	// built-in patch by keyword, a units vector, or {:name :x :patch [units]}.
 	ns.Def("register-palette", native("register-palette", 1, func(a []vm.Value) (vm.Value, error) {
-		s, err := paletteSpec(a[0])
+		s, err := score.Palette(plain(a[0]))
 		if err == nil {
 			err = engine.RegisterPalette(s)
 		}
@@ -727,7 +579,7 @@ func installNS() {
 	// A game's own lead, for a mood's :leads or a :lead, in the shape
 	// engine.LeadSpec.EDN writes: {:name :glass :gate 1 :patch [units]}.
 	ns.Def("register-lead", native("register-lead", 1, func(a []vm.Value) (vm.Value, error) {
-		s, err := leadSpec(a[0])
+		s, err := score.Lead(plain(a[0]))
 		if err == nil {
 			err = engine.RegisterLead(s)
 		}

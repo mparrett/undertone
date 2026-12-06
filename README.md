@@ -530,16 +530,18 @@ theme file holds, what a page's text box holds, and the object a page passes.
 
 A grid and a theme are each described once, in a table of keys that the reader
 and the writer both walk, and a key that is not in it is an error from every
-host. As of 2026-12-05 a theme, the settings (the map `undertone/set-parameters`
-takes, and when it lands) and a mood's entry go through it; a host's own shots,
-leads and palettes, and a shot fired, are still read by each host for itself.
-The grid page keeps its own settings: half of them are its arc dials, which
-the map has no keys for.
+host. As of 2026-12-05 everything lg sends goes through it: a theme, the
+settings (the map `undertone/set-parameters` takes, and when it lands), a
+mood's entry, a shot's, a lead's and a palette's spec, a trigger and a cut.
+Two pages still keep a shape of their own. The grid page's settings: half of
+them are its arc dials, which the map has no keys for. And the Designer's
+mood, which it edits as JSON.
 
 `jsbind` is the engine's binding for JavaScript, as `letgo` is lg's: the same
 verbs in camel case, taking the same shapes, or the EDN text as a string. So
 far the settings', `setParameters(map, when)` and `deriveSpec(mood, seed, level,
-tension)`, and a theme's: `playTheme(theme)`, `reviseTheme(theme, when)`,
+tension)`; a sound's, `registerShot(spec)`, `registerLead(spec)`,
+`registerPalette(spec)`, `trigger(shots)` and `cut(map)`; and a theme's: `playTheme(theme)`, `reviseTheme(theme, when)`,
 `endTheme(count)`, `themePlaying()`, and beside them `readTheme`, `themeEDN`
 and `readEDN`. A theme's verbs answer `""`, or why not; one that has something
 to hand back answers `{value}` or `{error}`. A seed past 2^53 goes each way as

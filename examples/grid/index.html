@@ -163,6 +163,7 @@
      What the arc takes out of the bed, and brings back, shows here and nowhere else on the page. */
   #bedlanes { display: none; margin-bottom: 6px; }
   :root.bedon #bedlanes { display: block; }
+  #bedlanes .lane { margin: 0; } /* not a lane's own 5px under it: --bedh counts 2px between */
   #bedlanes .lane + .lane { margin-top: 2px; }
   #bedlanes .lane span { font-size: 9px; line-height: 8px; }
   .strip.back { height: 8px; }
@@ -838,8 +839,9 @@
     mp.textContent = st.mood; lp.textContent = st.voice; bp.textContent = st.bassVoice || "pluck"; dp.textContent = groove || "mood's";
     $("lead").classList.toggle("silent", st.voice === NONE); $("bass").classList.toggle("silent", st.bassVoice === NONE);
     $("bed").classList.toggle("on", st.bed);
-    if (document.documentElement.classList.toggle("bedon", st.bed) !== bedShown) {
-      bedShown = st.bed;
+    // !!: a pattern from before the bed was kept has none, and toggle with undefined flips each time
+    if (document.documentElement.classList.toggle("bedon", !!st.bed) !== bedShown) {
+      bedShown = !!st.bed;
       dispatchEvent(new Event("resize")); // its strips take room from the cells
     }
     for (const b of document.querySelectorAll("[data-gen]")) b.classList.toggle("on", st.generated.includes(b.dataset.gen));

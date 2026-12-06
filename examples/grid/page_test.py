@@ -417,6 +417,9 @@ def bed_strips(browser, url):
     shown = "getComputedStyle(document.getElementById('bedlanes')).display"
     with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
         check("with the bed on, its strips show", p.js(shown) == "block", p.js(shown))
+        # the rows are sized by what the strips are said to take, so the two must agree
+        took = p.js("(() => { const b = document.getElementById('bedlanes'); return [Math.round(b.getBoundingClientRect().height + parseFloat(getComputedStyle(b).marginBottom)), parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bedh'))]; })()")
+        check("and take the height the rows give up for them", took[0] == took[1], took)
         p.play()
         check("playing, the drone's strip fills", p.reaches(f"({drawn})('drone') > 40"), p.js(f"({drawn})('drone')"))
         row = "Math.round(document.querySelector('#lead .c').getBoundingClientRect().height)"

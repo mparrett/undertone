@@ -430,8 +430,7 @@ func main() {
 	}
 	// a theme's verbs are the binding's: playTheme, readTheme, themeEDN,
 	// endTheme, themePlaying
-	binding = jsbind.Add(api, syn)
-	binding.Params = p0
+	binding = jsbind.Add(api, syn, p0)
 	js.Global().Set("undertoneStudio", js.ValueOf(api))
 	js.Global().Call("undertoneStudioReady")
 	select {}

@@ -69,7 +69,7 @@ func TestValueReadsWhatJavaScriptHas(t *testing.T) {
 func TestThemeVerbs(t *testing.T) {
 	syn := engine.NewSynth(engine.DeriveDungeon(7, 2, 0))
 	api := map[string]any{}
-	Add(api, syn)
+	Add(api, syn, engine.Params{})
 	u := js.ValueOf(api)
 	// rendering is what lands a theme
 	run := func() { syn.Read(make([]byte, 4*4096)) }
@@ -125,7 +125,7 @@ func TestSettingsFromJavaScript(t *testing.T) {
 	want, _ := engine.DeriveMood("forge", 1<<60+7, 2, 0.5)
 	syn := engine.NewSynth(want)
 	api := map[string]any{}
-	b := Add(api, syn)
+	b := Add(api, syn, want)
 	var sent []engine.Params
 	b.Send = func(p engine.Params, w score.When) engine.Landing { sent = append(sent, p); return w.Send(syn, p) }
 	u := js.ValueOf(api)
@@ -167,6 +167,9 @@ func TestSettingsFromJavaScript(t *testing.T) {
 	}
 	if len(sent) != 3 || b.Params.BPM != 90 {
 		t.Error("a refused map changed the settings")
+	}
+	if r := u.Call("deriveSpec", "forge", eval("2 ** 60"), 0, 0); r.Get("error").IsUndefined() {
+		t.Error("a seed past 2^53 was taken as a number, already rounded")
 	}
 	if r := u.Call("deriveSpec", "nowhere", 1, 0, 0); r.Get("error").IsUndefined() {
 		t.Error("a mood that is not one derived")

@@ -345,6 +345,12 @@ func Seed(v any) (uint64, bool) {
 		}
 		u, err := strconv.ParseUint(n, 10, 64)
 		return u, err == nil
+	case float64:
+		// past 2^53 a float has already lost the seed it was written as:
+		// refused, so the host writes it as a string and plays the seed it meant
+		if n <= -1<<53 || n >= 1<<53 {
+			return 0, false
+		}
 	}
 	n, ok := integer(v)
 	return uint64(n), ok

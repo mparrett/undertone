@@ -128,8 +128,6 @@ func said(err error) any {
 // Binding is the settings as they stand, which each setParameters is laid
 // over, and where they are sent.
 type Binding struct {
-	// Params starts as the zero value: a host sets it to what its synth
-	// started with.
 	Params engine.Params
 	// Send sends the settings on. Nil sends them to the synth as they are; a
 	// host with more than one synth, or with settings of its own that the
@@ -152,7 +150,8 @@ func named(a []js.Value, i int) (any, error) {
 func failed(err error) any { return map[string]any{"error": err.Error()} }
 
 // Add adds the binding's verbs to api, a page's or a game's object of
-// functions, acting on syn.
+// functions, acting on syn. start is the settings syn began with, which the
+// first setParameters is laid over.
 //
 //	setParameters(map, when)  undertone/set-parameters: when is "pattern" (as none is), "now" or
 //	                          {over: seconds}; {value: where it lands} or {error}
@@ -167,8 +166,8 @@ func failed(err error) any { return map[string]any{"error": err.Error()} }
 //	readTheme(theme)          the theme as the reader took it, without playing it: {value} or {error}
 //	readEDN(text)             EDN text as an object: {value} or {error}
 //	themeEDN(theme)           a theme as the EDN text lg takes: {value} or {error}
-func Add(api map[string]any, syn *engine.Synth) *Binding {
-	b := &Binding{}
+func Add(api map[string]any, syn *engine.Synth, start engine.Params) *Binding {
+	b := &Binding{Params: start}
 	api["setParameters"] = js.FuncOf(func(_ js.Value, a []js.Value) any {
 		v, err := arg(a, 0)
 		if err != nil {
@@ -206,7 +205,7 @@ func Add(api map[string]any, syn *engine.Synth) *Binding {
 		seed, ok := score.Seed(Value(a[1]))
 		level, ok2 := Value(a[2]).(int64)
 		if !ok || !ok2 || a[3].Type() != js.TypeNumber {
-			return failed(errors.New("deriveSpec wants an integer seed and level, and a number for tension"))
+			return failed(errors.New("deriveSpec wants an integer seed and level, and a number for tension; a seed past 2^53 goes as a decimal string"))
 		}
 		derived, err := score.DeriveSpec(mood, seed, int(level), a[3].Float())
 		if err != nil {

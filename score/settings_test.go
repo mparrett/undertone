@@ -2,6 +2,7 @@ package score
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/mparrett/undertone/engine"
@@ -86,6 +87,19 @@ func TestSettingsFromText(t *testing.T) {
 	}
 	if _, ok := Seed("1.5"); ok {
 		t.Error("the seed 1.5 was taken")
+	}
+	if _, ok := Seed(float64(1 << 60)); ok {
+		t.Error("a seed past 2^53 was taken as a float, which has already rounded it")
+	}
+	if got, ok := Seed(float64(12)); !ok || got != 12 {
+		t.Errorf("the seed 12.0 read as %d, %v", got, ok)
+	}
+	// a scale that is no vector is the entry's mistake, said as one
+	forge, _ := engine.MoodByName("forge")
+	entry, _ := asMap(MoodValue(forge))
+	entry["scales"] = []any{int64(5)}
+	if _, err := Mood(entry); err == nil || !strings.Contains(err.Error(), ":scales") {
+		t.Errorf("a mood with :scales [5]: %v", err)
 	}
 	for text, want := range map[string]When{`nil`: {At: engine.AtNextPattern}, `:pattern`: {At: engine.AtNextPattern},
 		`"now"`: {At: engine.AtOnce}, `{:over 2}`: {At: engine.AtOnce, Over: 2}} {

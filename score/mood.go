@@ -121,9 +121,9 @@ func Mood(v any) (engine.MoodSpec, error) {
 		return s, fmt.Errorf(":scales must be a vector of scales")
 	}
 	for _, e := range scales {
-		vec, _ := e.([]any)
+		vec, isVec := e.([]any)
 		sc, ok := integers(vec)
-		if !ok || e == nil {
+		if !isVec || !ok {
 			return s, fmt.Errorf(":scales must be a vector of vectors of integers")
 		}
 		s.Scales = append(s.Scales, sc)

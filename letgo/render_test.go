@@ -86,6 +86,9 @@ func TestRenderWAVScriptLandsOnItsFrames(t *testing.T) {
 	rust := p
 	if d, ok := engine.DeriveMood("rust", 1, 0, 0); ok {
 		rust.Palette, rust.LeadName, rust.LeadGate = d.Palette, d.LeadName, d.LeadGate
+		// and its temperament, as :mood brings it (score.Settings): the
+		// section's colour follows the mood's phrasing from this call on
+		rust.MoodPhrasing, rust.MoodMemory = d.MoodPhrasing, d.MoodMemory
 	}
 	s.SetParameters(rust, engine.AtOnce)
 	s.Read(pcm[at(2.0):])

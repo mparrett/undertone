@@ -106,7 +106,7 @@ func TestPendingNoteSurvivesTheOldNoteDying(t *testing.T) {
 		}
 	}
 	run(left - 5)
-	v.retrigger(trackRow{45, 0.6, 16, drone}, 16, 2)
+	v.retrigger(drone, 45, 16, 0.6, 2)
 	run(2 * fadeFrames)
 	if !v.active || !samePatch(v.patch, drone) || v.gain != 0.6 {
 		t.Errorf("the pending drone did not start: active %v, gain %v", v.active, v.gain)
@@ -189,7 +189,7 @@ func TestRetriggerOverASilentTailStartsAtOnce(t *testing.T) {
 	if !v.active {
 		t.Fatal("the tail ended before it went quiet; the test needs a voice still active")
 	}
-	v.retrigger(trackRow{45, 0.6, 16, drone}, 16, 2)
+	v.retrigger(drone, 45, 16, 0.6, 2)
 	if !samePatch(v.patch, drone) || v.pend.note != 0 {
 		t.Error("a new patch over a silent tail waited for a fade")
 	}

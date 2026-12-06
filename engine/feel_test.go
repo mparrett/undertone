@@ -143,12 +143,12 @@ func TestFeelAccentsTheBar(t *testing.T) {
 func TestTouchUnit(t *testing.T) {
 	for _, op := range []int{opEnv, opOsc, opLpf, opOut, opSvf, opPluck} {
 		for chain := range 3 {
-			if f := (touch{}).unit(op, chain); f != 1 {
+			if f := (stroke{}).unit(op, chain); f != 1 {
 				t.Errorf("zero touch, op %d chain %d: factor %v", op, chain, f)
 			}
 		}
 	}
-	soft := touch{bright: -0.2, ring: -0.1} // brightness 0.8, ring 0.9
+	soft := stroke{bright: -0.2, ring: -0.1} // brightness 0.8, ring 0.9
 	for _, c := range []struct {
 		name      string
 		op, chain int
@@ -172,7 +172,7 @@ func TestTouchUnit(t *testing.T) {
 // quieter upper partials, and a detuned one a different pitch.
 func TestVoiceTakesItsTouch(t *testing.T) {
 	var v Voice
-	v.touch = touch{bright: -0.3, detune: 0.05}
+	v.stroke = stroke{bright: -0.3, detune: 0.05}
 	v.trigger(chime, 72, 1, 1, 1)
 	outs := 0
 	for i, u := range chime {
@@ -192,7 +192,7 @@ func TestVoiceTakesItsTouch(t *testing.T) {
 		t.Errorf("detune %v", v.detune)
 	}
 	// the next note, with no touch, is the patch again
-	v.touch = touch{}
+	v.stroke = stroke{}
 	v.trigger(chime, 72, 1, 1, 2)
 	for i := range chime {
 		// an out glides there from the touched note's level; the rest are there at once
@@ -256,14 +256,14 @@ func TestFeelDoesNotAllocate(t *testing.T) {
 // with no step in one sample. An untouched note steps, as it always has.
 func TestTouchedNoteGlidesOverARingingOne(t *testing.T) {
 	var v Voice
-	v.touch = touch{bright: -0.2}
+	v.stroke = stroke{bright: -0.2}
 	v.trigger(chime, 72, 4, 0.8, 1)
 	var l, r float64
 	var b sends
 	for range 2000 {
 		v.run(&l, &r, &b)
 	}
-	v.touch = touch{bright: 0.2}
+	v.stroke = stroke{bright: 0.2}
 	v.trigger(chime, 74, 4, 1.4, 2)
 	if v.gain != 0.8 || v.gainTo != 1.4 {
 		t.Fatalf("gain %v gliding to %v, want 0.8 to 1.4", v.gain, v.gainTo)

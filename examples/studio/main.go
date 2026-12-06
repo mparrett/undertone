@@ -37,11 +37,7 @@
 //	                         index), MIDI note, gain for each
 //	position()               [row, pattern] the bed has rendered to, or null
 //	setVolume(v)             the listening volume, 0..1; renders and measures are not scaled
-//	theme(json)              play grids through the bed's voices ({lead, bass, pulse, drums, bed}),
-//	                         as a vector of them or {grids, then: generate|silence|loop}; "" stops
-//	themeCheck(json)         "" or what is wrong with that theme, without playing it
-//	endTheme(unit, n)        end that theme after n "grids", "bars" or "rows", as undertone/end-theme
-//	themePlaying()           whether that theme is still playing
+//	playTheme(theme) ...     a theme's verbs, which are jsbind's: see jsbind.Add
 //	levels()                 each layer's level, as JSON in LayerNames order
 //	play() / stop()          call from the tap handler: iOS resumes audio only inside one
 package main
@@ -59,7 +55,7 @@ import (
 
 	"github.com/mparrett/undertone/engine"
 	"github.com/mparrett/undertone/internal/debugoverlay"
-	"github.com/mparrett/undertone/internal/themejson"
+	"github.com/mparrett/undertone/jsbind"
 	"github.com/mparrett/undertone/webaudio"
 )
 
@@ -409,40 +405,6 @@ func main() {
 			}
 			return js.ValueOf([]any{pos.Row, pos.Pattern})
 		}),
-		// theme(json) plays grids through the bed's own voices, as a game's
-		// theme does: a vector of {lead, bass: 16 digits, a degree 1-8 or 0 to
-		// rest; pulse: 16 digits, 0 or 1; drums: up to three groove lanes;
-		// bed}, or {grids, then} to say what follows the last grid. "" or
-		// null stops it. Returns "" or an error.
-		"theme": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			if len(a) == 0 || a[0].IsNull() || a[0].String() == "" {
-				syn.PlayTheme(nil)
-				return ""
-			}
-			t, err := themejson.Parse(a[0].String())
-			if err != nil {
-				return err.Error()
-			}
-			syn.PlayTheme(t)
-			return ""
-		}),
-		// themeCheck(json) is theme's reading of a theme without playing it:
-		// "" or what is wrong with it.
-		"themeCheck": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			if _, err := themejson.Parse(a[0].String()); err != nil {
-				return err.Error()
-			}
-			return ""
-		}),
-		"endTheme": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			u, ok := map[string]engine.ThemeUnit{"grids": engine.ThemeGrids, "bars": engine.ThemeBars, "rows": engine.ThemeRows}[a[0].String()]
-			if !ok {
-				return "unit must be grids, bars or rows"
-			}
-			syn.EndTheme(a[1].Int(), u)
-			return ""
-		}),
-		"themePlaying": js.FuncOf(func(_ js.Value, _ []js.Value) any { return syn.ThemePlaying() }),
 		// setVolume sets the listening volume, 0..1: what is heard, not
 		// what a render or a measurement reads
 		"setVolume": js.FuncOf(func(_ js.Value, a []js.Value) any { vol.Set(a[0].Float()); return nil }),
@@ -508,6 +470,9 @@ func main() {
 			return nil
 		}),
 	}
+	// a theme's verbs are the binding's: playTheme, readTheme, themeEDN,
+	// endTheme, themePlaying
+	jsbind.Add(api, syn)
 	js.Global().Set("undertoneStudio", js.ValueOf(api))
 	js.Global().Call("undertoneStudioReady")
 	select {}

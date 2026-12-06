@@ -237,15 +237,17 @@ undertone -wav out.wav -depth 4 -lead pluck -dur 30
 undertone -midi-file out.mid -mood forge -dur 60     # add -wav out.wav for both, aligned
 undertone -midi-live -mood village                   # macOS: a MIDI source named "undertone"
 undertone -midi-live -midi-split -layer lead,drums   # a source per layer: "undertone lead", "undertone drums"
-undertone -midi-file title.mid -theme title.json     # an authored theme; also with -wav, -play, -midi-live
+undertone -midi-file title.mid -theme title.edn      # an authored theme; also with -wav, -play, -midi-live
 ```
 
-`-theme` plays an authored theme from a JSON file, in the mood, seed and lead
-the other flags set. The file is a vector of grids, or `{"grids": [...],
-"then": "generate" | "silence" | "loop"}`, and a grid is `{"lead":
-"1030500080000000", "bass": "1000500010005000", "pulse": "1000100010001000",
-"drums": ["x...x...", "", ""], "bed": false}`: a digit a step, a scale degree
-for the lead and bass (0 rests) and 1 for a pulse step that sounds. Every key
+`-theme` plays an authored theme from an EDN file, in the mood, seed and lead
+the other flags set. The file is the map `undertone/play-theme` takes, or a
+`(def ...)` of one, as copied from a game's source: `{:grids [{:lead [1 0 3 0 5
+0 0 0 8] :bass [1 0 0 0 5] :pulse [true false false false true] :drums
+["x...x..."] :bed false}] :then :silence}`. A lane is a vector, a scale degree
+a step for the lead and bass (0 rests), true for a pulse step that sounds, and
+one shorter than the grid rests for the rest of it. Through v0.3.0 the file was
+JSON; `examples/theme_json_to_edn.py` rewrites one. Every key
 is optional. Without `-dur`, a render lasts the theme and four seconds more
 for it to ring out; a looping theme renders `-dur`'s default. `-seed` takes a
 negative number as a signed 64-bit seed, as a game passes one. `-feel 0.6` plays
@@ -514,6 +516,30 @@ itself. The package keeps oto's rules in one place:
   from 64 to 16384) override both buffers; a bad value, or a read-ahead
   set shorter than the device buffer, is an error from `Open`, while the
   default read-ahead stretches to one device buffer.
+
+## One reader
+
+What a host sends is read in one place, package `score`, whichever host it is.
+It takes plain Go values (a map, a slice, a number, a string, a boolean), and
+each kind of host has a small door that turns what it holds into those: the lg
+binding its values, `jsbind` a JavaScript object, and `score.Read` EDN text. A
+name may be written `:reed` or `"reed"`, so a JSON object decoded into the same
+values reads the same. So the map `undertone/play-theme` takes is also what a
+theme file holds, what a page's text box holds, and the object a page passes.
+`score.Pretty` writes it back out.
+
+A grid and a theme are each described once, in a table of keys that the reader
+and the writer both walk, and a key that is not in it is an error from every
+host. As of 2026-12-05 a theme is what goes through it; a host's settings, its
+own shots, leads, palettes and moods, and a shot fired are still read by each
+host for itself.
+
+`jsbind` is the engine's binding for JavaScript, as `letgo` is lg's: the same
+verbs in camel case, taking the same shapes, or the EDN text as a string. So
+far a theme's: `playTheme(theme)`, `reviseTheme(theme, when)`,
+`endTheme(count)`, `themePlaying()`, and beside them `readTheme`, `themeEDN`
+and `readEDN`. A verb answers `""`, or why not. `jsbind.Add(api, synth)` adds
+them to a page's object of functions; the studio and the grid page use them.
 
 ## In the browser
 

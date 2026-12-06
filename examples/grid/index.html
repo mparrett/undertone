@@ -541,6 +541,8 @@
   // lane ending in | loops at its own length across patterns: its cells show
   // the loop spelled out over one pattern, and the lane keeps the loop as
   // .loop, which is what the engine gets until a cell is edited.
+  // a grid from the engine leaves out a lane that is empty: whole fills them in
+  const whole = (g) => ({ lead: Array(STEPS).fill(0), bass: Array(STEPS).fill(0), pulse: Array(STEPS).fill(false), drums: [], bed: false, ...g });
   const lanes = (ds) => DRUMS.map((_, d) => {
     const s = (ds && ds[d]) || "";
     if (s.length > 1 && s.endsWith("|")) {
@@ -1048,7 +1050,7 @@
   let gridGen = 0;
   const pushGrid = () => {
     gridGen++;
-    if (ready) undertoneGrid.setGrid(JSON.stringify(liveGrid()));
+    if (ready) undertoneGrid.setGrid(liveGrid());
     history.replaceState(null, "", encode());
     remember();
     pushChain(); // after remember: the picked slot is kept by then, should it have been empty
@@ -1097,7 +1099,7 @@
       g.drums[c.dataset.drum] = now === "." ? "x" : CHANCE[now] ? "o" : now; // a placed cell at its own level; chance as the soft hit it may be
     } else if (lane === "pulse") g.pulse[0] = true;
     else g[lane][0] = +c.dataset.deg;
-    undertoneGrid.audition(JSON.stringify(g));
+    undertoneGrid.audition(g);
   }
   document.addEventListener("pointerdown", (e) => {
     const c = cellAt(e); if (!c) return;
@@ -1175,7 +1177,7 @@
         st[key] = v; pushParams();
         if (was !== v && key !== "mood" && v !== NONE) flare($(key === "voice" ? "lead" : "bass"));
         if (key === "mood" && ready && !drumsChosen) {
-          st.drums = lanes(JSON.parse(undertoneGrid.seedGrid(st.seed)).drums); pushGrid();
+          st.drums = lanes(whole(undertoneGrid.seedGrid(st.seed)).drums); pushGrid();
         }
         paint();
       };
@@ -1285,7 +1287,7 @@
     if (!ready) return;
     st.seed = n; seedDirty = false; // whatever was half typed in the field, this is the seed now
     pushParams(); // the seed also picks the bed's patterns
-    const g = JSON.parse(undertoneGrid.seedGrid(st.seed));
+    const g = whole(undertoneGrid.seedGrid(st.seed));
     st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = lanes(g.drums);
     drumsChosen = false; // a fresh start: the next mood brings its groove
     groove = "";
@@ -1305,9 +1307,9 @@
   $("seed").onkeydown = (e) => { if (e.key === "Enter") $("seed").blur(); };
   let mutations = 0;
   $("mutate").onclick = () => {
-    const out = undertoneGrid.mutate(JSON.stringify({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed }), ++mutations);
+    const out = undertoneGrid.mutate({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed }, ++mutations);
     if (!out) { status.textContent = "lg is still starting; try again in a moment"; return; }
-    const g = JSON.parse(out);
+    const g = whole(out);
     if (g.drums.join() !== drumStrings().join()) { drumsChosen = true; groove = ""; }
     st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = lanes(g.drums);
     paint(); pushGrid();
@@ -1670,12 +1672,12 @@
     const first = !opened && got?.length === 1 ? got[0] : kept;
     if (first) applyPattern(first);
     else {
-      const g = JSON.parse(undertoneGrid.initial);
+      const g = whole(undertoneGrid.initial);
       st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = lanes(g.drums);
       linkHasDrums = true;
     }
     pushParams(); // before seeding: seedGrid derives from the current params
-    if (!linkHasDrums) st.drums = lanes(JSON.parse(undertoneGrid.seedGrid(st.seed)).drums);
+    if (!linkHasDrums) st.drums = lanes(whole(undertoneGrid.seedGrid(st.seed)).drums);
     paint(); pushGrid();
     if (slot < chain) keep(snap()); // a chain from before its slots shared their settings
     if (opened) paintChain();
@@ -1752,7 +1754,7 @@
     restoring = true;
     applyPattern(p, lanesOnly);
     pushParams();
-    if (!linkHasDrums) st.drums = lanes(JSON.parse(undertoneGrid.seedGrid(st.seed)).drums);
+    if (!linkHasDrums) st.drums = lanes(whole(undertoneGrid.seedGrid(st.seed)).drums);
     paint(); pushGrid();
     restoring = false;
   }
@@ -1831,7 +1833,7 @@
   }
   function pushChain() {
     const { grids, from } = chainGrids();
-    if (ready && (grids.length || chainSlots.length)) undertoneGrid.setChain(grids.length ? JSON.stringify(grids) : "", JSON.stringify(from));
+    if (ready && (grids.length || chainSlots.length)) undertoneGrid.setChain(grids.length ? grids : null, from);
     chainSlots = from;
     showChainEDN(); paintChain(); paintGhost();
   }
@@ -1957,7 +1959,7 @@
     else if (openChain(got)) { lastAt = 0; applyPattern(slots[slot]); } // its own step back, not part of the last edit
     else { history.replaceState(null, "", encode()); return; } // the address goes back to what is on screen
     pushParams();
-    if (!linkHasDrums) st.drums = lanes(JSON.parse(undertoneGrid.seedGrid(st.seed)).drums);
+    if (!linkHasDrums) st.drums = lanes(whole(undertoneGrid.seedGrid(st.seed)).drums);
     paint(); pushGrid();
   });
   // A groove picked here is a choice of drums, as an edit is; "the mood's"
@@ -1965,7 +1967,7 @@
   function pickGroove(g) {
     if (!ready) return;
     groove = g;
-    st.drums = lanes(g ? JSON.parse(undertoneGrid.grooveDrums(g, st.seed)) : JSON.parse(undertoneGrid.seedGrid(st.seed)).drums);
+    st.drums = lanes(g ? JSON.parse(undertoneGrid.grooveDrums(g, st.seed)) : whole(undertoneGrid.seedGrid(st.seed)).drums);
     drumsChosen = !!g;
     paint(); pushGrid(); // the chip shows the pick; a status line for it moved the header
   }

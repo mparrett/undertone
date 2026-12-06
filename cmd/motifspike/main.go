@@ -9,7 +9,7 @@
 // plays a chain: its grids in order, round and round with -loop, under one
 // tempo, voices and feel. The trace then names the grid each pattern played.
 //
-//	go run ./cmd/motifspike -mood dungeon -theme title.json -loop -temper -trace -wav title-arc.wav
+//	go run ./cmd/motifspike -mood dungeon -theme title.edn -loop -temper -trace -wav title-arc.wav
 package main
 
 import (
@@ -24,7 +24,7 @@ import (
 	"time"
 
 	"github.com/mparrett/undertone/engine"
-	"github.com/mparrett/undertone/internal/themejson"
+	"github.com/mparrett/undertone/score"
 )
 
 func main() {
@@ -39,7 +39,7 @@ func main() {
 	trace := flag.Bool("trace", false, "print the arc and each lane's choice per pattern")
 	parts := flag.String("parts", "all", "with -temper, what to turn on: all, phrasing or memory")
 	notesOut := flag.String("notes", "", "write every note event as TSV, to compare renders note for note")
-	themeFile := flag.String("theme", "", "play an authored theme from a JSON `file`, as cmd/undertone's -theme reads one")
+	themeFile := flag.String("theme", "", "play an authored theme from an EDN `file`, as cmd/undertone's -theme reads one")
 	loop := flag.Bool("loop", false, "with -theme, play it round and round, as the grid page plays a chain, whatever its own ending")
 	bpm := flag.Float64("bpm", 0, "tempo, in place of the mood's (as the grid page's tempo is)")
 	feel := flag.Float64("feel", 0, "0..1: how unevenly a theme's notes are struck")
@@ -54,7 +54,13 @@ func main() {
 	if *themeFile != "" {
 		data, err := os.ReadFile(*themeFile)
 		if err == nil {
-			theme, err = themejson.Parse(string(data))
+			var v any
+			if v, err = score.Read(string(data)); err == nil {
+				theme, err = score.Theme(score.Defined(v))
+			}
+		}
+		if err == nil && theme == nil {
+			err = fmt.Errorf("%s: no grids", *themeFile)
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

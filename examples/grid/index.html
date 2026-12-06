@@ -818,9 +818,11 @@
     for (const b of document.querySelectorAll("#moods .chip")) b.classList.toggle("on", b.dataset.v === st.mood);
     for (const b of document.querySelectorAll("#voices .chip")) b.classList.toggle("on", b.dataset.v === st.voice);
     for (const b of document.querySelectorAll("#basses .chip")) b.classList.toggle("on", b.dataset.v === st.bassVoice);
-    for (const b of document.querySelectorAll("#drumsec .chip")) b.classList.toggle("on", b.dataset.v === groove);
+    // no drums is what the lanes hold, not a groove of its own: empty by a pick of none, by clear, or by hand
+    const picked = drumsChosen && drumStrings().every((d) => !/[^.|]/.test(d)) ? NONE : groove;
+    for (const b of document.querySelectorAll("#drumsec .chip")) b.classList.toggle("on", b.dataset.v === picked);
     const [mp, lp, bp, dp] = ["mood", "lead", "bass", "drums"].map((k) => document.querySelector(`.pick.${k} .pickbtn`));
-    mp.textContent = st.mood; lp.textContent = st.voice; bp.textContent = st.bassVoice || "pluck"; dp.textContent = groove || "mood's";
+    mp.textContent = st.mood; lp.textContent = st.voice; bp.textContent = st.bassVoice || "pluck"; dp.textContent = picked || "mood's";
     $("lead").classList.toggle("silent", st.voice === NONE); $("bass").classList.toggle("silent", st.bassVoice === NONE);
     $("bed").classList.toggle("on", st.bed);
     for (const b of document.querySelectorAll("[data-gen]")) b.classList.toggle("on", st.generated.includes(b.dataset.gen));
@@ -1685,9 +1687,10 @@
     $("play").innerHTML = "&#9654; play";
     document.querySelector("main").classList.remove("loading");
     $("mutate").hidden = !undertoneGrid.mutate;
-    for (const g of ["", ...JSON.parse(undertoneGrid.grooves())]) {
+    for (const g of ["", NONE, ...JSON.parse(undertoneGrid.grooves())]) {
       const b = document.createElement("span"); b.className = "chip"; b.textContent = g || "mood's"; b.dataset.v = g;
-      b.title = g ? "put this groove on the drum lanes, in the mood's kit; the seed draws its chance steps" : "the mood's own groove, which a mood change brings";
+      b.title = g === NONE ? "no drums: empty the drum lanes, and keep them empty through a mood change; undo brings them back"
+        : g ? "put this groove on the drum lanes, in the mood's kit; the seed draws its chance steps" : "the mood's own groove, which a mood change brings";
       b.onclick = () => pickGroove(g);
       $("drumsec").appendChild(b);
     }
@@ -1964,10 +1967,11 @@
   });
   // A groove picked here is a choice of drums, as an edit is; "the mood's"
   // goes back to the mood's own and lets a mood change bring its groove again.
+  // None is a choice too, of empty lanes.
   function pickGroove(g) {
     if (!ready) return;
-    groove = g;
-    st.drums = lanes(g ? JSON.parse(undertoneGrid.grooveDrums(g, st.seed)) : whole(undertoneGrid.seedGrid(st.seed)).drums);
+    groove = g === NONE ? "" : g;
+    st.drums = g === NONE ? lanes() : lanes(g ? JSON.parse(undertoneGrid.grooveDrums(g, st.seed)) : whole(undertoneGrid.seedGrid(st.seed)).drums);
     drumsChosen = !!g;
     paint(); pushGrid(); // the chip shows the pick; a status line for it moved the header
   }

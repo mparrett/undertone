@@ -409,6 +409,31 @@ def layout(browser, url):
         check("no page errors (phone)", not p.errors, p.errors)
 
 
+def no_drums(browser, url):
+    """The drums picker offers none: empty lanes, kept through a mood change, and named for what they are."""
+    label = "document.querySelector('.pick.drums .pickbtn').textContent"
+    hits = "drumStrings().join('').replace(/[.|]/g, '').length"
+    pick = lambda p, name: p.js(f"[...document.querySelectorAll('#drumsec .chip')].find((c) => c.textContent === {json.dumps(name)}).click()")
+    with Page(browser, url, [link(FAST, "1000000000000000", "x...x...|")]) as p:
+        check("drums written by hand are not called none", p.js(label) != "none" and p.js(hits) > 0, [p.js(label), p.js(hits)])
+        p.settle()
+        pick(p, "none")
+        check("none empties the drum lanes", p.js(hits) == 0, p.js("drumStrings()"))
+        check("and the picker says none", p.js(label) == "none", p.js(label))
+        p.js("[...document.querySelectorAll('#moods .chip')].find((c) => c.dataset.v !== st.mood).click()")
+        check("a mood change leaves them empty", p.js(hits) == 0 and p.js(label) == "none", [p.js("drumStrings()"), p.js(label)])
+        p.settle()
+        pick(p, "stomp")
+        check("a groove picked after it fills them again", p.js(hits) > 0 and p.js(label) == "stomp", [p.js(hits), p.js(label)])
+        p.settle()
+        p.pg.click("#clear")
+        check("clear leaves the picker on none too", p.js(label) == "none", p.js(label))
+        p.settle()
+        p.pg.click("#undo")
+        check("undo brings the drums back", p.js(hits) > 0 and p.js(label) != "none", [p.js(hits), p.js(label)])
+        check("no page errors (no drums)", not p.errors, p.errors)
+
+
 def grid_sets(browser, url):
     """A grid's octave and its three sets of layers: the controls, the link and the EDN say the same."""
     opened = link(90, "1000000000000000", "x..|")
@@ -463,7 +488,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, no_drums):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

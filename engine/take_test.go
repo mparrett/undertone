@@ -146,8 +146,15 @@ func goldenTakes() []struct {
 		out = append(out, struct {
 			name string
 			take Take
-		}{"bed/" + mood, Take{Params: p, MusicGain: 1, Seconds: 6}})
+		}{"bed/" + mood, Take{Params: bare(p), MusicGain: 1, Seconds: 6}})
 	}
+	// the beds above are each mood's full mix, as Studio measures a shot
+	// against; this one is what a game hears first, the opening build
+	p, _ := DeriveMood("rust", 5, 2, 0.4)
+	out = append(out, struct {
+		name string
+		take Take
+	}{"bed-arc/rust", Take{Params: p, MusicGain: 1, Seconds: 6}})
 	return out
 }
 
@@ -225,5 +232,24 @@ func TestRenderVersionGolden(t *testing.T) {
 	}
 	if reshaped {
 		t.Errorf("the reference takes changed: run go test ./engine -run TestRenderVersionGolden -update")
+	}
+}
+
+// The hash reads a temperament's values, not its address: copies hash
+// alike, and a changed knob hashes differently.
+func TestTakeHashTemperament(t *testing.T) {
+	mk := func(leap float64) Take {
+		k := Take{Params: DeriveDungeon(7, 3, 0.5), Seconds: 2}
+		m := *k.Params.MoodMemory
+		m.Leap = leap
+		k.Params.MoodMemory = &m
+		return k
+	}
+	a, b := mk(0.25), mk(0.25) // two allocations of one value
+	if a.Hash() != b.Hash() {
+		t.Fatal("equal temperaments at different addresses hash differently")
+	}
+	if mk(0.25).Hash() == mk(0.5).Hash() {
+		t.Fatal("a changed Leap hashes the same")
 	}
 }

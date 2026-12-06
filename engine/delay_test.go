@@ -12,7 +12,7 @@ func TestDelayFollowsTheTempo(t *testing.T) {
 	for _, bpm := range []float64{p.BPM + 30, p.BPM - 10, p.BPM, p.BPM + 30} {
 		q := p
 		q.BPM = bpm
-		s.SetParametersNow(q)
+		s.SetParameters(q, AtOnce)
 		render(s, s.samplesPerRow+1) // past the next row, where it applies
 		if want := 3 * int(SampleRate*60/(bpm*2)); len(s.dl) != want || len(s.dr) != want {
 			t.Errorf("at %v bpm the delay is %d samples, want %d", bpm, len(s.dl), want)

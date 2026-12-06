@@ -60,7 +60,7 @@ func TestLayerLevelsSeeTheDrums(t *testing.T) {
 
 // meterFrames runs n silent frames through m from frame f, folding as the
 // synth's frame loop does, and returns the frame reached.
-func meterFrames(m *layerMeter, f, n int) int {
+func meterFrames(m *chanMeter, f, n int) int {
 	for range n {
 		if f++; f%layerFold == 0 {
 			m.fold(layerFoldDecay)
@@ -69,11 +69,11 @@ func meterFrames(m *layerMeter, f, n int) int {
 	return f
 }
 
-func published(m *layerMeter, i int) float64 { return math.Float64frombits(m.out[i].Load()) }
+func published(m *chanMeter, i int) float64 { return math.Float64frombits(m.out[i].Load()) }
 
 // The envelope takes a peak at once and lets go over about 400 ms.
 func TestLayerMeterDecays(t *testing.T) {
-	var m layerMeter
+	var m chanMeter
 	m.see(2, -0.8)
 	f := meterFrames(&m, 0, 1)
 	m.publish(f % layerFold)
@@ -96,7 +96,7 @@ func TestLayerMeterDecays(t *testing.T) {
 // a block does not decay it twice.
 func TestLayerMeterDecaysWithinALongRead(t *testing.T) {
 	for _, reads := range [][]int{{4096}, {100, 1000, 2996}} {
-		var m layerMeter
+		var m chanMeter
 		m.see(0, 1)
 		f := 0
 		for _, n := range reads {

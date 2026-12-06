@@ -13,14 +13,6 @@ import "math"
 // Timing is part of it too: a touched note starts a little after its row,
 // by an amount that wanders, as a player's does. See late, below.
 
-// touch is how one note is struck, as offsets from the patch as written, so
-// the zero touch is the patch itself.
-type touch struct {
-	bright float64 // brightness - 1: upper partials' level and decay, a lowpass's cutoff
-	ring   float64 // ring - 1: every envelope's decay
-	detune float64 // semitones
-}
-
 const (
 	laneLead = iota
 	laneBass
@@ -61,7 +53,7 @@ func feelRng(seed uint64, lane, at int) *rng {
 
 const feelSalt = 0x66_65_65_6c // "feel"
 
-// feel gives the note applyGrid has just written to lane at row of pat its touch:
+// feel gives the note at row of pat in lane its touch:
 // it scales the note's gain and records how it is to be struck. With Feel 0
 // it does nothing, and the note's gain is the float it always was.
 func (s *Synth) feel(lane, pat, row int) {
@@ -79,7 +71,7 @@ func (s *Synth) feel(lane, pat, row int) {
 	bright := math.Pow(level, 0.7) * (1 + f*feelBrightIm*u())
 	ring := (1 + 0.25*(level-1)) * (1 + f*feelRingIm*u())
 	s.pats[laneTrack[lane]][row].gain *= level
-	s.touch[lane][row] = touch{bright - 1, ring - 1, f * feelDetuneIm * u()}
+	s.touch[lane][row] = stroke{bright - 1, ring - 1, f * feelDetuneIm * u()}
 	ms := f * lateMS(s.params.Seed, lane, pat*rows+row)
 	// Well short of a row, so a lane's note has started before its next
 	// steps. No tempo Params allows has a row this short: at 400 bpm a third
@@ -215,40 +207,8 @@ func (s *Synth) redrawLate() {
 func (s *Synth) setTouch(t, row int) {
 	switch t {
 	case trackLead:
-		s.voices[t].touch = s.touch[laneLead][row]
+		s.voices[t].stroke = s.touch[laneLead][row]
 	case trackBass:
-		s.voices[t].touch = s.touch[laneBass][row]
+		s.voices[t].stroke = s.touch[laneBass][row]
 	}
-}
-
-// unit is the factor the touch puts on a unit: an env's decay, a lowpass's
-// cutoff, an out's gain. chain counts the outs before the unit, so chain 0
-// is the patch's first partial, the fundamental, which brightness leaves
-// alone.
-//
-// The rule is the listening mock's, and it reads a patch by its shape: an
-// additive voice (chime, kalimba) gets quieter, shorter upper partials on a
-// softer note, and a filtered one (pluck, reed) a lower cutoff. A voice
-// with one partial and no filter (bell, clang) has no brightness to move,
-// and takes only the level, ring and tuning. An svf is left alone: Open
-// already glides its cutoff.
-func (t touch) unit(op, chain int) float64 {
-	if t == (touch{}) {
-		return 1
-	}
-	b := 1 + t.bright
-	switch op {
-	case opEnv:
-		if chain > 0 {
-			return (1 + t.ring) * b
-		}
-		return 1 + t.ring
-	case opLpf:
-		return b * b
-	case opOut:
-		if chain > 0 {
-			return b * b
-		}
-	}
-	return 1
 }

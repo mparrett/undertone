@@ -7,6 +7,7 @@ import (
 	"github.com/nooga/let-go/pkg/vm"
 
 	"github.com/mparrett/undertone/engine"
+	"github.com/mparrett/undertone/score"
 )
 
 // set-parameters reads :lead-db, :pad-db, :bass-db and :mute; a key left out
@@ -63,7 +64,7 @@ func TestMoodTrimsFromLg(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := moodSpec(v.(*vm.PersistentMap))
+	got, err := score.Mood(plain(v.(*vm.PersistentMap)))
 	if err != nil {
 		t.Fatal(err)
 	}

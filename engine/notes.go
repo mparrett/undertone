@@ -25,7 +25,7 @@ type NoteKind uint8
 const (
 	NoteOn        NoteKind = iota // a track's note on its row
 	NoteRetrigger                 // the same, fading the voice's last note out first: heard 5 ms late
-	NoteRevoice                   // a SetParametersNow moving a held note to the redrawn pattern
+	NoteRevoice                   // an AtOnce change moving a held note to the redrawn pattern
 	DrumOn                        // a drum lane's on 16th
 	DrumOff                       // its off 16th
 	DrumRatchet                   // a ratchet's repeat
@@ -154,7 +154,7 @@ func (s *Synth) noteAt(t int, kind NoteKind, note int, gain float64, row, pat in
 // lanes' countdowns, after it has: frame is the frame the strike sounds on,
 // and row and pat the row it belongs to.
 func (s *Synth) hit(d int, kind NoteKind, k drumSound, gain float64, seed uint64, frame int64, row, pat int) {
-	s.dvoices[d].strike(k, gain, seed)
+	s.dvoices[d].strike(k.patch, k.note, gain, seed)
 	s.notes.add(NoteEvent{Frame: frame, Layer: layerDrums, Kind: kind, Lane: d, Note: clampNote(k.note), Gain: gain, Row: row, Pattern: pat})
 }
 

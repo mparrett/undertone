@@ -11,6 +11,7 @@ import (
 	"github.com/nooga/let-go/pkg/vm"
 
 	"github.com/mparrett/undertone/engine"
+	"github.com/mparrett/undertone/score"
 )
 
 // ambience/moods is the built-in table: it names every mood, and each entry
@@ -34,7 +35,7 @@ func TestAmbienceMoodsIsTheBuiltInTable(t *testing.T) {
 		if m == nil {
 			t.Fatalf("%s: no entry", name)
 		}
-		got, err := moodSpec(m)
+		got, err := score.Mood(plain(m))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -162,7 +163,7 @@ func TestDeriveSpecCarriesRoom(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := moodSpec(v.(*vm.PersistentMap))
+	got, err := score.Mood(plain(v.(*vm.PersistentMap)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +196,7 @@ func TestLeadlessEntryRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := moodSpec(v.(*vm.PersistentMap))
+	got, err := score.Mood(plain(v.(*vm.PersistentMap)))
 	if err != nil {
 		t.Fatal(err)
 	}

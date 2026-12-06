@@ -10,6 +10,7 @@ test:
     go test ./...
     go test -tags audio_oto ./letgo
     {{wasm}} -run SeamDevice ./letgo
+    {{wasm}} ./jsbind
 
 # The engine and binding suites as a browser runs them: js/wasm under node, one
 # thread that switches goroutines only when one blocks. CI runs only the seam
@@ -17,7 +18,7 @@ test:
 # widest test matrices, which wasm ran about ten times slower than native (as
 # of 2026-11-19).
 test-wasm:
-    {{wasm}} -short ./engine ./letgo
+    {{wasm}} -short ./engine ./letgo ./score ./jsbind
 
 # Everything to run before opening a PR.
 ready: test race lint test-wasm
@@ -51,11 +52,11 @@ bench-wasm pattern=".":
 lint:
     go vet ./...
     go vet -tags audio_oto ./...
-    GOOS=js GOARCH=wasm go vet ./cmd/undertone ./examples/designer ./examples/grid ./examples/studio ./webaudio ./internal/debugoverlay ./letgo
+    GOOS=js GOARCH=wasm go vet ./cmd/undertone ./examples/designer ./examples/grid ./examples/studio ./webaudio ./internal/debugoverlay ./letgo ./jsbind
     GOBIN="$(go env GOPATH)/bin" go install {{staticcheck}}
     "$(go env GOPATH)/bin/staticcheck" ./...
     "$(go env GOPATH)/bin/staticcheck" -tags audio_oto ./...
-    GOOS=js GOARCH=wasm "$(go env GOPATH)/bin/staticcheck" ./cmd/undertone ./examples/designer ./examples/grid ./examples/studio ./webaudio ./internal/debugoverlay ./letgo
+    GOOS=js GOARCH=wasm "$(go env GOPATH)/bin/staticcheck" ./cmd/undertone ./examples/designer ./examples/grid ./examples/studio ./webaudio ./internal/debugoverlay ./letgo ./jsbind
 
 # build the mood designer and serve it on localhost:{{port}}
 designer port="8373": designer-build

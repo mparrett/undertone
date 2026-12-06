@@ -48,7 +48,7 @@ func exposeScenes(syn *engine.Synth) {
 			seed = 1
 		}
 		tension, _ := strconv.ParseFloat(q.Get("tension"), 64)
-		syn.SetParametersNow(deriveParams(mood, seed, level, tension, q.Get("lead")))
+		syn.SetParameters(deriveParams(mood, seed, level, tension, q.Get("lead")), engine.AtOnce)
 		return nil
 	}))
 }

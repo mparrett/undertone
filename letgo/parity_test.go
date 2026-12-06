@@ -4,12 +4,16 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/nooga/let-go/pkg/vm"
 
 	"github.com/mparrett/undertone/engine"
 )
@@ -21,51 +25,62 @@ import (
 // with the Go one rather than found missing by a game later.
 var lgSide = map[string]string{
 	// the synth
-	"Synth.Cut":              "native:cut",
-	"Synth.EchoLevel":        "go:a wet-bus meter for the studio's echo display; lg meters with levels",
-	"Synth.EndTheme":         "native:end-theme",
-	"Synth.Frames":           "go:output plumbing; position reports :frame",
-	"Synth.GlideMusicGain":   "native:glide-music-gain",
-	"Synth.GlideSfxGain":     "native:glide-sfx-gain",
-	"Synth.LayerLevels":      "native:layer-levels",
-	"Synth.Levels":           "native:levels",
-	"Synth.NoteEvents":       "native:note-events",
-	"Synth.PlayTheme":        "native:play-theme",
-	"Synth.Position":         "native:position",
-	"Synth.PositionAt":       "go:output plumbing, for a host following the row heard at its own clock",
-	"Synth.Read":             "go:the PCM an output pulls",
-	"Synth.RenderStats":      "native:audio-stats",
-	"Synth.ReviseTheme":      "native:revise-theme",
-	"Synth.Rewind":           "go:an editor's from-the-top button (the grid page); a game restarts with play-theme",
-	"Synth.RowAt":            "go:output plumbing behind position",
-	"Synth.RunStart":         "go:output plumbing behind position's :run",
-	"Synth.SetGrid":          "go:the grid page's live editing; a game plays authored music as a theme",
-	"Synth.SetMusicGain":     "native:set-music-gain",
-	"Synth.SetParameters":    "native:set-parameters",
-	"Synth.SetParametersNow": "native:set-parameters-now",
-	"Synth.SetSfxGain":       "native:set-sfx-gain",
-	"Synth.ThemePlaying":     "native:theme-playing?",
-	"Synth.Trigger":          "native:trigger",
-	"Synth.TriggerShot":      "native:trigger",
+	"Synth.Cut":            "native:cut",
+	"Synth.EchoLevel":      "go:a wet-bus meter for the studio's echo display; lg meters with levels",
+	"Synth.EndTheme":       "native:end-theme",
+	"Synth.MotifTrace":     "go:the arc's trace, for the Designer's and the grid page's strips",
+	"Synth.Frames":         "go:output plumbing; position reports :frame",
+	"Synth.GlideMusicGain": "native:glide-music-gain",
+	"Synth.GlideSfxGain":   "native:glide-sfx-gain",
+	"Synth.LayerLevels":    "native:layer-levels",
+	"Synth.Levels":         "native:levels",
+	"Synth.NoteEvents":     "native:note-events",
+	"Synth.PlayTheme":      "native:play-theme",
+	"Synth.Position":       "native:position",
+	"Synth.PositionAt":     "go:output plumbing, for a host following the row heard at its own clock",
+	"Synth.Read":           "go:the PCM an output pulls",
+	"Synth.RenderStats":    "native:audio-stats",
+	"Synth.ReviseTheme":    "native:revise-theme",
+	"Synth.Rewind":         "go:an editor's from-the-top button (the grid page); a game restarts with play-theme",
+	"Synth.RowAt":          "go:output plumbing behind position",
+	"Synth.RunStart":       "go:output plumbing behind position's :run",
+	"Synth.SetGrid":        "go:the grid page's live editing; a game plays authored music as a theme",
+	"Synth.SetMusicGain":   "native:set-music-gain",
+	// one call with an At, which is the native's optional when
+	"Synth.SetParameters": "native:set-parameters",
+	// the same native, with {:over seconds} as its when
+	"Synth.GlideParameters": "native:set-parameters",
+	"Synth.SetSfxGain":    "native:set-sfx-gain",
+	"Synth.ThemePlaying":  "native:theme-playing?",
+	"Synth.Trigger":       "native:trigger",
+	"Synth.TriggerShot":   "native:trigger",
 
 	// music
-	"ApplyBass":       "key:bass",
-	"ApplyLead":       "key:lead",
-	"DeriveMood":      "native:derive-spec",
-	"DeriveDungeon":   "native:derive-spec",
-	"DeriveOverworld": "native:derive-spec",
-	"MoodByName":      "native:moods-edn",
-	"MoodNames":       "native:moods-edn",
-	"MoodSpec.Derive": "native:derive-spec",
-	"MoodSpec.EDN":    "native:moods-edn",
-	"NewSynth":        "native:music-start",
-	"DegreeNote":      "go:the grid page's note names; lg writes themes in degrees",
-	"GridBases":       "go:the grid page's note names; lg writes themes in degrees",
-	"SeedGrid":        "go:the grid page's seeded starting pattern",
-	"GrooveNames":     "go:listing for the studio's pickers; lg names a groove in a mood",
-	"LeadNames":       "go:listing for the studio's pickers; an unknown :lead or :bass errors with the list",
-	"LaneNames":       "go:labels for NoteEvent.Lane; note-events gives lanes as keywords",
-	"LayerNames":      "go:labels for Layers bits; lg names layers as keywords",
+	"ApplyBass":            "key:bass",
+	"ApplyLead":            "key:lead",
+	"DeriveMood":           "native:derive-spec",
+	"DeriveDungeon":        "native:derive-spec",
+	"DeriveOverworld":      "native:derive-spec",
+	"MoodByName":           "native:moods-edn",
+	"MoodNames":            "native:moods-edn",
+	"MoodSpec.Derive":      "native:derive-spec",
+	"MoodSpec.EDN":         "native:moods-edn",
+	"NewSynth":             "native:music-start",
+	"DegreeNote":           "go:the grid page's note names; lg writes themes in degrees",
+	"GridBases":            "go:the grid page's note names; lg writes themes in degrees",
+	"SeedGrid":             "go:the grid page's seeded starting pattern",
+	"TemperamentFor":       "go:a built-in mood's phrasing and memory, to edit; lg plays the mood's, with :phrasing and :memory to turn each off",
+	"MemoryPresets":        "go:listing for the Designer's pickers",
+	"PhrasingPresets":      "go:listing for the Designer's pickers",
+	"NewMemory":            "go:a Memory from one number, for Go hosts; lg writes a mood's memory as a map",
+	"SectionNames":         "go:the arc's section names, for the Designer's colour editor",
+	"PhrasingPreset.Apply": "go:lays a Designer preset over a mood's phrasing",
+	"GrooveNames":          "go:listing for the studio's pickers; lg names a groove in a mood",
+	"LeadNames":            "go:listing for the studio's pickers; an unknown :lead or :bass errors with the list",
+	"LaneNames":            "go:labels for NoteEvent.Lane; note-events gives lanes as keywords",
+	"LayerNames":           "go:labels for Layers bits; lg names layers as keywords",
+	"LayersNamed":          "go:score's reader of layer names, behind a grid's :generated, :arc and :varies, the settings' :mute and a phrasing's :drop",
+	"Grid.Check":           "go:a format's check of a grid's sets; play-theme runs it on every grid",
 
 	// registries
 	"RegisterShot":      "native:register-shot",
@@ -108,6 +123,10 @@ var paramKey = map[string]string{
 	"Grit": "grit", "Open": "open", "Room.Size": "room-size", "Room.Damp": "room-damp",
 	"Mute": "mute", "LeadDB": "lead-db", "PadDB": "pad-db", "BassDB": "bass-db", "Feel": "feel",
 	"MoodLeadDB": "mood-lead-db", "MoodPadDB": "mood-pad-db",
+	// the arc: lg plays the mood's own, handed on by derive-spec, and turns each part off
+	"MoodPhrasing": "mood-phrasing", "MoodMemory": "mood-memory", "NoPhrasing": "phrasing", "NoMemory": "memory",
+	"Phrasing": "go:a host's own phrasing in place of the mood's, for the Designer and the grid page; lg plays the mood's",
+	"Memory":   "go:a host's own memory in place of the mood's, for the Designer and the grid page; lg plays the mood's",
 }
 
 // setOnly are the set-parameters keys that set no one field: :mood and :bass
@@ -148,10 +167,19 @@ func engineExports(t *testing.T) []string {
 					typ = st.X
 				}
 				id, ok := typ.(*ast.Ident)
-				if !ok || !id.IsExported() {
+				if !ok {
 					continue
 				}
-				name = id.Name + "." + name
+				recv := id.Name
+				// Synth embeds its sound engine, so a kernel method is one a
+				// Synth has
+				if recv == "kernel" {
+					recv = "Synth"
+				}
+				if !ast.IsExported(recv) {
+					continue
+				}
+				name = recv + "." + name
 			}
 			out = append(out, name)
 		}
@@ -293,4 +321,122 @@ func fieldOf(p *engine.Params, name string) reflect.Value {
 		v = v.FieldByName(part)
 	}
 	return v
+}
+
+// jsSide is the decision, made when an undertone/ native lands, of what the
+// JavaScript binding (package jsbind) has for it: "js:<name>", the verb of
+// the same shape, or "host:<reason>", left to the page's own Go on purpose.
+// The two bindings are written by hand, and this is what keeps one from
+// gaining a verb the other never hears of. It holds the names only: that a
+// verb takes the same shape in both is kept by both reading through score.
+var jsSide = map[string]string{
+	"set-parameters":   "js:setParameters",
+	"derive-spec":      "js:deriveSpec",
+	"register-shot":    "js:registerShot",
+	"register-lead":    "js:registerLead",
+	"register-palette": "js:registerPalette",
+	"trigger":          "js:trigger",
+	"cut":              "js:cut",
+	"play-theme":       "js:playTheme",
+	"revise-theme":     "js:reviseTheme",
+	"end-theme":        "js:endTheme",
+	"theme-playing?":   "js:themePlaying",
+
+	"music-start":      "host:a page opens its own audio output (package webaudio), inside the tap that iOS wants",
+	"music-stop":       "host:the same",
+	"set-queue":        "host:the output's queue is the page's, set on its webaudio.Player",
+	"set-music-gain":   "host:a page calls the synth; no page but the studio sets one, with a verb of its own",
+	"set-sfx-gain":     "host:the same",
+	"glide-music-gain": "host:the same",
+	"glide-sfx-gain":   "host:the same",
+	"position":         "host:what a page reads back is not yet one shape; each page's Go answers in its own",
+	"audio-stats":      "host:the same",
+	"layer-levels":     "host:the same",
+	"levels":           "host:the same",
+	"note-events":      "host:the same",
+	"moods-edn":        "host:a page lists moods by name (engine.MoodNames) and derives one by name with deriveSpec",
+	"render-wav":       "host:a page renders with engine.Take in its own Go, to a buffer and not a file",
+}
+
+// jsOnly is what the JavaScript binding has that lg does not need: lg reads
+// its own source, so it has no use for a reader of text.
+var jsOnly = map[string]string{
+	"readEDN":   "EDN text as an object, which lg's reader does for lg",
+	"readTheme": "the theme as the reader took it, for a page's text box",
+	"themeEDN":  "a theme as text, for a page's text box",
+}
+
+// Every undertone/ native has a decided JavaScript side, every verb that side
+// names is one jsbind adds, and jsbind adds none that is not accounted for.
+func TestJSParity(t *testing.T) {
+	c, _ := lgRuntime(t)
+	// the natives, as the runtime lists them: every public of the namespace,
+	// however it was registered
+	listed, err := c.Run(`(vec (map str (keys (ns-publics 'undertone))))`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	natives := map[string]bool{}
+	names, _ := asVec(listed)
+	for _, n := range names {
+		natives[string(n.(vm.String))] = true
+	}
+	if len(natives) < 20 {
+		t.Fatalf("the runtime lists only %d natives in undertone", len(natives))
+	}
+	// jsbind's verbs, from every file of its source
+	verbs := map[string]bool{}
+	srcs, _ := filepath.Glob(filepath.Join("..", "jsbind", "*.go"))
+	for _, f := range srcs {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`api\["(\w+)"\] = `).FindAllStringSubmatch(string(b), -1) {
+			verbs[m[1]] = true
+		}
+	}
+	if len(verbs) < 10 {
+		t.Fatalf("found only %d verbs in jsbind's source: has how it adds them changed?", len(verbs))
+	}
+	used := map[string]bool{}
+	for n := range natives {
+		side, ok := jsSide[n]
+		if !ok {
+			t.Errorf("undertone/%s has no JavaScript side: add it to jsSide in parity_test.go, as a jsbind verb or host-only with the reason", n)
+			continue
+		}
+		kind, what, _ := strings.Cut(side, ":")
+		switch kind {
+		case "js":
+			used[what] = true
+			if !verbs[what] {
+				t.Errorf("undertone/%s: jsbind has no %s", n, what)
+			}
+		case "host":
+			if what == "" {
+				t.Errorf("undertone/%s: host-only needs its reason", n)
+			}
+		default:
+			t.Errorf("undertone/%s: JavaScript side %q: want js: or host:", n, side)
+		}
+	}
+	for n := range jsSide {
+		if !natives[n] {
+			t.Errorf("jsSide lists undertone/%s, which is no native", n)
+		}
+	}
+	for v := range verbs {
+		if !used[v] && jsOnly[v] == "" {
+			t.Errorf("jsbind's %s is no native's JavaScript side: add it to jsSide, or to jsOnly with the reason", v)
+		}
+	}
+	for v := range jsOnly {
+		if !verbs[v] {
+			t.Errorf("jsOnly lists %s, which jsbind no longer has", v)
+		}
+	}
 }

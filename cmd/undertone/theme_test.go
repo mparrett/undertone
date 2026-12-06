@@ -5,20 +5,24 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/mparrett/undertone/engine"
 )
 
-const testTheme = `{"grids": [
-  {"lead": "1030500080000000", "bass": "1000500010005000", "pulse": "1000100010001000", "drums": ["x...x...", "", ""]},
-  {"lead": "5040302010000000", "bass": "4000400010001000"}
- ], "then": "silence"}`
+const testTheme = `{:grids [{:lead  [1 0 3 0 5 0 0 0 8 0 0 0 0 0 0 0]
+          :bass  [1 0 0 0 5 0 0 0 1 0 0 0 5 0 0 0]
+          :pulse [true false false false true false false false true false false false true false false false]
+          :drums ["x...x..." "" ""]}
+         {:lead [5 0 4 0 3 0 2 0 1 0 0 0 0 0 0 0]
+          :bass [4 0 0 0 4 0 0 0 1 0 0 0 1 0 0 0]}]
+ :then :silence}`
 
-func writeTheme(t *testing.T, json string) string {
+func writeTheme(t *testing.T, edn string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "theme.json")
-	if err := os.WriteFile(path, []byte(json), 0o644); err != nil {
+	path := filepath.Join(t.TempDir(), "theme.edn")
+	if err := os.WriteFile(path, []byte(edn), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -84,13 +88,20 @@ type discard struct{}
 func (discard) Write(p []byte) (int, error) { return len(p), nil }
 
 func TestLoadThemeErrors(t *testing.T) {
-	if _, err := loadTheme(filepath.Join(t.TempDir(), "none.json")); err == nil {
+	if _, err := loadTheme(filepath.Join(t.TempDir(), "none.edn")); err == nil {
 		t.Error("a missing file loaded")
 	}
-	for _, bad := range []string{`[]`, `{"grids": []}`, `{"grids": [{"lead": "9"}]}`, `not json`} {
+	for _, bad := range []string{`[]`, `{:grids []}`, `{:grids [{:lead [9]}]}`, `{:grids [{:lead [1]}`, `not a theme`} {
 		if _, err := loadTheme(writeTheme(t, bad)); err == nil {
 			t.Errorf("%s loaded", bad)
 		}
+	}
+	// a theme as a game's source has it loads, and the JSON a theme file once was says where it went
+	if th, err := loadTheme(writeTheme(t, `(def title "the title" {:grids [{:lead [1]}] :then :loop})`)); err != nil || th.Then != engine.ThenLoop {
+		t.Errorf("a def of a theme: %v, %v", th, err)
+	}
+	if _, err := loadTheme(writeTheme(t, `{"grids": [{"lead": "1030"}], "then": "silence"}`)); err == nil || !strings.Contains(err.Error(), "theme_json_to_edn") {
+		t.Errorf("the old JSON form said %v; want it to name the converter", err)
 	}
 }
 

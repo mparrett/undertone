@@ -21,7 +21,7 @@ func events(s *Synth) []NoteEvent {
 // Every note the drawn patterns hold over two patterns is reported once,
 // on its row and at the frame that row started.
 func TestNoteEventsMatchThePatterns(t *testing.T) {
-	p := DeriveDungeon(1, 2, 0.6)
+	p := bare(DeriveDungeon(1, 2, 0.6))
 	s := NewSynth(p)
 	render(s, 2*rows*s.samplesPerRow)
 	var want []noteKey
@@ -141,7 +141,7 @@ func TestNoteEventsReportRevoicing(t *testing.T) {
 	s := NewSynth(DeriveDungeon(1, 2, 0))
 	render(s, 5*s.samplesPerRow+1)
 	rust, _ := DeriveMood("rust", 7, 2, 0)
-	s.SetParametersNow(rust)
+	s.SetParameters(rust, AtOnce)
 	render(s, nowBlock+1)
 	n := 0
 	for _, e := range events(s) {
@@ -153,7 +153,7 @@ func TestNoteEventsReportRevoicing(t *testing.T) {
 		}
 	}
 	if n == 0 {
-		t.Error("no revoice events after a SetParametersNow mid-pattern")
+		t.Error("no revoice events after an AtOnce change mid-pattern")
 	}
 }
 

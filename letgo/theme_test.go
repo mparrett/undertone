@@ -89,10 +89,18 @@ func TestPlayThemeRejectsBadGrids(t *testing.T) {
 		`(undertone/play-theme {:grids [{:lead [1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1]}]})`,
 		`(undertone/play-theme {:grids [{:drums [1]}]})`,
 		`(undertone/play-theme {:grids [{}] :then :fade})`,
+		`(undertone/play-theme {:grids [{:lead [1] :octave 2}]})`,
+		`(undertone/play-theme {:grids [{:lead [1] :octave "up"}]})`,
 	} {
 		if _, err := c.Run(bad); err == nil {
 			t.Errorf("%s: want an error", bad)
 		}
+	}
+	if _, err := c.Run(`(undertone/play-theme {:grids [{:lead [1]} {:lead [1] :octave 1} {:lead [1] :octave -1}]})`); err != nil {
+		t.Fatal(err)
+	}
+	if gs := CurrentMusic().theme.Grids; gs[0].LeadOctave != 0 || gs[1].LeadOctave != 1 || gs[2].LeadOctave != -1 {
+		t.Errorf(":octave read as %d, %d, %d; want 0, 1, -1", gs[0].LeadOctave, gs[1].LeadOctave, gs[2].LeadOctave)
 	}
 	if _, err := c.Run(`(undertone/play-theme nil)`); err != nil {
 		t.Errorf("nil should stop a theme: %v", err)
@@ -150,5 +158,45 @@ func TestEndThemeWaitsWithTheTheme(t *testing.T) {
 				t.Errorf("theme ended: %v, want %v", ends, c.ends)
 			}
 		})
+	}
+}
+
+// A grid's three sets of layers come from lg as vectors of layer names, and
+// :bed true is the four bed layers beside whatever :generated names. A name
+// that is no layer's is an error, and so is a layer in :arc or :varies that a
+// grid has no lane for.
+func TestPlayThemeReadsAGridsSets(t *testing.T) {
+	SetMusic(NewMusic(engine.DeriveDungeon(1, 0, 0)))
+	c, err := api.NewLetGo("themesets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Run(`(undertone/play-theme
+	                      {:grids [{:lead [1] :generated [:pad :air :drums] :arc [:lead :bass] :varies [:lead]}
+	                               {:lead [1] :bed true :generated [:drums]}
+	                               {:lead [1] :bed true}
+	                               {:lead [1] :generated []}]})`); err != nil {
+		t.Fatal(err)
+	}
+	gs := CurrentMusic().theme.Grids
+	for i, want := range []engine.Grid{
+		{Generated: engine.LayerPad | engine.LayerAir | engine.LayerDrums, Arc: engine.LayerLead | engine.LayerBass, Varies: engine.LayerLead},
+		{Generated: engine.BedLayers | engine.LayerDrums},
+		{Generated: engine.BedLayers},
+		{},
+	} {
+		if gs[i].Generated != want.Generated || gs[i].Arc != want.Arc || gs[i].Varies != want.Varies {
+			t.Errorf("grid %d read as generated %08b arc %08b varies %08b; want %08b %08b %08b", i, gs[i].Generated, gs[i].Arc, gs[i].Varies, want.Generated, want.Arc, want.Varies)
+		}
+	}
+	for _, bad := range []string{
+		`(undertone/play-theme {:grids [{:lead [1] :generated [:drumz]}]})`,
+		`(undertone/play-theme {:grids [{:lead [1] :generated :drums}]})`,
+		`(undertone/play-theme {:grids [{:lead [1] :arc [:pad]}]})`,
+		`(undertone/play-theme {:grids [{:lead [1] :varies [:drone]}]})`,
+	} {
+		if _, err := c.Run(bad); err == nil {
+			t.Errorf("%s: want an error", bad)
+		}
 	}
 }

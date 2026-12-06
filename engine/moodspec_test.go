@@ -2,6 +2,7 @@ package engine
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -115,7 +116,8 @@ func TestOpenClampExports(t *testing.T) {
 // A room exports only when it is not the default, and derives as itself.
 func TestRoomExports(t *testing.T) {
 	s, _ := MoodByName("aurora")
-	if strings.Contains(s.EDN(), ":room") {
+	// an entry key starts a line; a section's colour has a :room of its own
+	if strings.Contains(s.EDN(), "\n :room ") {
 		t.Error("a mood with the default room exports one")
 	}
 	s.Room = Room{Size: 0.5, Damp: -0.25}
@@ -124,5 +126,39 @@ func TestRoomExports(t *testing.T) {
 	}
 	if p, _ := s.Derive(7, 3, 0.5); p.Room != s.Room {
 		t.Errorf("derived room %+v, want %+v", p.Room, s.Room)
+	}
+}
+
+// A phrasing built in Go may carry a drop entry that names no layer, or
+// several. The arc ranks layers by their place in the list, so such an entry
+// is taken out where the phrasing comes in: what plays and what is written
+// out are then the same list.
+func TestDropEntriesNameOneLayer(t *testing.T) {
+	s, ok := MoodByName("dungeon")
+	if !ok || s.Phrasing == nil {
+		t.Fatal("the dungeon has no phrasing")
+	}
+	ph := *s.Phrasing
+	ph.Drop = []Layers{LayerLead, 0, LayerPulse, LayerPad | LayerAir}
+	s.Phrasing = &ph
+	if got := s.EDN(); !strings.Contains(got, ":drop [:lead :pulse]") {
+		t.Fatalf("the drop list was written as:\n%s", got)
+	}
+	p, _ := DeriveMood("dungeon", 1, 0, 1)
+	p.Phrasing = &ph
+	q := p.sanitized()
+	if !slices.Equal(q.Phrasing.Drop, []Layers{LayerLead, LayerPulse}) {
+		t.Fatalf("the drop list plays as %v", q.Phrasing.Drop)
+	}
+	if len(ph.Drop) != 4 {
+		t.Fatal("the caller's drop list was changed")
+	}
+	if c := clonePhrasing(&ph); !slices.Equal(c.Drop, []Layers{LayerLead, LayerPulse}) {
+		t.Fatalf("a registered mood keeps the drop list %v", c.Drop)
+	}
+	// a sound list is the caller's own, uncopied
+	sound := []Layers{LayerLead, LayerPulse}
+	if got := soundDrop(sound); &got[0] != &sound[0] {
+		t.Fatal("a sound drop list was copied")
 	}
 }

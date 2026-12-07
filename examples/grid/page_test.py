@@ -427,10 +427,12 @@ def layout(browser, url):
     # 360 is the narrowest the page fits: at 320 the lanes' strips already ran past the edge before the bars
     with Page(browser, url, slots, width=360, height=640, touch=True) as p:
         check("at 360 wide a lane's voice and its switch still share a row", p.js(rows))
+        check("and nothing scrolls sideways", p.js(scroll))
         # with the arc's longest name on its button
         p.pg.click("#arcbtn")
-        check("and the view's buttons one row", p.js(view)[0] == 1, [p.js(view), p.js("document.getElementById('arcbtn').textContent")])
-        check("and nothing scrolls sideways", p.js(scroll))
+        check("the view's buttons are one row there too", p.js(view)[0] == 1, [p.js(view), p.js("document.getElementById('arcbtn').textContent")])
+        check("still with no sideways scroll", p.js(scroll))
+        check("and the help says nothing of next", p.js("getComputedStyle(document.getElementById('helpnext')).display") == "none")
         check("no page errors (phone)", not p.errors, p.errors)
 
 

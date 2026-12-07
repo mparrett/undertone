@@ -311,7 +311,7 @@
   @media (max-width: 899px) { header { display: contents; } main { display: flex; flex-direction: column; } section { order: 5; }
     /* the ghost is drawn from 900px up, so under it this button would switch nothing: and on a phone
        it was the one that pushed the ? onto a row of its own */
-    #nextbtn { display: none; } }
+    #nextbtn, #helpnext { display: none; } } /* and the help's line about it */
   /* a phone held upright: the controls in as few rows as they fit, so the grid starts higher up the screen */
   @media (max-width: 600px) {
     /* the title and the status share a line: the status is drawn over the title's line, its first
@@ -321,7 +321,7 @@
     #status::before { content: ""; float: left; width: 14.5em; height: 17px; } /* the title's width and a gap */
     /* tempo beside play, in what the buttons leave */
     label.tempo { min-width: 0; } label.tempo input { min-width: 0; }
-    .pair .bar { gap: 4px; flex-wrap: nowrap; } /* the view's buttons on one line, down to 360 wide */
+    .pair .bar { gap: 4px; } /* the view's buttons on one line, down to 360 wide; narrower, they wrap */
     /* the groups' headings go: they cost a wrap each, and the buttons say what they are */
     #pattern > .lab, #backing > .lab, .pair .lab, .pick.mood .lab { display: none; }
     .pick.slots { margin-left: 0; }
@@ -532,7 +532,7 @@
       <li><kbd>space</kbd> plays and stops; <kbd>r</kbd> goes back to the first step.</li>
       <li>Edits are heard the next time the playhead passes them.</li>
       <li><b>slot</b> keeps eight patterns in this browser. <b>chain</b> plays slots 1 to the number picked one after another, round and round, in the settings on screen, which every slot of the chain then keeps; a slot past the chain's end plays alone, and an edit is heard the next time round without the chain starting over. With <b>follow</b> on the grid shows whichever slot is playing, waiting a moment after an edit; picking a slot turns it off, and the grid stays there. Each slot has its own undo. With <b>edn</b> open the chain shows as a theme. In a chain, <b>copy link</b> copies a link to the whole chain; opening one puts its patterns in slots 1 on, asking first if that would replace any.</li>
-      <li><b>next</b> shows, dimmed at the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or the next slot's in a chain, with the slot's number over them. It is not edited there.</li>
+      <li id="helpnext"><b>next</b> shows, dimmed at the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or the next slot's in a chain, with the slot's number over them. It is not edited there.</li>
       <li>A pick in the header opens its choices; <kbd>&larr;</kbd> <kbd>&rarr;</kbd> step through them while it is open, and <kbd>esc</kbd> closes it.</li>
       <li>A bass voice plays at the level of the pluck it replaces.</li>
       <li>Every note echoes 3 steps later, and again every 3, each fainter: an echo can sound like a note of its own.</li>

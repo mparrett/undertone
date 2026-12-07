@@ -411,6 +411,8 @@ def layout(browser, url):
         # a lane's bar: the voice and who plays it on one row, and nothing in it laid over anything else
         rows = "(() => { const b = document.querySelector('.lanebar'), t = (e) => Math.round(e.getBoundingClientRect().top); return t(b.querySelector('.pickbtn')) === t(b.querySelector('.seg')); })()"
         check("on a phone a lane's voice and its switch share a row", p.js(rows))
+        slider = p.js("(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); return [Math.round(r('bpm').width), Math.abs(r('bpm').top - r('seed').top) < 20, r('moodtempo').right <= innerWidth]; })()")
+        check("the tempo's slider keeps a usable width beside the seed, its button on the page", slider[0] >= 60 and slider[1] and slider[2], slider)
         check("and the seed's step sits beside the seed", p.js("Math.abs(document.getElementById('reseed').getBoundingClientRect().top - document.getElementById('seed').getBoundingClientRect().top) < 8"))
         view = "(() => { const bs = [...document.querySelectorAll('.pair button')].filter((b) => b.getBoundingClientRect().width); return [new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size, bs.map((b) => b.id).join()]; })()"
         check("the view's buttons are on one row, without next, which shows nothing here", p.js(view) == [1, "mixbtn,echobtn,arcbtn,ednbtn,helpbtn"], p.js(view))

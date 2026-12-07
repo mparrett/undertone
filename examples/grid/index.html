@@ -60,7 +60,7 @@
   #seed::-webkit-inner-spin-button, #seed::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } /* no room for the arrows; the button beside it steps it */
   #bpmv { color: var(--fg); min-width: 3ch; text-align: right; }
 
-  /* the mood, the pattern's controls and the switches: one row under the transport, wrapping as it must */
+  /* the mood, its seed and the tempo, then the pattern's controls and the switches: rows under the transport, wrapping as they must */
   .toolbar.moodrow { margin-bottom: 6px; } /* as close to the backing as it was to the pattern, when that wrapped under it in the one toolbar: the header is no taller */
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; } /* 10px: the longest key (C# mixolydian) still leaves it one row */
   .toolbar .bar { margin: 0; gap: 5px; }
@@ -354,7 +354,7 @@
     h1 { margin: 0 0 -17px; font-size: 12px; line-height: 17px; align-self: flex-start; }
     #status { min-height: 17px; margin: 0 0 8px; font-size: 12px; line-height: 17px; text-align: right; }
     #status::before { content: ""; float: left; width: 14.5em; height: 17px; } /* the title's width and a gap */
-    /* tempo beside play, in what the buttons leave */
+    /* the tempo after the seed, in what the seed and its steps leave: 92px of slider at 390 wide and 76px at 360, as measured 2026-12-07 */
     label.tempo { min-width: 0; } label.tempo input { min-width: 0; }
     label.tempo .word { display: none; } /* the slider needs the room; its number and the manual button say what it is */
     .pair .bar { gap: 4px; } /* the view's buttons on one line, down to 360 wide; narrower, they wrap */

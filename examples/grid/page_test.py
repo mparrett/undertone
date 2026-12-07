@@ -676,7 +676,7 @@ def bed_ticks(browser, url):
     # How many columns of a strip are in the page's pale foreground (redder than blue, as the bed's own
     # colour is not, and greener than tension's pink): the cursor is one, a change made on the page one more, the chord moving four.
     pale = """(name) => { const c = document.querySelector(`.strip[data-bed=${name}]`), d = c.getContext('2d').getImageData(0, c.height >> 1, c.width, 1).data;
-        let n = 0; for (let x = 0; x < c.width; x++) if (d[4 * x + 3] > 60 && d[4 * x] > 190 && d[4 * x + 1] > 180 && d[4 * x] > d[4 * x + 2]) n++; return n; }"""
+        let n = 0; for (let x = 0; x < c.width; x++) if (d[4 * x + 3] > 60 && d[4 * x] > 190 && d[4 * x] - d[4 * x + 1] < 40 && d[4 * x] > d[4 * x + 2]) n++; return n; }"""
     # how many columns of a strip are pink, the colour of tension: far more red than green, as neither the bed's purple nor a mark is
     pink = """(name) => { const c = document.querySelector(`.strip[data-bed=${name}]`), d = c.getContext('2d').getImageData(0, c.height >> 1, c.width, 1).data;
         let n = 0; for (let x = 0; x < c.width; x++) if (d[4 * x + 3] > 60 && d[4 * x] - d[4 * x + 1] > 90) n++; return n; }"""

@@ -1822,12 +1822,13 @@
       const gap = GAP * dpr, fg = css.getPropertyValue("--fg").trim();
       g.fillStyle = l.color;
       for (const [fresh, a, tick] of [[false, dim, 0.3], [true, bright, 1]]) {
+        let shade = -1; // the step of TENSE the fill is set to, -1 for the lane's own colour
         for (let c = 0; c < W; c++) {
           if (!l.pass[c] || (l.pass[c] === pass) !== fresh) continue;
           if (!fresh && x >= 0 && c > x && c <= x + gap) continue; // the cursor clears a little way ahead
           const bh = l.hit[c] === 1 ? h : l.lv[c] > 0.01 ? Math.max(1, l.lv[c] * h) : 0;
           if (bh) {
-            if (l.tense) g.fillStyle = TENSE[l.tn[c]];
+            if (l.tense && l.tn[c] !== shade) g.fillStyle = TENSE[shade = l.tn[c]]; // set when it changes: a strip is mostly one tension
             g.globalAlpha = l.hit[c] === 1 ? tick : a;
             g.fillRect(c, (h - bh) / 2, l.hit[c] === 1 ? tickW : 1, bh);
           }

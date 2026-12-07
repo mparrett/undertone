@@ -1234,9 +1234,20 @@
     const tip = document.createElement("div"); tip.id = "tip"; tip.hidden = true; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
     let on = null, text = "", timer = 0;
     const shut = () => { clearTimeout(timer); tip.hidden = true; };
-    const leave = () => { shut(); if (on && !on.hasAttribute("title")) on.setAttribute("title", text); on = null; }; // not over a title set meanwhile
+    // The page writes some titles again as it plays (a looping lane's pass, a slot's chip): one
+    // written while its element is hovered is taken as the first was, or the browser would show
+    // it beside this box, which would go on saying the old one. And a control hidden meanwhile
+    // has no place to show a box by.
+    const watch = new MutationObserver(() => {
+      if (!on) return;
+      if (on.hidden) return shut();
+      if (!on.hasAttribute("title")) return; // this script's own taking of it
+      text = on.title; on.removeAttribute("title");
+      if (!tip.hidden) tip.textContent = text;
+    });
+    const leave = () => { watch.disconnect(); shut(); if (on) on.setAttribute("title", text); on = null; };
     const show = () => {
-      if (!on.isConnected) return;
+      if (!on.getClientRects().length) return; // gone from the page, or hidden, while it waited
       tip.textContent = text; tip.hidden = false;
       // under the control, or over it where there is no room under; and within the window
       const r = on.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
@@ -1250,8 +1261,12 @@
       leave();
       if (!el?.title) return;
       on = el; text = el.title; el.removeAttribute("title");
+      watch.observe(el, { attributes: true, attributeFilter: ["title", "hidden"] });
       timer = setTimeout(show, 500);
     });
+    // Off the element and onto nothing that says so: a disabled button gives no pointerover in
+    // some browsers, and the box would stay up over it.
+    addEventListener("pointerout", (e) => { if (on && e.target instanceof Node && on.contains(e.target) && !(e.relatedTarget instanceof Node && on.contains(e.relatedTarget))) leave(); });
     // a press or a key is the control being used, not asked about; the title stays off till the mouse goes
     for (const ev of ["pointerdown", "keydown", "wheel"]) addEventListener(ev, shut, true);
     addEventListener("scroll", shut, true);

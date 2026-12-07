@@ -411,6 +411,8 @@ def layout(browser, url):
         # a lane's bar: the voice and who plays it on one row, and nothing in it laid over anything else
         rows = "(() => { const b = document.querySelector('.lanebar'), t = (e) => Math.round(e.getBoundingClientRect().top); return t(b.querySelector('.pickbtn')) === t(b.querySelector('.seg')); })()"
         check("on a phone a lane's voice and its switch share a row", p.js(rows))
+        view = "(() => { const bs = [...document.querySelectorAll('.pair button')].filter((b) => b.getBoundingClientRect().width); return [new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size, bs.map((b) => b.id).join()]; })()"
+        check("the view's buttons are on one row, without next, which shows nothing here", p.js(view) == [1, "mixbtn,echobtn,arcbtn,ednbtn,helpbtn"], p.js(view))
         over = """(() => { const out = []; for (const bar of document.querySelectorAll('.lanebar')) {
             const es = [...bar.querySelectorAll('button, .lab, input')].filter((e) => e.getBoundingClientRect().width).map((e) => [e, e.getBoundingClientRect()]);
             for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) { const [a, r] = es[i], [b, q] = es[j];
@@ -425,6 +427,9 @@ def layout(browser, url):
     # 360 is the narrowest the page fits: at 320 the lanes' strips already ran past the edge before the bars
     with Page(browser, url, slots, width=360, height=640, touch=True) as p:
         check("at 360 wide a lane's voice and its switch still share a row", p.js(rows))
+        # with the arc's longest name on its button
+        p.pg.click("#arcbtn")
+        check("and the view's buttons one row", p.js(view)[0] == 1, [p.js(view), p.js("document.getElementById('arcbtn').textContent")])
         check("and nothing scrolls sideways", p.js(scroll))
         check("no page errors (phone)", not p.errors, p.errors)
 

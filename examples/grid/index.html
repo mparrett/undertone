@@ -308,7 +308,10 @@
   #arckey { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
   #arckey .k::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; border: 1px solid var(--line); vertical-align: -1px; }
   kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); }
-  @media (max-width: 899px) { header { display: contents; } main { display: flex; flex-direction: column; } section { order: 5; } }
+  @media (max-width: 899px) { header { display: contents; } main { display: flex; flex-direction: column; } section { order: 5; }
+    /* the ghost is drawn from 900px up, so under it this button would switch nothing: and on a phone
+       it was the one that pushed the ? onto a row of its own */
+    #nextbtn { display: none; } }
   /* a phone held upright: the controls in as few rows as they fit, so the grid starts higher up the screen */
   @media (max-width: 600px) {
     /* the title and the status share a line: the status is drawn over the title's line, its first
@@ -318,6 +321,7 @@
     #status::before { content: ""; float: left; width: 14.5em; height: 17px; } /* the title's width and a gap */
     /* tempo beside play, in what the buttons leave */
     label.tempo { min-width: 0; } label.tempo input { min-width: 0; }
+    .pair .bar { gap: 4px; flex-wrap: nowrap; } /* the view's buttons on one line, down to 360 wide */
     /* the groups' headings go: they cost a wrap each, and the buttons say what they are */
     #pattern > .lab, #backing > .lab, .pair .lab, .pick.mood .lab { display: none; }
     .pick.slots { margin-left: 0; }

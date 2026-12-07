@@ -517,6 +517,35 @@ def written_random(browser, url):
         check("the mood's own drums are changed by the lane's random", p.js("drumStrings().join()") != was, was)
 
 
+def reset(browser, url):
+    """Reset erases what the page keeps and opens it as new, once asked; the listening volume stays."""
+    kept = "Object.keys(localStorage).filter((k) => k.startsWith('undertone-grid-')).sort().join()"
+    state = "[st.mood, st.seed, st.lead.join(), location.hash, localStorage.getItem('undertone-grid-vol-db'), JSON.parse(localStorage.getItem('undertone-grid-slots') || '[]').filter((s, i) => s && i).length]"
+    with Page(browser, url, []) as p:
+        fresh = p.js(state)
+    slots = [link(FAST, "1000000000000000", "x...x...|"), link(FAST, "0000100000000000", "x.......|")]
+    with Page(browser, url, slots, answer=False) as p:
+        p.js("localStorage.setItem('undertone-grid-vol-db', '-20')")
+        p.pg.click("#mixbtn")
+        p.pg.click("#helpbtn")
+        before = p.js(state)
+        p.pg.click("#reset")
+        check("reset asks first", len(p.asked) == 1, p.asked)
+        check("and told no, erases nothing", p.js(state) == before and before[5] == 1, [before, p.js(state)])
+    with Page(browser, url, slots, answer=True) as p:
+        p.js("localStorage.setItem('undertone-grid-vol-db', '-20')")
+        p.pg.click("#mixbtn")
+        p.pg.click("#helpbtn")
+        with p.pg.expect_navigation():
+            p.pg.click("#reset")
+        p.pg.wait_for_function("document.getElementById('play').disabled === false", timeout=60000)
+        now = p.js(state)
+        check("told yes, the page opens as new", now[:4] == fresh[:4] and now[5] == 0, [fresh, now])
+        check("keeping only the listening volume", now[4] == "-20" and not {"undertone-grid-chain", "undertone-grid-mix"} & set(p.js(kept).split(",")), [now[4], p.js(kept)])
+        check("with the mix strip and the help shut again", not p.js("document.documentElement.classList.contains('mix') || document.documentElement.classList.contains('help')"))
+        check("no page errors (reset)", not p.errors, p.errors)
+
+
 def no_drums(browser, url):
     """The drums picker offers none: empty lanes, kept through a mood change, and named for what they are."""
     label = "document.querySelector('.pick.drums .pickbtn').textContent"
@@ -598,7 +627,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes, written_random):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes, written_random, reset):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

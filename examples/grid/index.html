@@ -295,6 +295,11 @@
   #helpsec ul { margin: 0; padding: 0; list-style: none; }
   #helpsec li { margin: 0 0 7px; padding-left: 12px; text-indent: -12px; }
   #helpsec li::before { content: "·"; display: inline-block; width: 12px; text-indent: 0; color: var(--mut); }
+  /* under the columns, and apart: it is not help, and it erases */
+  #helpsec .resetrow { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--mut); }
+  #reset { flex: none; padding: 2px 9px; font-size: 12px; border-radius: 6px; }
+  @media (max-width: 600px) { #helpsec .resetrow { flex-direction: column; align-items: flex-start; gap: 6px; } } /* beside the button the note is a tall thin column */
+  @media (pointer: coarse) { #reset { padding: 5px 10px; font-size: 13px; } }
   #helpsec b { font-weight: normal; color: var(--fg); border-bottom: 1px dotted var(--mut); }
   /* spike: the arc's strip */
   #arcstrip { width: 0; min-width: 100%; margin: 6px 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
@@ -555,6 +560,8 @@
       <li><b>mix</b> shows all four lanes on one strip, their colours added.</li>
       <li><b>echo</b> shows what the echo returns, all lanes' at once, scaled to its loudest, with a tick where each echo arrives: a bump some steps after a hit is that hit coming back.</li>
       <li><b>edn</b> shows the pattern as EDN, a theme's grid, which can be edited or pasted over.</li></ul></div>
+    <div class="resetrow"><button id="reset" title="erase what this page keeps in this browser, and start it as new">reset this page</button>
+      <span>Back to how the page first opens: the eight slots, the chain and what is shown are erased, and cannot be brought back. The listening volume stays.</span></div>
   </footer>
   <div id="ednsec">
     <div class="ednbox"><label class="lab" for="patedn">pattern, as a theme's grid</label>
@@ -1089,6 +1096,18 @@
     // on a narrow window it opens under the grid, maybe off screen
     if (on && !matchMedia("(min-width: 900px)").matches) $("helpsec").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
+  // The page as a private window first shows it: everything it keeps in this
+  // browser goes, and the link's pattern with it. The listening volume stays:
+  // it is about this device, not the music. Asked first, since eight slots go
+  // at once and no undo reaches them.
+  $("reset").onclick = () => {
+    if (!confirm("Erase all eight slots and this page's settings, and start as new? This cannot be undone.")) return;
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith("undertone-grid-") && k !== "undertone-grid-vol-db") localStorage.removeItem(k);
+    } catch {} // storage may be blocked: then nothing was kept
+    history.replaceState(null, "", location.pathname + location.search); // without the link's pattern
+    location.reload();
+  };
   $("helpbtn").onclick = () => showHelp(!document.documentElement.classList.contains("help"));
   // Where they float over the grid, a tap outside the EDN box or the help
   // closes it; their own buttons toggle them instead. On a narrow window

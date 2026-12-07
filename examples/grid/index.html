@@ -1500,7 +1500,11 @@
   function trace(c, oct) {
     if (!c || (chainSlots.length && heardSlot !== slot)) return; // the grid shown is not the one heard
     // one note to a step on a lane of notes: the playhead's sweep can miss a row on a long frame
-    if (c.dataset.deg) for (const o of c.parentElement.querySelectorAll(`.c.gen[data-step="${c.dataset.step}"]`)) if (o !== c) fade(o);
+    // the other is the last pass's, which dims; or this pass's own, a second note in the step, which only goes
+    if (c.dataset.deg) for (const o of c.parentElement.querySelectorAll(`.c.gen[data-step="${c.dataset.step}"]`)) {
+      if (o === c) continue;
+      if (performance.now() - o.traced > TRACE_KEEP) fade(o); else o.classList.remove("gen", "up", "down");
+    }
     c.classList.add("gen"); c.classList.toggle("up", oct > 0); c.classList.toggle("down", oct < 0);
     c.traced = performance.now();
   }

@@ -1102,11 +1102,18 @@
   // at once and no undo reaches them.
   $("reset").onclick = () => {
     if (!confirm("Erase all eight slots and this page's settings, and start as new? This cannot be undone.")) return;
+    // This page runs on until the new one loads, a chain still turning in it: it keeps nothing more,
+    // or it would write the slots back.
+    resetting = true;
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith("undertone-grid-") && k !== "undertone-grid-vol-db") localStorage.removeItem(k);
+      // Slots erased, not slots unread: another tab with this page open takes storage as it is,
+      // and finding none there would keep its own and save them all again at its next edit.
+      localStorage.setItem(SLOTKEY, "[]");
     } catch {} // storage may be blocked: then nothing was kept
-    history.replaceState(null, "", location.pathname + location.search); // without the link's pattern
-    location.reload();
+    // Without the link's pattern. A load of that address, not a reload of this one, which the
+    // page may yet write a pattern to on its way out.
+    location.replace(location.pathname + location.search);
   };
   $("helpbtn").onclick = () => showHelp(!document.documentElement.classList.contains("help"));
   // Where they float over the grid, a tap outside the EDN box or the help
@@ -1879,7 +1886,8 @@
   // steps; a burst of them (a drag across cells, a slide of the tempo) is
   // one step.
   const SLOTKEY = "undertone-grid-slots", CURKEY = "undertone-grid-slot";
-  const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} }; // storage may be blocked
+  let resetting = false; // reset has erased storage and the page is on its way out
+  const store = (k, v) => { if (resetting) return; try { localStorage.setItem(k, v); } catch {} }; // storage may be blocked
   let slots = [], slot = 0;
   // Storage holds each slot as { link }. An entry this page cannot read (a
   // newer build's, in another tab) is carried as { raw } and written back

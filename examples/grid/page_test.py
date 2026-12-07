@@ -536,6 +536,12 @@ def reset(browser, url):
         p.js("localStorage.setItem('undertone-grid-vol-db', '-20')")
         p.pg.click("#mixbtn")
         p.pg.click("#helpbtn")
+        # the page open in another tab too, and a chain playing here as reset is pressed
+        other = p.ctx.new_page()
+        other.goto(url)
+        other.wait_for_function("document.getElementById('play').disabled === false", timeout=60000)
+        p.pg.bring_to_front()
+        p.js("document.getElementById('play').click()")
         with p.pg.expect_navigation():
             p.pg.click("#reset")
         p.pg.wait_for_function("document.getElementById('play').disabled === false", timeout=60000)
@@ -543,6 +549,11 @@ def reset(browser, url):
         check("told yes, the page opens as new", now[:4] == fresh[:4] and now[5] == 0, [fresh, now])
         check("keeping only the listening volume", now[4] == "-20" and not {"undertone-grid-chain", "undertone-grid-mix"} & set(p.js(kept).split(",")), [now[4], p.js(kept)])
         check("with the mix strip and the help shut again", not p.js("document.documentElement.classList.contains('mix') || document.documentElement.classList.contains('help')"))
+        other.evaluate("document.getElementById('clear').click()")
+        p.pg.wait_for_timeout(300)
+        back = p.js("JSON.parse(localStorage.getItem('undertone-grid-slots') || '[]').map((s) => !!s)")
+        check("an edit in another tab keeps that tab's slot", back[:1] == [True], back)
+        check("and does not bring slot 2 back", not any(back[1:]), back)
         check("no page errors (reset)", not p.errors, p.errors)
 
 

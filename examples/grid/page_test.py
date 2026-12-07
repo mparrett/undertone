@@ -411,6 +411,7 @@ def layout(browser, url):
         # a lane's bar: the voice and who plays it on one row, and nothing in it laid over anything else
         rows = "(() => { const b = document.querySelector('.lanebar'), t = (e) => Math.round(e.getBoundingClientRect().top); return t(b.querySelector('.pickbtn')) === t(b.querySelector('.seg')); })()"
         check("on a phone a lane's voice and its switch share a row", p.js(rows))
+        check("and the seed's step sits beside the seed", p.js("Math.abs(document.getElementById('reseed').getBoundingClientRect().top - document.getElementById('seed').getBoundingClientRect().top) < 8"))
         view = "(() => { const bs = [...document.querySelectorAll('.pair button')].filter((b) => b.getBoundingClientRect().width); return [new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size, bs.map((b) => b.id).join()]; })()"
         check("the view's buttons are on one row, without next, which shows nothing here", p.js(view) == [1, "mixbtn,echobtn,arcbtn,ednbtn,helpbtn"], p.js(view))
         over = """(() => { const out = []; for (const bar of document.querySelectorAll('.lanebar')) {
@@ -476,6 +477,37 @@ def bed_strips(browser, url):
         on = p.js("document.documentElement.scrollHeight")
         check("bed on again: the page is no taller for the strips", abs(on - off) <= 17, [off, on])
         check("no page errors (bed strips)", not p.errors, p.errors)
+def written_random(browser, url):
+    """Random writes notes and leaves the seed; the seed is the engine's and leaves the notes."""
+    lanes = "[st.lead.join(), st.bass.join(), st.pulse.join(), drumStrings().join()]"
+    with Page(browser, url, [link(FAST, "1000000000000000", "x...x...|")]) as p:
+        was, seed = p.js(lanes), p.js("st.seed")
+        p.pg.click("#reseed")
+        check("the next seed is another seed", p.js("st.seed") == seed + 1, p.js("st.seed"))
+        check("and leaves what is written", p.js(lanes) == was, [was, p.js(lanes)])
+        seed = p.js("st.seed")
+        p.settle()
+        p.pg.click("[data-dice=lead]")
+        now = p.js(lanes)
+        check("a lane's random writes that lane", now[0] != was[0], now[0])
+        check("and no other", now[1:] == was[1:], [was[1:], now[1:]])
+        check("and keeps the seed", p.js("st.seed") == seed, p.js("st.seed"))
+        p.settle()
+        p.pg.click("#undo")
+        check("undo takes it back", p.js(lanes) == was, [was, p.js(lanes)])
+        p.settle()
+        p.pg.click("[data-gen=bass] [data-who=generated]")
+        check("a generated lane's random is off", p.js("document.querySelector('[data-dice=bass]').disabled"))
+        p.settle()
+        p.pg.click("#dice")
+        now = p.js(lanes)
+        check("random writes every written lane", all(now[i] != was[i] for i in (0, 2, 3)), [was, now])
+        check("and leaves a generated lane's notes", now[1] == was[1], [was[1], now[1]])
+        check("and keeps the seed too", p.js("st.seed") == seed, p.js("st.seed"))
+        check("the drums it wrote are a named groove", p.js("document.querySelector('.pick.drums .pickbtn').textContent") not in ("mood's", "none"))
+        check("no page errors (written random)", not p.errors, p.errors)
+
+
 def no_drums(browser, url):
     """The drums picker offers none: empty lanes, kept through a mood change, and named for what they are."""
     label = "document.querySelector('.pick.drums .pickbtn').textContent"
@@ -557,7 +589,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes, written_random):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

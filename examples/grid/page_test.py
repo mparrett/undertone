@@ -674,9 +674,12 @@ def help_key(browser, url):
 def bed_ticks(browser, url):
     """The bed's strips mark a change made on the page, on the layers it reaches, and the chord moving."""
     # How many columns of a strip are in the page's pale foreground (redder than blue, as the bed's own
-    # colour is not): the cursor is one, a change made on the page one more, the chord moving four.
+    # colour is not, and greener than tension's pink): the cursor is one, a change made on the page one more, the chord moving four.
     pale = """(name) => { const c = document.querySelector(`.strip[data-bed=${name}]`), d = c.getContext('2d').getImageData(0, c.height >> 1, c.width, 1).data;
-        let n = 0; for (let x = 0; x < c.width; x++) if (d[4 * x + 3] > 60 && d[4 * x] > 190 && d[4 * x] > d[4 * x + 2]) n++; return n; }"""
+        let n = 0; for (let x = 0; x < c.width; x++) if (d[4 * x + 3] > 60 && d[4 * x] > 190 && d[4 * x] - d[4 * x + 1] < 40 && d[4 * x] > d[4 * x + 2]) n++; return n; }"""
+    # how many columns of a strip are pink, the colour of tension: far more red than green, as neither the bed's purple nor a mark is
+    pink = """(name) => { const c = document.querySelector(`.strip[data-bed=${name}]`), d = c.getContext('2d').getImageData(0, c.height >> 1, c.width, 1).data;
+        let n = 0; for (let x = 0; x < c.width; x++) if (d[4 * x + 3] > 60 && d[4 * x] - d[4 * x + 1] > 90) n++; return n; }"""
     n = lambda p, name: p.js(f"({pale})('{name}')")
     tense = lambda p, v: p.js(f"(() => {{ const t = document.getElementById('tension'); t.value = {v}; t.dispatchEvent(new Event('input')); t.dispatchEvent(new Event('change')); }})()")
     with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
@@ -691,6 +694,11 @@ def bed_ticks(browser, url):
         check("tension marks the air's strip", p.reaches(f"({pale})('air') >= 2", 5), n(p, "air"))
         both = p.js(f"[({pale})('fifth'), ({pale})('drone')]")
         check("and the fifth's, and not the drone's, which it does not reach", both[0] > both[1], both)
+        tense(p, 100)
+        check("tension at its most turns the pad's strip pink", p.reaches(f"({pink})('pad') > 20", 6), p.js(f"({pink})('pad')"))
+        check("and not the drone's", p.js(f"({pink})('drone')") == 0, p.js(f"({pink})('drone')"))
+        tense(p, 20)
+        check("and at rest it is purple again, a pass on", p.reaches(f"({pink})('pad') == 0", 10), p.js(f"({pink})('pad')"))
         p.wait(f"({pale})('air') <= 1")  # a pass on, the cursor has taken the mark up again
         p.pg.click("#nobed")
         check("the backing switched marks them", p.reaches(f"({pale})('air') >= 2", 5), n(p, "air"))

@@ -259,11 +259,13 @@
   .gens { display: inline-flex; align-items: center; gap: 4px; }
   /* a note the generator played on a lane handed to it: an outline on the cell of its pitch and step,
      left until the playhead comes round. A thick top or bottom edge: it sounded octaves above or below the row. */
-  .c.gen { position: relative; }
-  .c.gen::before { content: ""; position: absolute; inset: 1px; border: 2px solid var(--mark); border-radius: 3px; pointer-events: none; }
-  .c.g4.gen::before { left: 7px; }
+  .c.gen, .c.was { position: relative; }
+  .c.gen::before, .c.was::before { content: ""; position: absolute; inset: 1px; border: 2px solid var(--mark); border-radius: 3px; pointer-events: none; }
+  .c.g4.gen::before, .c.g4.was::before { left: 7px; }
+  /* the pass before this one, dimmer: where the generator's line was, beside where it is */
+  .c.was:not(.gen)::before { opacity: .3; }
   .lead { --mark: var(--lead); } .bass { --mark: var(--bass); } .pulse { --mark: var(--pulse); } .drums { --mark: var(--drum); }
-  .c.gen.up::before { border-top-width: 5px; } .c.gen.down::before { border-bottom-width: 5px; }
+  .c.up::before { border-top-width: 5px; } .c.down::before { border-bottom-width: 5px; }
   .grid.silent .c.on::after { opacity: .35; } /* the lane's voice is none: its notes are there, and unheard */
   /* a lane's voice just changed: its lit cells flare in the lane's colour and settle, so the eye lands on what will sound different */
   @keyframes voiced { 0%, 20% { filter: brightness(1.6); box-shadow: 0 0 10px 1px var(--glow); } 100% { box-shadow: 0 0 10px 1px transparent; } }
@@ -537,7 +539,7 @@
       <li>A bass voice plays at the level of the pluck it replaces.</li>
       <li>Every note echoes 3 steps later, and again every 3, each fainter: an echo can sound like a note of its own.</li>
       <li>With <b>bed</b> on, the mood's drone, fifth and pad play under the grid, and their chord moves each pass (tonic, then VI or iv) while the grid's rows stay on the key's root, so one loop can sound different from pass to pass.</li>
-      <li>Each lane has a bar of its own controls over its cells: its voice, and who plays it. <b>generated</b> in place of <b>written</b>: the lane's layer goes to the generator for this grid, its cells dim and rest, and the mood's own lead, pulse or drums play there, outlined on the cells as they sound (it has no bass, so a generated bass only rests; a thick edge on an outline says the note was octaves above or below its row). <b>octave</b> moves this grid's lead an octave down or up. With <b>arc</b> on, <b>arc on lanes</b> lets its sections level the lanes and <b>memory on lead</b> lets memory vary the lead. All four are the grid's own, so they show in its EDN and each slot of a chain keeps its own.</li></ul></div>
+      <li>Each lane has a bar of its own controls over its cells: its voice, and who plays it. <b>generated</b> in place of <b>written</b>: the lane's layer goes to the generator for this grid, its cells dim and rest, and the mood's own lead, pulse or drums play there, outlined on the cells as they sound, with the pass before left dimmer beside them (it has no bass, so a generated bass only rests; a thick edge on an outline says the note was octaves above or below its row). <b>octave</b> moves this grid's lead an octave down or up. With <b>arc</b> on, <b>arc on lanes</b> lets its sections level the lanes and <b>memory on lead</b> lets memory vary the lead. All four are the grid's own, so they show in its EDN and each slot of a chain keeps its own.</li></ul></div>
     <div><h3>seeing</h3><ul>
       <li>A lane's name (LEAD, BASS, …) folds its cells away and opens them again; its strip stays, and the lanes left open grow into the room.</li>
       <li>Each lane's strip follows the playhead: ticks are note starts, over the lane's level before the echo; the last pass stays dim.</li>
@@ -868,7 +870,7 @@
     for (const g of document.querySelectorAll("[data-gen]")) {
       const gen = st.generated.includes(g.dataset.gen);
       for (const b of g.children) { const on = (b.dataset.who === "generated") === gen; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
-      if (!gen) for (const c of $(g.dataset.gen).querySelectorAll(".c.gen")) c.classList.remove("gen", "up", "down"); // the lane is its own again
+      if (!gen) for (const c of $(g.dataset.gen).querySelectorAll(".c.gen, .c.was")) c.classList.remove("gen", "was", "up", "down"); // the lane is its own again
     }
     for (const k of WRITTEN) $(k).classList.toggle("given", st.generated.includes(k));
     $("octdown").classList.toggle("on", st.octave === -1); $("octup").classList.toggle("on", st.octave === 1);
@@ -1489,12 +1491,16 @@
   // A mark stays until the playhead next reaches its step, so a pattern of
   // them stands on the lane; the reading and the playhead keep slightly
   // different clocks, so a mark is spared by the pass that set it.
+  // The playhead does not take a mark off at once: it dims it (was), and
+  // takes it off the pass after, so the line that was shows beside the
+  // line that is.
   const TRACE_KEEP = 400; // ms
-  function clearTraces() { for (const c of document.querySelectorAll(".c.gen")) c.classList.remove("gen", "up", "down"); }
+  function clearTraces() { for (const c of document.querySelectorAll(".c.gen, .c.was")) c.classList.remove("gen", "was", "up", "down"); }
+  const fade = (c) => { c.classList.remove("gen"); c.classList.add("was"); c.faded = performance.now(); };
   function trace(c, oct) {
     if (!c || (chainSlots.length && heardSlot !== slot)) return; // the grid shown is not the one heard
     // one note to a step on a lane of notes: the playhead's sweep can miss a row on a long frame
-    if (c.dataset.deg) for (const o of c.parentElement.querySelectorAll(`.c.gen[data-step="${c.dataset.step}"]`)) if (o !== c) o.classList.remove("gen", "up", "down");
+    if (c.dataset.deg) for (const o of c.parentElement.querySelectorAll(`.c.gen[data-step="${c.dataset.step}"]`)) if (o !== c) fade(o);
     c.classList.add("gen"); c.classList.toggle("up", oct > 0); c.classList.toggle("down", oct < 0);
     c.traced = performance.now();
   }
@@ -1524,7 +1530,9 @@
       if (r >= 0) for (const c of document.querySelectorAll(`.c[data-step="${r}"]`)) c.classList.add("head");
       // every row passed since the last frame, not this one alone: a long frame skips rows
       if (r >= 0) for (let k = lastRow >= 0 && lastRow !== r ? (lastRow + 1) % STEPS : r; ; k = (k + 1) % STEPS) {
-        for (const c of document.querySelectorAll(`.c.gen[data-step="${k}"]`)) if (performance.now() - c.traced > TRACE_KEEP) c.classList.remove("gen", "up", "down");
+        const now = performance.now();
+        for (const c of document.querySelectorAll(`.c.was[data-step="${k}"]`)) if (now - c.faded > TRACE_KEEP) { c.classList.remove("was"); if (!c.classList.contains("gen")) c.classList.remove("up", "down"); }
+        for (const c of document.querySelectorAll(`.c.gen[data-step="${k}"]`)) if (now - c.traced > TRACE_KEEP) fade(c);
         if (k === r) break;
       }
       lastRow = r;

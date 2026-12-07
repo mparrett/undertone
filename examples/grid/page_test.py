@@ -445,9 +445,10 @@ def generated_notes(browser, url):
         check("a written lane has no generator's marks", p.js(marks) == 0, p.js(marks))
         p.pg.click("[data-gen=lead] [data-who=generated]")
         check("generated, the lead's cells show what it plays", p.reaches(f"{marks} > 0", 40), p.js(marks))
+        check("and, dimmer, what it played the pass before", p.reaches("document.querySelectorAll('#lead .c.was').length > 0", 40))
         check("no more than one to a step", p.js("(() => { const s = [...document.querySelectorAll('#lead .c.gen')].map((c) => c.dataset.step); return new Set(s).size === s.length; })()"))
         p.pg.click("[data-gen=lead] [data-who=written]")
-        check("written again, the marks go", p.js(marks) == 0, p.js(marks))
+        check("written again, the marks go", p.js("document.querySelectorAll('#lead .c.gen, #lead .c.was').length") == 0)
         check("no page errors (generated notes)", not p.errors, p.errors)
 
 

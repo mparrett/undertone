@@ -468,8 +468,9 @@ def bed_strips(browser, url):
         check("playing, the drone's strip fills", p.reaches(f"({drawn})('drone') > 40"), p.js(f"({drawn})('drone')"))
         row = "Math.round(document.querySelector('#lead .c').getBoundingClientRect().height)"
         tall = p.js(row)
-        p.pg.click("#bed")
+        p.pg.click("#nobed")
         check("bed off: the strips are gone", p.js(shown) == "none", p.js(shown))
+        check("and the switch says none", p.js("[document.getElementById('bed').classList.contains('on'), document.getElementById('nobed').classList.contains('on')]") == [False, True])
         check("and the cells take the room back", p.js(row) >= tall, [tall, p.js(row)])
         # the cells give up the strips' height, so the page is as tall either way, to a rounding of a row
         off = p.js("document.documentElement.scrollHeight")
@@ -638,6 +639,21 @@ def tooltips(browser, url):
         check("no page errors (tooltips)", not p.errors, p.errors)
 
 
+def help_key(browser, url):
+    """The ? key opens and closes the help, but not while it is being typed into a field."""
+    open_ = "document.documentElement.classList.contains('help')"
+    with Page(browser, url, []) as p:
+        p.pg.keyboard.press("?")
+        check("? opens the help", p.js(open_))
+        p.pg.keyboard.press("?")
+        check("and closes it", not p.js(open_))
+        p.pg.click("#ednbtn")
+        p.pg.focus("#patedn")
+        p.pg.keyboard.type("?")
+        check("typed into the pattern box, it is a character", not p.js(open_))
+        check("no page errors (help key)", not p.errors, p.errors)
+
+
 def no_drums(browser, url):
     """The drums picker offers none: empty lanes, kept through a mood change, and named for what they are."""
     label = "document.querySelector('.pick.drums .pickbtn').textContent"
@@ -678,7 +694,7 @@ def grid_sets(browser, url):
         got = p.js("[st.octave, st.generated, st.arc, st.varies]")
         check("the controls set them", got == [1, ["drums"], ["lead", "bass", "pulse", "drums"], ["lead"]], got)
         check("a lane the generator plays is dimmed", p.js("drums.classList.contains('given') && !lead.classList.contains('given')"))
-        who = "[...document.querySelectorAll('.seg')].map((g) => g.dataset.gen + ':' + g.querySelector('.on').dataset.who).join()"
+        who = "[...document.querySelectorAll('.seg[data-gen]')].map((g) => g.dataset.gen + ':' + g.querySelector('.on').dataset.who).join()"
         check("each lane says who plays it", p.js(who) == "lead:written,bass:written,pulse:written,drums:generated", p.js(who))
         p.pg.click("[data-gen=bass] [data-who=generated]")
         check("the bass too, which then rests", p.js("bass.classList.contains('given') && st.generated.join() === 'drums,bass'"), p.js("st.generated"))
@@ -719,7 +735,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

@@ -61,6 +61,7 @@
   #bpmv { color: var(--fg); min-width: 3ch; text-align: right; }
 
   /* the mood, the pattern's controls and the switches: one row under the transport, wrapping as it must */
+  .toolbar.moodrow { margin-bottom: 6px; } /* as close to the backing as it was to the pattern, when that wrapped under it in the one toolbar: the header is no taller */
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; } /* 10px: the longest key (C# mixolydian) still leaves it one row */
   .toolbar .bar { margin: 0; gap: 5px; }
   .toolbar .lab { flex-basis: auto; margin: 0 3px 0 0; }
@@ -451,12 +452,25 @@
     <label class="tempo"><span class="word">tempo</span> <input id="bpm" type="range" min="40" max="200" step="1" value="110"><span id="bpmv">110</span>
       <button id="moodtempo" type="button" aria-pressed="false" aria-label="the mood's tempo" title="the tempo as a game hears it: the mood's own, quickening with tension. Off, the tempo is the slider's, which starts from where this left it">mood's</button></label>
   </div>
-  <!-- the mood and its backing, and the pattern's own controls -->
-  <div class="toolbar">
+  <!-- the mood and its seed -->
+  <div class="toolbar moodrow">
   <div class="pick mood"><span class="lab">mood</span><button class="pickbtn" title="the mood: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="moods"></div></div>
   <label class="seed" title="the seed, the engine's own dice: it picks the key, the bed's patterns and what a generated lane plays. Written notes stay as they are (but the mood's own groove, until drums are chosen, is drawn from it). Type one to go to it.">seed
       <input id="seed" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1">
       <button id="reseed" type="button" title="the next seed: another key, bed and generated lines; written notes stay, but for the mood's own groove">+</button></label>
+  </div>
+  <!-- the backing: the bed and what colours it, a row of its own -->
+  <div class="toolbar backrow">
+  <div class="bar" id="backing"><span class="lab">backing</span>
+    <span class="seg" style="--lane: var(--fg)" title="the backing under the notes. bed: the generator's drone, pad and air. none: the grid's lanes alone. Saved in the link"><button id="bed">bed</button><button id="nobed">none</button></span>
+    <label class="tension" title="the game's tension: fills, the mood's busy and the bed's colour follow it; the grid's drum level stays as it is, and its tempo too unless the tempo is the mood's">tension <input id="tension" type="range" min="0" max="100" step="5" value="0"><span id="tensionv">0%</span></label>
+    <label class="tension feel" title="feel: how unevenly the lead and bass are struck. At 0 every note is alike; raised, strong beats are louder, a harder note is brighter and rings longer, each note differs a little in tone and tuning, and each starts a little after its step, by an amount that wanders.">feel <input id="feel" type="range" min="0" max="100" step="5" value="0"><span id="feelv">0%</span></label></div>
+  <label class="listen" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">vol <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
+    <datalist id="listenmarks"><option value="-12"></option></datalist>
+  </div>
+  <!-- the pattern's own controls, under the backing: the mood, its seed and what colours it are the
+       setting, read first; these act on what is written in it -->
+  <div class="toolbar">
   <div class="bar" id="pattern"><span class="lab">pattern</span>
     <button id="dice" title="write a new random pattern on every written lane; the seed, and so the key, stay">&#8635; random</button>
     <button id="clear" title="empty the grid">clear</button>
@@ -469,15 +483,6 @@
     <button id="mutate" hidden title="a variation of this pattern, computed by lg code">mutate (lg)</button>
   </div>
   </div>
-  <!-- the backing: the bed and what colours it, a row of its own -->
-  <div class="toolbar backrow">
-  <div class="bar" id="backing"><span class="lab">backing</span>
-    <button class="bed" id="bed" title="the generator's drone, pad and air, playing under the notes; saved in the link">bed</button>
-    <label class="tension" title="the game's tension: fills, the mood's busy and the bed's colour follow it; the grid's drum level stays as it is, and its tempo too unless the tempo is the mood's">tension <input id="tension" type="range" min="0" max="100" step="5" value="0"><span id="tensionv">0%</span></label>
-    <label class="tension feel" title="feel: how unevenly the lead and bass are struck. At 0 every note is alike; raised, strong beats are louder, a harder note is brighter and rings longer, each note differs a little in tone and tuning, and each starts a little after its step, by an amount that wanders.">feel <input id="feel" type="range" min="0" max="100" step="5" value="0"><span id="feelv">0%</span></label></div>
-  <label class="listen" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">vol <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
-    <datalist id="listenmarks"><option value="-12"></option></datalist>
-  </div>
   <!-- what is drawn above the notes -->
   <div class="pair">
     <div class="bar"><span class="lab">view</span>
@@ -486,7 +491,7 @@
       <button class="bed" id="nextbtn" title="show, to the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or in a chain the next slot's. To look at: it is not edited there.">next</button>
       <button class="bed" id="arcbtn" title="spike: the bed's phrase arc and motif memory, in the mood's temperament. Click to step through off, phrasing, memory, both. Heard on the bed under the grid; not saved in the link.">arc off</button>
       <button class="bed" id="ednbtn" title="show the pattern and the settings as EDN over the grid (Esc closes it); not saved in the link">edn</button>
-      <button class="bed" id="helpbtn" title="how it works, over the grid (Esc closes it)" aria-label="how it works">?</button></div>
+      <button class="bed" id="helpbtn" title="how it works, over the grid (the ? key opens and closes it, Esc closes it)" aria-label="how it works">?</button></div>
   </div>
  </header>
  <section>
@@ -554,7 +559,7 @@
       <li>Click a drum lane's name to make it loop at its own length (&#x21bb;3 loops every 3 sixteenths). The loop runs on across patterns, so each pass starts it somewhere else: ticks mark where its figure starts again, and 2/3 counts the passes until it lines up with the pattern again. A tap in a looping lane edits the figure, every repeat at once; <b>grid</b> puts it back in step with the pattern, as it is playing.</li>
       <li><kbd>alt</kbd>- or <kbd>shift</kbd>-click a cell to hear it without placing it.</li></ul></div>
     <div><h3>playing</h3><ul>
-      <li><kbd>space</kbd> plays and stops; <kbd>r</kbd> goes back to the first step.</li>
+      <li><kbd>space</kbd> plays and stops; <kbd>r</kbd> goes back to the first step; <kbd>?</kbd> opens and closes this help.</li>
       <li>Edits are heard the next time the playhead passes them.</li>
       <li><b>slot</b> keeps eight patterns in this browser. <b>chain</b> plays slots 1 to the number picked one after another, round and round, in the settings on screen, which every slot of the chain then keeps; a slot past the chain's end plays alone, and an edit is heard the next time round without the chain starting over. With <b>follow</b> on the grid shows whichever slot is playing, waiting a moment after an edit; picking a slot turns it off, and the grid stays there. Each slot has its own undo. With <b>edn</b> open the chain shows as a theme. In a chain, <b>copy link</b> copies a link to the whole chain; opening one puts its patterns in slots 1 on, asking first if that would replace any.</li>
       <li id="helpnext"><b>next</b> shows, dimmed at the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or the next slot's in a chain, with the slot's number over them. It is not edited there.</li>
@@ -886,7 +891,8 @@
     const [mp, lp, bp, dp] = ["mood", "lead", "bass", "drums"].map((k) => document.querySelector(`.pick.${k} .pickbtn`));
     mp.textContent = st.mood; lp.textContent = st.voice; bp.textContent = st.bassVoice || "pluck"; dp.textContent = picked || "mood's";
     $("lead").classList.toggle("silent", st.voice === NONE); $("bass").classList.toggle("silent", st.bassVoice === NONE);
-    $("bed").classList.toggle("on", st.bed);
+    // a switch of two named halves, as a lane's written | generated: a lone button lit or unlit did not say what off was
+    for (const [id, on] of [["bed", !!st.bed], ["nobed", !st.bed]]) { $(id).classList.toggle("on", on); $(id).setAttribute("aria-pressed", on); }
     // !!: a pattern from before the bed was kept has none, and toggle with undefined flips each time
     if (document.documentElement.classList.toggle("bedon", !!st.bed) !== bedShown) {
       bedShown = !!st.bed;
@@ -1412,7 +1418,8 @@
     if (wait <= 0) sendFeel(); else if (!feelTimer) feelTimer = setTimeout(sendFeel, wait);
   };
   $("feel").onchange = sendFeel;
-  $("bed").onclick = () => { st.bed = !st.bed; Object.assign(st, extras(st)); paint(); pushGrid(); };
+  const setBed = (on) => { if (!!st.bed === on) return; st.bed = on; Object.assign(st, extras(st)); paint(); pushGrid(); };
+  $("bed").onclick = () => setBed(true); $("nobed").onclick = () => setBed(false);
   for (const b of document.querySelectorAll("[data-gen] button")) {
     b.onclick = () => {
       const n = b.parentElement.dataset.gen, gen = b.dataset.who === "generated";
@@ -1556,6 +1563,7 @@
     if (!ready || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
     if (e.key === "r") restart();
+    if (e.key === "?") $("helpbtn").click();
     if (/^[1-8]$/.test(e.key)) pickSlot(+e.key - 1);
   });
 

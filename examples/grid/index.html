@@ -263,6 +263,8 @@
      until the playhead comes round. A bar along its top or bottom: it sounded octaves above or below the row. */
   .c.gen, .c.was { position: relative; }
   .c.gen::before, .c.was::before { content: ""; position: absolute; inset: 1px; background: var(--mark); border-radius: 3px; pointer-events: none; }
+  /* over the cell's own resting outline, whose opacity would otherwise paint it on top of the fill */
+  .c.gen::before, .c.was::before { z-index: 1; }
   .c.g4.gen::before, .c.g4.was::before { left: 7px; }
   /* the pass before this one, dimmer: where the generator's line was, beside where it is */
   .c.was:not(.gen)::before { opacity: .3; }

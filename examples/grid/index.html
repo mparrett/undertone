@@ -97,7 +97,8 @@
   /* a lane's bar: under its name and strip, over its cells, in the cells' column; folded away with them */
   .lanebar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 5px 32px; min-height: 24px; }
   .lanegroup.shut > .lanebar { display: none; }
-  .lanebar .lab { flex-basis: auto; margin: 0 -8px 0 0; }
+  .lanebar .lab { flex-basis: auto; margin: 0; }
+  .lanebar > .lab { margin-right: -8px; } /* a heading sits close to what it heads: the bar's gap is the space between groups */
   /* who plays the lane: two halves of one control, the half that holds lit in the lane's colour */
   .seg { display: inline-flex; }
   .seg button { border-radius: 0; color: var(--mut); }
@@ -329,8 +330,13 @@
     /* each readout keeps the width of its longest text ("100%", "-12 dB · game", "100% · mood's"):
        one that changed width would move the slider under the finger */
     label.tension span { min-width: 4ch; } label.listen span, label.busy span { min-width: 13ch; white-space: nowrap; }
-    /* a lane's bar: the voice takes what the switch leaves, and the busy's slider a row of its own */
-    .lanebar { gap: 6px 10px; } .lanebar .pick { flex: 1 1 7em; min-width: 0; } .lanebar .pickbtn { flex: 1; width: auto; min-width: 0; }
+    /* a lane's bar: the voice and the switch share its first row, the voice taking what the switch
+       leaves; the octave or the busy's slider goes under them. The switch's heading goes, as the
+       groups' do: at the end of the row above its switch it headed nothing. */
+    .lanebar { gap: 6px 10px; } .lanebar .pick { flex: 1 1 6em; min-width: 0; } .lanebar .pickbtn { flex: 1; width: auto; min-width: 0; }
+    .lanebar > .lab { display: none; } .lanebar .seg { flex: none; }
+    /* a drawer hangs from its voice, 32px into the column: no wider than what is left of the screen */
+    .lanebar .drawer { max-width: calc(100vw - 80px); }
     .lanebar .pick.pulse { display: none; } /* it offers no choice */
     label.busy { flex: 1 1 100%; min-width: 0; } label.busy input { flex: 1; width: auto; min-width: 0; }
     /* the chain's chip sits mid-row, where its drawer fits from neither edge: it hangs from the pattern's rows instead */

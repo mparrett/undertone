@@ -406,6 +406,20 @@ def layout(browser, url):
     with Page(browser, url, slots, width=390, height=844) as p:
         check("on a phone the ghost is not shown", p.js("getComputedStyle(document.querySelector('.ghost')).display") == "none")
         check("no sideways scroll on a phone", p.js(scroll))
+        # a lane's bar: the voice and who plays it on one row, and nothing in it laid over anything else
+        rows = "(() => { const b = document.querySelector('.lanebar'), t = (e) => Math.round(e.getBoundingClientRect().top); return t(b.querySelector('.pickbtn')) === t(b.querySelector('.seg')); })()"
+        check("on a phone a lane's voice and its switch share a row", p.js(rows))
+        over = """(() => { const out = []; for (const bar of document.querySelectorAll('.lanebar')) {
+            const es = [...bar.querySelectorAll('button, .lab, input')].filter((e) => e.getBoundingClientRect().width).map((e) => [e, e.getBoundingClientRect()]);
+            for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) { const [a, r] = es[i], [b, q] = es[j];
+              if (a.contains(b) || b.contains(a)) continue;
+              if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 2) out.push(a.textContent.trim() + ' over ' + b.textContent.trim()); } }
+          return out; })()"""
+        check("and none of its controls lies over another", p.js(over) == [], p.js(over))
+        p.pg.click(".lanebar .pick.drums .pickbtn")
+        edge = p.js("(() => { const r = document.querySelector('.lanebar .pick.drums .drawer').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), innerWidth]; })()")
+        check("a lane's drawer opens within the screen", edge[0] >= 0 and edge[1] <= edge[2], edge)
+        p.pg.keyboard.press("Escape")
         check("no page errors (phone)", not p.errors, p.errors)
 
 

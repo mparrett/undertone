@@ -7,7 +7,7 @@
 <style>
   :root {
     --bg: #0d0d10; --panel: #15151a; --line: #26262e; --fg: #d6d1c2; --mut: #8a8576;
-    --lead: #e0b84f; --bass: #5fa8c9; --pulse: #c96a5f; --drum: #9cc46a; --back: #a08fd0; --head: #ffffff14;
+    --lead: #e0b84f; --bass: #5fa8c9; --pulse: #c96a5f; --drum: #9cc46a; --back: #a08fd0; --tense: #ec5a9d; --head: #ffffff14;
     /* as wide as the screen allows, up to a size that keeps the whole grid in view */
     --cell: clamp(17px, calc((100vw - 32px - 32px - 3 * 6px) / 16), 28px);
     /* a row's height; on a phone cells are square, on a wide screen rows take the height and cells the width */
@@ -530,7 +530,7 @@
   </div>
   <div id="bedgroup">
   <div class="lane" id="bedhead"><span>BED</span></div>
-  <div id="bedlanes" title="the bed's layers as they play: the arc takes them out and brings them back. A thin pale line is a change you made landing; a block at the start of a pass, the chord moving">
+  <div id="bedlanes" title="the bed's layers as they play: the arc takes them out and brings them back. The fifth, pad and air turn from purple to pink as tension rises. A thin pale line is a change you made landing; a block at the start of a pass, the chord moving">
     <div class="lane"><span>DRONE</span><canvas class="strip back idle" data-bed="drone"></canvas></div>
     <div class="lane"><span>FIFTH</span><canvas class="strip back idle" data-bed="fifth"></canvas></div>
     <div class="lane"><span>PAD</span><canvas class="strip back idle" data-bed="pad"></canvas></div>
@@ -583,7 +583,7 @@
       <li>A pick in the header opens its choices; <kbd>&larr;</kbd> <kbd>&rarr;</kbd> step through them while it is open, and <kbd>esc</kbd> closes it.</li>
       <li>A bass voice plays at the level of the pluck it replaces.</li>
       <li>Every note echoes 3 steps later, and again every 3, each fainter: an echo can sound like a note of its own.</li>
-      <li>With <b>bed</b> on, the mood's drone, fifth and pad play under the grid, and their chord moves each pass (tonic, then VI or iv) while the grid's rows stay on the key's root, so one loop can sound different from pass to pass. Its strips mark what changes it: a thin pale line where a change of yours lands (the mood, the seed, the tempo, tension, the backing, the arc) on the layers it reaches, and a pale block at the start of a pass where the chord has moved.</li>
+      <li>With <b>bed</b> on, the mood's drone, fifth and pad play under the grid, and their chord moves each pass (tonic, then VI or iv) while the grid's rows stay on the key's root, so one loop can sound different from pass to pass. Its strips show what changes it: the fifth, the pad and the air, which tension reaches, are drawn purple at rest through to pink at tension's most; a thin pale line where a change of yours lands (the mood, the seed, the tempo, tension, the backing, the arc) on the layers it reaches, and a pale block at the start of a pass where the chord has moved.</li>
       <li>Each lane has a bar of its own controls over its cells: its voice, and who plays it. <b>generated</b> in place of <b>written</b>: the lane's layer goes to the generator for this grid, its own notes turn to dim outlines and rest, and the mood's own lead, pulse or drums play there, lit on the cells as they sound, with the pass before left dimmer beside them (it has no bass, so a generated bass only rests; a bar along the top or bottom of a lit cell says the note was octaves above or below its row). <b>octave</b> moves this grid's lead an octave down or up. With <b>arc</b> on, <b>arc on lanes</b> lets its sections level the lanes and <b>memory on lead</b> lets memory vary the lead. All four are the grid's own, so they show in its EDN and each slot of a chain keeps its own.</li></ul></div>
     <div><h3>seeing</h3><ul>
       <li>A lane's name (LEAD, BASS, …) folds its cells away and opens them again; its strip stays, and the lanes left open grow into the room.</li>
@@ -1761,8 +1761,18 @@
     // the bed's layers, in the order levels() gives them after the echo
     const B = ["drone", "fifth", "pad", "air"].map((name) => {
       const cv = document.querySelector(`.strip[data-bed=${name}]`);
-      return { cv, g: cv.getContext("2d"), color: css.getPropertyValue("--back").trim(), bed: true };
+      // tense: the layers tension reaches, which the drone is not one of
+      return { cv, g: cv.getContext("2d"), color: css.getPropertyValue("--back").trim(), bed: true, tense: name !== "drone" };
     });
+    // The bed's colour at rest, through to --tense at tension's most: each column of a strip
+    // tension reaches is drawn in the colour of the tension it was heard at, so a pass shows
+    // where tension rose and fell. One way only, as tension goes, and within the bed's own
+    // family: green, yellow, blue and red are lanes'.
+    const TENSE = (() => {
+      const rgb = (v) => [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
+      const a = rgb(css.getPropertyValue("--back").trim()), b = rgb(css.getPropertyValue("--tense").trim());
+      return Array.from({ length: 33 }, (_, k) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k / 32)).join(",")})`);
+    })();
     let HB = 0;
     // What a bed strip's hit says, past a lane's 1 for a note: a change made on the page, or the chord moving.
     const MARK_SET = 2, MARK_CHORD = 3;
@@ -1792,9 +1802,9 @@
       for (const l of [...L, ...B, E]) {
         if (l.cv && !l.bed) { l.cv.width = W; l.cv.height = H; }
         if (l === E || l.bed) { // raw readings, scaled when drawn
-          const raw = new Float32Array(W);
-          if (was && l.raw) for (let c = 0; c < W; c++) raw[c] = l.raw[Math.min(was - 1, Math.floor(c * was / W))];
-          l.raw = raw;
+          const raw = new Float32Array(W), tn = new Uint8Array(W); // tn: tension as heard, in steps of TENSE
+          if (was && l.raw) for (let c = 0; c < W; c++) { const o = Math.min(was - 1, Math.floor(c * was / W)); raw[c] = l.raw[o]; tn[c] = l.tn[o]; }
+          l.raw = raw; l.tn = tn;
         }
         const lv = new Float32Array(W), hit = new Uint8Array(W), pass = new Uint32Array(W); // pass 0: never written
         // What was drawn comes along, stretched to the new width: the mix
@@ -1817,6 +1827,7 @@
           if (!fresh && x >= 0 && c > x && c <= x + gap) continue; // the cursor clears a little way ahead
           const bh = l.hit[c] === 1 ? h : l.lv[c] > 0.01 ? Math.max(1, l.lv[c] * h) : 0;
           if (bh) {
+            if (l.tense) g.fillStyle = TENSE[l.tn[c]];
             g.globalAlpha = l.hit[c] === 1 ? tick : a;
             g.fillRect(c, (h - bh) / 2, l.hit[c] === 1 ? tickW : 1, bh);
           }
@@ -1930,7 +1941,7 @@
       if (r >= 0) {
         if (stale()) measure();
         // due by the queue as it stood when read: it is still filling just after play
-        q.push({ due: t + undertoneGrid.queued(), lv: undertoneGrid.levels(), hit: undertoneGrid.onsets(), gen: gridGen });
+        q.push({ due: t + undertoneGrid.queued(), lv: undertoneGrid.levels(), hit: undertoneGrid.onsets(), gen: gridGen, tn: Math.round((+sent.tension || 0) * 32) }); // tension as last sent, which a slider being dragged is ahead of
         while (q.length && q[0].due <= t) {
           cur = q.shift();
           for (let k = 0; k < 4; k++) hits[k] += cur.hit[k];
@@ -1958,7 +1969,8 @@
         });
         B.forEach((l, k) => {
           const v = cur ? cur.lv[5 + k] : 0; // read while hidden too, so the strips are full when shown
-          for (const [a, b, p] of spans) for (let c = a; c <= b; c++) { l.raw[c] = v; l.hit[c] = 0; l.pass[c] = p || pass; }
+          const tn = cur ? cur.tn : 0;
+          for (const [a, b, p] of spans) for (let c = a; c <= b; c++) { l.raw[c] = v; l.tn[c] = tn; l.hit[c] = 0; l.pass[c] = p || pass; }
         });
         for (const m of marks) {
           if (m.due > t || t - m.due > MARK_LATE) continue;

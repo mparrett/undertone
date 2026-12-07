@@ -454,7 +454,7 @@ def generated_notes(browser, url):
 
 
 def bed_strips(browser, url):
-    """The bed's layers each have a strip, drawn while the bed plays and gone with it."""
+    """The bed's layers each have a strip, drawn while the bed plays, greyed while it does not, and folded away by their name."""
     # columns of a strip with anything drawn but the cursor, which is one column of near white
     drawn = """(name) => { const c = document.querySelector(`.strip[data-bed=${name}]`), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
         const cols = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i + 2] > d[i + 1]) cols.add((i / 4) % c.width); return cols.size; }"""
@@ -462,21 +462,31 @@ def bed_strips(browser, url):
     with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
         check("with the bed on, its strips show", p.js(shown) == "block", p.js(shown))
         # the rows are sized by what the strips are said to take, so the two must agree
-        took = p.js("(() => { const b = document.getElementById('bedlanes'); return [Math.round(b.getBoundingClientRect().height + parseFloat(getComputedStyle(b).marginBottom)), parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bedh'))]; })()")
-        check("and take the height the rows give up for them", took[0] == took[1], took)
+        took = "(() => { const g = document.getElementById('bedgroup'), b = document.getElementById('bedlanes'); return [Math.round(g.getBoundingClientRect().height + parseFloat(getComputedStyle(b).marginBottom)), parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bedh'))]; })()"
+        check("and take, with their name, the height the rows give up for them", p.js(took)[0] == p.js(took)[1], p.js(took))
         p.play()
         check("playing, the drone's strip fills", p.reaches(f"({drawn})('drone') > 40"), p.js(f"({drawn})('drone')"))
         row = "Math.round(document.querySelector('#lead .c').getBoundingClientRect().height)"
         tall = p.js(row)
         p.pg.click("#nobed")
-        check("bed off: the strips are gone", p.js(shown) == "none", p.js(shown))
+        dim = "+getComputedStyle(document.querySelector('.strip[data-bed=drone]')).opacity"
+        check("bed off: the strips stay, greyed", p.js(shown) == "block" and p.reaches(f"{dim} < 0.5", 3), [p.js(shown), p.js(dim)])
         check("and the switch says none", p.js("[document.getElementById('bed').classList.contains('on'), document.getElementById('nobed').classList.contains('on')]") == [False, True])
-        check("and the cells take the room back", p.js(row) >= tall, [tall, p.js(row)])
-        # the cells give up the strips' height, so the page is as tall either way, to a rounding of a row
-        off = p.js("document.documentElement.scrollHeight")
+        check("and the cells are the size they were", p.js(row) == tall, [tall, p.js(row)])
         p.pg.click("#bed")
-        on = p.js("document.documentElement.scrollHeight")
-        check("bed on again: the page is no taller for the strips", abs(on - off) <= 17, [off, on])
+        check("bed on again: they are lit again", p.reaches(f"{dim} > 0.9", 3), p.js(dim))
+        # folded by its name, as a lane is
+        high = p.js("document.documentElement.scrollHeight")
+        p.pg.click("#bedhead span")
+        check("the bed's name folds its strips away", p.js("getComputedStyle(document.querySelector('#bedlanes .lane')).display") == "none")
+        check("and the rows are given the room", p.js(took)[0] == p.js(took)[1] and p.js(row) >= tall, [p.js(took), tall, p.js(row)])
+        # the cells take up what the strips gave, so the page is as tall either way, to a rounding of a row
+        check("the page is no taller either way", abs(p.js("document.documentElement.scrollHeight") - high) <= 17, [high, p.js("document.documentElement.scrollHeight")])
+        p.pg.reload()
+        p.pg.wait_for_function("document.getElementById('play').disabled === false", timeout=60000)
+        check("folded is kept through a reload", p.js("document.documentElement.classList.contains('bedshut')"))
+        p.pg.click("#bedhead span")
+        check("and its name opens them again", p.js("getComputedStyle(document.querySelector('#bedlanes .lane')).display") != "none")
         check("no page errors (bed strips)", not p.errors, p.errors)
 def written_random(browser, url):
     """Random writes notes and leaves the seed; the seed is the engine's and leaves the notes."""

@@ -172,10 +172,24 @@
   /* off until the mix button turns it on */
   #mixlane, #echolane { display: none; }
   :root.mix #mixlane, :root.echo #echolane { display: grid; }
-  /* the bed as it plays: a slim strip for each of its layers, level only, shown while the bed is on.
+  /* the bed as it plays: a slim strip for each of its layers, level only, under a name of their
+     own that folds them away as a lane's folds its cells. With the backing none they stay, greyed:
+     the room they take does not come and go with the switch, and what is off can be seen to be.
      What the arc takes out of the bed, and brings back, shows here and nowhere else on the page. */
-  #bedlanes { display: none; margin-bottom: 6px; }
-  :root.bedon #bedlanes { display: block; }
+  #bedlanes { margin-bottom: 12px; } /* clear of the lead's name under it */
+  #bedhead { margin: 0 0 2px; height: 12px; line-height: 12px; }
+  #bedhead span { cursor: pointer; user-select: none; color: var(--mut); }
+  #bedhead span:hover, #bedhead span:focus-visible { color: var(--fg); outline: none; }
+  #bedhead span::after { content: "\00A0\25BE"; } /* as a lane's name: the caret to its left */
+  :root.bedshut #bedhead span::after { content: "\00A0\25B8"; }
+  :root.bedshut #bedlanes .lane { display: none; }
+  /* greyed: the strips at an idle strip's own dimness, not that again on top of it, which left
+     them all but unseen while stopped; and the name, which is still a control, less than they */
+  #bedlanes { transition: filter .3s; }
+  :root:not(.bedon) #bedlanes { filter: grayscale(1); }
+  :root:not(.bedon) #bedlanes .strip { opacity: .4; }
+  :root:not(.bedon) #bedlanes .lane span { opacity: .5; }
+  :root:not(.bedon) #bedhead span { opacity: .7; }
   #bedlanes .lane { margin: 0; } /* not a lane's own 5px under it: --bedh counts 2px between */
   #bedlanes .lane + .lane { margin-top: 2px; }
   #bedlanes .lane span { font-size: 9px; line-height: 8px; }
@@ -223,7 +237,7 @@
     /* the grid and the ghost together sit in the middle, the header moving with them */
     /* the boxes laid over the grid cover its cells and the ghost, moved as the lanes are */
     html.next.edn #ednsec, html.next.help #helpsec { left: calc(32px - 2 * var(--cell) - 6px); right: calc(-2 * var(--cell) - 6px); }
-    html.next .lanegroup, html.next #mixlane, html.next #echolane, html.next #bedlanes { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
+    html.next .lanegroup, html.next #mixlane, html.next #echolane, html.next #bedgroup { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
     .ghost .g { padding: 1px; }
     .ghost .g::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--panel); border: 1px dashed var(--line); }
     .lead .ghost .g.on::after { background: var(--lead); border: 1px solid var(--lead); }
@@ -379,12 +393,12 @@
      the header (transport, mood and pattern, backing), the four lane headers and
      the four lanes' bars (49px more than before the bars, as measured 2026-12-06: they
      took the voices' row and the grid's out of the header; before that about 322px as measured 2026-11-24, 48px more while the MIX
-     strip shows, 44px while the ECHO strip does, 72px with both; --bedh more while the bed's strips show). A note cell is never taller than it is wide. Drum cells
+     strip shows, 44px while the ECHO strip does, 72px with both; --bedh more for the bed's name and strips). A note cell is never taller than it is wide. Drum cells
      are half a step wide and as tall, square, up to 32px: wider lanes are
      what give them room. */
   @media (min-width: 900px) {
     :root { --other: 404px; /* 33px of it the backing row */
-            --bedh: 0px; /* the bed's strips: four of 8px, 2px between, 6px under */
+            --bedh: 64px; /* the bed's name, 12px and 2px under it, and its strips: four of 8px, 2px between, 12px under; 24px while they are folded away, the name and the 12px */
             /* --cell16 is a cell with the grid's 16 steps filling the column. The column keeps
                that width whatever is shown in it: with the ghost on, its four steps and their
                12px gap go inside, and every cell narrows to make the room. */
@@ -392,7 +406,7 @@
             --cell: var(--cell16);
             --drow: min(calc(var(--cell) / 2), 32px);
             --row: clamp(20px, min(calc((100dvh - var(--other) - var(--bedh) - var(--drows, 3) * var(--drow)) / var(--rows, 17)), var(--cell)), 44px); }
-    :root.bedon { --bedh: 44px; }
+    :root.bedshut { --bedh: 24px; }
     body { padding: 0 32px 32px; }
     main { max-width: none; }
     /* the bar's background runs edge to edge; its contents line up with the grid's column under it */
@@ -514,11 +528,14 @@
     <div id="arckey"><span class="k build">build</span><span class="k hold">hold</span><span class="k thin">thin</span><span class="k break">break</span><span class="k return">return</span>
       <span class="note">one mark per pattern, newest at the right: the arc's section, a bar where a phrase began, and under it the slot that played</span></div>
   </div>
+  <div id="bedgroup">
+  <div class="lane" id="bedhead"><span>BED</span></div>
   <div id="bedlanes" title="the bed's layers as they play: the arc takes them out and brings them back">
     <div class="lane"><span>DRONE</span><canvas class="strip back idle" data-bed="drone"></canvas></div>
     <div class="lane"><span>FIFTH</span><canvas class="strip back idle" data-bed="fifth"></canvas></div>
     <div class="lane"><span>PAD</span><canvas class="strip back idle" data-bed="pad"></canvas></div>
     <div class="lane"><span>AIR</span><canvas class="strip back idle" data-bed="air"></canvas></div>
+  </div>
   </div>
   <div class="lane" id="mixlane"><span>MIX</span><canvas class="strip mix idle" id="mixstrip"></canvas></div>
   <div class="lane" id="echolane"><span>ECHO</span><canvas class="strip echo idle" id="echostrip"></canvas></div>
@@ -894,10 +911,9 @@
     // a switch of two named halves, as a lane's written | generated: a lone button lit or unlit did not say what off was
     for (const [id, on] of [["bed", !!st.bed], ["nobed", !st.bed]]) { $(id).classList.toggle("on", on); $(id).setAttribute("aria-pressed", on); }
     // !!: a pattern from before the bed was kept has none, and toggle with undefined flips each time
-    if (document.documentElement.classList.toggle("bedon", !!st.bed) !== bedShown) {
-      bedShown = !!st.bed;
-      dispatchEvent(new Event("resize")); // its strips take room from the cells
-    }
+    // none greys its strips, which stay. Not while a layer of the bed plays without the rest, as a
+    // grid's :generated may have it: that strip is drawing, and is not off.
+    document.documentElement.classList.toggle("bedon", !!st.bed || BED.some((n) => st.generated.includes(n)));
     for (const g of document.querySelectorAll("[data-gen]")) {
       const gen = st.generated.includes(g.dataset.gen);
       g.parentElement.querySelector("[data-dice]").disabled = gen; // nothing written sounds there to draw again
@@ -1429,7 +1445,6 @@
   }
   $("octdown").onclick = () => { st.octave = st.octave === -1 ? 0 : -1; paint(); pushGrid(); };
   $("octup").onclick = () => { st.octave = st.octave === 1 ? 0 : 1; paint(); pushGrid(); };
-  let bedShown = false; // whether the bed's strips are on the page, as paint last left them
   // The MIX strip is a way of looking, not part of the pattern: it stays out
   // of the link and is remembered by this browser, where storage allows.
   function showMix(on) {
@@ -1618,6 +1633,23 @@
     name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
   }
   { let saved = ""; try { saved = localStorage.getItem(FOLD_KEY) || ""; } catch {} fold(saved.split(",").filter(Boolean)); }
+  // The bed's strips fold away under its name as a lane's cells do, and the cells take the room.
+  // Kept in this browser, apart from the lanes': it is no lane, and has no cells to count.
+  {
+    const BEDFOLD = "undertone-grid-bedfold", name = document.querySelector("#bedhead span");
+    const foldBed = (shut) => {
+      document.documentElement.classList.toggle("bedshut", shut);
+      name.setAttribute("aria-expanded", String(!shut));
+      try { localStorage.setItem(BEDFOLD, shut ? "1" : ""); } catch {}
+      dispatchEvent(new Event("resize"));
+    };
+    name.tabIndex = 0; name.setAttribute("role", "button"); name.title = "fold the bed's strips away, or open them again";
+    const flip = () => foldBed(!document.documentElement.classList.contains("bedshut"));
+    name.onclick = flip;
+    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+    let saved = ""; try { saved = localStorage.getItem(BEDFOLD) || ""; } catch {}
+    foldBed(!!saved);
+  }
 
   // ---- playhead ----
   let lastRow = -2;

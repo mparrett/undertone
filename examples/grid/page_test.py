@@ -505,7 +505,16 @@ def written_random(browser, url):
         check("and leaves a generated lane's notes", now[1] == was[1], [was[1], now[1]])
         check("and keeps the seed too", p.js("st.seed") == seed, p.js("st.seed"))
         check("the drums it wrote are a named groove", p.js("document.querySelector('.pick.drums .pickbtn').textContent") not in ("mood's", "none"))
+        p.settle()
+        for n in ("lead", "pulse", "drums"):
+            p.pg.click(f"[data-gen={n}] [data-who=generated]")
+        check("with every lane generated, random is off", p.js("document.getElementById('dice').disabled"))
         check("no page errors (written random)", not p.errors, p.errors)
+    # no link: the drums are the mood's own, and the lane's random must still change them
+    with Page(browser, url, []) as p:
+        was = p.js("drumStrings().join()")
+        p.pg.click("[data-dice=drums]")
+        check("the mood's own drums are changed by the lane's random", p.js("drumStrings().join()") != was, was)
 
 
 def no_drums(browser, url):

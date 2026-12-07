@@ -440,9 +440,9 @@
   <!-- the mood and its backing, and the pattern's own controls -->
   <div class="toolbar">
   <div class="pick mood"><span class="lab">mood</span><button class="pickbtn" title="the mood: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="moods"></div></div>
-  <label class="seed" title="the seed, the engine's own dice: it picks the key, the bed's patterns and what a generated lane plays. Written notes stay as they are. Type one to go to it.">seed
+  <label class="seed" title="the seed, the engine's own dice: it picks the key, the bed's patterns and what a generated lane plays. Written notes stay as they are (but the mood's own groove, until drums are chosen, is drawn from it). Type one to go to it.">seed
       <input id="seed" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1">
-      <button id="reseed" type="button" title="the next seed: another key, bed and generated lines; written notes stay">+</button></label>
+      <button id="reseed" type="button" title="the next seed: another key, bed and generated lines; written notes stay, but for the mood's own groove">+</button></label>
   <div class="bar" id="pattern"><span class="lab">pattern</span>
     <button id="dice" title="write a new random pattern on every written lane; the seed, and so the key, stay">&#8635; random</button>
     <button id="clear" title="empty the grid">clear</button>
@@ -533,7 +533,7 @@
     <div><h3>editing</h3><ul>
       <li>Tap a cell to place a note, tap it again to clear; drag to paint. One note per step in each lane.</li>
       <li>Rows are scale degrees, so the pattern stays in key when the mood changes.</li>
-      <li><b>&#8635; random</b> writes a new pattern on every written lane, and the &#8635; in a lane's bar on that lane alone. The <b>seed</b> is something else: the engine's own dice, which picks the key, the bed's patterns and what a generated lane plays, and leaves written notes as they are.</li>
+      <li><b>&#8635; random</b> writes a new pattern on every written lane, and the &#8635; in a lane's bar on that lane alone. The <b>seed</b> is something else: the engine's own dice, which picks the key, the bed's patterns and what a generated lane plays, and leaves written notes as they are (the mood's own groove, until you choose drums, is the mood's and follows it).</li>
       <li>Drum cells are sixteenths: a tap cycles hit, accent, ghost, chance, rest.</li>
       <li>Beside the bed, <b>tension</b> is the game's: as it rises, dotted fills come more often, the mood's busy rises, and the bed tightens. The grid's drums keep their level, and the tempo stays the slider's.</li>
       <li>A dashed drum cell is a chance step: each time round it plays, softly, at the <b>busy</b> chance, or rests. A drum cell that plays flashes and fades, so a chance step that played fills in for a moment. Dotted is a fill. Most moods' own busy is 0%.</li>
@@ -879,6 +879,7 @@
     for (const g of document.querySelectorAll("[data-gen]")) {
       const gen = st.generated.includes(g.dataset.gen);
       g.parentElement.querySelector("[data-dice]").disabled = gen; // nothing written sounds there to draw again
+      $("dice").disabled = ["lead", "bass", "pulse", "drums"].every((n) => st.generated.includes(n)); // nor anywhere
       for (const b of g.children) { const on = (b.dataset.who === "generated") === gen; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
       if (!gen) for (const c of $(g.dataset.gen).querySelectorAll(".c.gen, .c.was")) c.classList.remove("gen", "was", "up", "down"); // the lane is its own again
     }
@@ -1375,10 +1376,12 @@
         for (let i = 0, was = st.pulse.join(); i < 8 && st.pulse.join() === was; i++) st.pulse = st.pulse.map((_, k) => k === 0 || (k % 2 === 0 && Math.random() < 0.3));
       } else {
         // the mood's groove drawn again is the same groove: another from the library
-        const gs = JSON.parse(undertoneGrid.grooves()).filter((g) => g !== groove);
+        // and not one that draws the cells already there, as the mood's own would while it is the one playing
+        const was = drumStrings().join();
+        const gs = JSON.parse(undertoneGrid.grooves()).map((g) => [g, lanes(JSON.parse(undertoneGrid.grooveDrums(g, st.seed)))])
+          .filter(([g, d]) => g !== groove && d.map(laneString).join() !== was);
         if (!gs.length) continue;
-        groove = gs[Math.floor(Math.random() * gs.length)];
-        st.drums = lanes(JSON.parse(undertoneGrid.grooveDrums(groove, st.seed)));
+        [groove, st.drums] = gs[Math.floor(Math.random() * gs.length)];
         drumsChosen = true;
       }
     }

@@ -580,6 +580,18 @@ def mood_tempo(browser, url):
         check("and the link no longer says so", ";tm=" not in p.js("location.hash"), p.js("location.hash"))
         tense(p, 0)
         check("and tension leaves it again", p.js(tempo)[0] == high[0], p.js(tempo))
+        check("the settings written out carry a tempo while it is the slider's", ":bpm" in p.js("settingsEDN()"))
+        # a slow mood, whose tempo the slider must be able to keep
+        p.settle()
+        p.js("[...document.querySelectorAll('#moods .chip')].find((c) => c.dataset.v === 'void').click()")
+        p.pg.click("#moodtempo")
+        slow = p.js(tempo)[0]
+        check("with the mood's, they carry none", ":bpm" not in p.js("settingsEDN()"), p.js("settingsEDN()"))
+        p.pg.click("#moodtempo")
+        p.settle()
+        p.pg.reload()
+        p.pg.wait_for_function("document.getElementById('play').disabled === false", timeout=60000)
+        check("a slow mood's tempo is kept by the slider, and through a reload", slow < 60 and p.js(tempo) == [slow, False, slow], [slow, p.js(tempo)])
         check("no page errors (mood tempo)", not p.errors, p.errors)
     with Page(browser, url, [link(FAST, "1000000000000000", "x...x...|") + ";tm=1;tn=100"]) as p:
         got = p.js(tempo)

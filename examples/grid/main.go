@@ -89,8 +89,9 @@ type paramsJSON struct {
 	Busy *float64 `json:"busy"`
 	// Tension is the game's tension, 0..1, as DeriveMood takes it: fills, the
 	// mood's busyness and the bed's colour follow it. The tempo it would add
-	// does not (the grid's tempo is BPM's), nor the drum gain: a grid's drums
-	// play at their own level.
+	// follows only while BPM is 0 and the tempo is left the mood's; a BPM
+	// set is the tempo, whatever the tension. The drum gain does not follow:
+	// a grid's drums play at their own level.
 	Tension float64 `json:"tension"`
 	// Feel is engine.Params.Feel, 0..1: how unevenly the lead and bass lanes
 	// are struck.

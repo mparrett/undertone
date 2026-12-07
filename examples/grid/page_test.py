@@ -469,7 +469,7 @@ def bed_strips(browser, url):
         row = "Math.round(document.querySelector('#lead .c').getBoundingClientRect().height)"
         tall = p.js(row)
         p.pg.click("#nobed")
-        dim = "+getComputedStyle(document.getElementById('bedgroup')).opacity"
+        dim = "+getComputedStyle(document.querySelector('.strip[data-bed=drone]')).opacity"
         check("bed off: the strips stay, greyed", p.js(shown) == "block" and p.reaches(f"{dim} < 0.5", 3), [p.js(shown), p.js(dim)])
         check("and the switch says none", p.js("[document.getElementById('bed').classList.contains('on'), document.getElementById('nobed').classList.contains('on')]") == [False, True])
         check("and the cells are the size they were", p.js(row) == tall, [tall, p.js(row)])

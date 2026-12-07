@@ -176,15 +176,20 @@
      own that folds them away as a lane's folds its cells. With the backing none they stay, greyed:
      the room they take does not come and go with the switch, and what is off can be seen to be.
      What the arc takes out of the bed, and brings back, shows here and nowhere else on the page. */
-  #bedlanes { margin-bottom: 6px; }
+  #bedlanes { margin-bottom: 12px; } /* clear of the lead's name under it */
   #bedhead { margin: 0 0 2px; height: 12px; line-height: 12px; }
   #bedhead span { cursor: pointer; user-select: none; color: var(--mut); }
   #bedhead span:hover, #bedhead span:focus-visible { color: var(--fg); outline: none; }
   #bedhead span::after { content: "\00A0\25BE"; } /* as a lane's name: the caret to its left */
   :root.bedshut #bedhead span::after { content: "\00A0\25B8"; }
   :root.bedshut #bedlanes .lane { display: none; }
-  #bedgroup { transition: opacity .3s, filter .3s; }
-  :root:not(.bedon) #bedgroup { opacity: .4; filter: grayscale(1); }
+  /* greyed: the strips at an idle strip's own dimness, not that again on top of it, which left
+     them all but unseen while stopped; and the name, which is still a control, less than they */
+  #bedlanes { transition: filter .3s; }
+  :root:not(.bedon) #bedlanes { filter: grayscale(1); }
+  :root:not(.bedon) #bedlanes .strip { opacity: .4; }
+  :root:not(.bedon) #bedlanes .lane span { opacity: .5; }
+  :root:not(.bedon) #bedhead span { opacity: .7; }
   #bedlanes .lane { margin: 0; } /* not a lane's own 5px under it: --bedh counts 2px between */
   #bedlanes .lane + .lane { margin-top: 2px; }
   #bedlanes .lane span { font-size: 9px; line-height: 8px; }
@@ -393,7 +398,7 @@
      what give them room. */
   @media (min-width: 900px) {
     :root { --other: 404px; /* 33px of it the backing row */
-            --bedh: 58px; /* the bed's name, 12px and 2px under it, and its strips: four of 8px, 2px between, 6px under; 18px while they are folded away, the name and the 6px */
+            --bedh: 64px; /* the bed's name, 12px and 2px under it, and its strips: four of 8px, 2px between, 12px under; 24px while they are folded away, the name and the 12px */
             /* --cell16 is a cell with the grid's 16 steps filling the column. The column keeps
                that width whatever is shown in it: with the ghost on, its four steps and their
                12px gap go inside, and every cell narrows to make the room. */
@@ -401,7 +406,7 @@
             --cell: var(--cell16);
             --drow: min(calc(var(--cell) / 2), 32px);
             --row: clamp(20px, min(calc((100dvh - var(--other) - var(--bedh) - var(--drows, 3) * var(--drow)) / var(--rows, 17)), var(--cell)), 44px); }
-    :root.bedshut { --bedh: 18px; }
+    :root.bedshut { --bedh: 24px; }
     body { padding: 0 32px 32px; }
     main { max-width: none; }
     /* the bar's background runs edge to edge; its contents line up with the grid's column under it */
@@ -906,7 +911,9 @@
     // a switch of two named halves, as a lane's written | generated: a lone button lit or unlit did not say what off was
     for (const [id, on] of [["bed", !!st.bed], ["nobed", !st.bed]]) { $(id).classList.toggle("on", on); $(id).setAttribute("aria-pressed", on); }
     // !!: a pattern from before the bed was kept has none, and toggle with undefined flips each time
-    document.documentElement.classList.toggle("bedon", !!st.bed); // none greys its strips, which stay
+    // none greys its strips, which stay. Not while a layer of the bed plays without the rest, as a
+    // grid's :generated may have it: that strip is drawing, and is not off.
+    document.documentElement.classList.toggle("bedon", !!st.bed || BED.some((n) => st.generated.includes(n)));
     for (const g of document.querySelectorAll("[data-gen]")) {
       const gen = st.generated.includes(g.dataset.gen);
       g.parentElement.querySelector("[data-dice]").disabled = gen; // nothing written sounds there to draw again

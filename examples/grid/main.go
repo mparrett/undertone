@@ -42,6 +42,7 @@
 //	audition(json)   play a grid once, alone, without touching the pattern: a cell heard before it is placed
 //	key()            the current key and the notes of each lane's rows 1 and 8, as JSON
 //	moodBusy()       the mood's own chance for each ? drum step, which setParams' busy overrides
+//	moodBpm()        the tempo the mood, seed and tension give, which setParams' bpm overrides (0 leaves it)
 //	mutate(json, n)  with -tags lg only: lg's variation of a grid for seed n
 package main
 
@@ -88,8 +89,9 @@ type paramsJSON struct {
 	Busy *float64 `json:"busy"`
 	// Tension is the game's tension, 0..1, as DeriveMood takes it: fills, the
 	// mood's busyness and the bed's colour follow it. The tempo it would add
-	// does not (the grid's tempo is BPM's), nor the drum gain: a grid's drums
-	// play at their own level.
+	// follows only while BPM is 0 and the tempo is left the mood's; a BPM
+	// set is the tempo, whatever the tension. The drum gain does not follow:
+	// a grid's drums play at their own level.
 	Tension float64 `json:"tension"`
 	// Feel is engine.Params.Feel, 0..1: how unevenly the lead and bass lanes
 	// are struck.
@@ -600,6 +602,7 @@ func main() {
 			return string(b)
 		}),
 		"moodBusy": js.FuncOf(func(js.Value, []js.Value) any { c := cur; c.Busy = nil; return derive(c).DrumBusy }),
+		"moodBpm":  js.FuncOf(func(js.Value, []js.Value) any { c := cur; c.BPM = 0; return derive(c).BPM }),
 		"initial":  gridJS(g0),
 	}
 	if extraAPI != nil {

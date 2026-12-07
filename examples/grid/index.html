@@ -41,6 +41,9 @@
   .chip.on { color: var(--fg); border-color: var(--mut); background: #22222a; }
   label.tempo { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; font-size: 13px; color: var(--mut); }
   label.tempo input { flex: 1; accent-color: var(--lead); }
+  label.tempo input:disabled { opacity: .5; }
+  label.tempo #moodtempo { padding: 2px 9px; font-size: 12px; border-radius: 6px; min-width: 0; }
+  @media (pointer: coarse) { label.tempo #moodtempo { padding: 5px 7px; } }
   /* the listening volume: at the backing row's far end, apart from the bed's controls, under VIEW */
   label.listen { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--mut); }
   label.listen input { width: 96px; height: 14px; margin: 0; accent-color: var(--mut); }
@@ -334,6 +337,7 @@
     #status::before { content: ""; float: left; width: 14.5em; height: 17px; } /* the title's width and a gap */
     /* tempo beside play, in what the buttons leave */
     label.tempo { min-width: 0; } label.tempo input { min-width: 0; }
+    label.tempo .word { display: none; } /* the slider needs the room; its number and the mood's button say what it is */
     .pair .bar { gap: 4px; } /* the view's buttons on one line, down to 360 wide; narrower, they wrap */
     /* the groups' headings go: they cost a wrap each, and the buttons say what they are */
     #pattern > .lab, #backing > .lab, .pair .lab, .pick.mood .lab { display: none; }
@@ -440,7 +444,8 @@
   <div class="bar" id="transport">
     <button id="play" disabled>loading…</button>
     <button id="restart" title="restart: back to the first step (r); the pattern starts over, or will when you press play" aria-label="restart">&#9198;&#xFE0E;</button>
-    <label class="tempo">tempo <input id="bpm" type="range" min="60" max="160" step="1" value="110"><span id="bpmv">110</span></label>
+    <label class="tempo"><span class="word">tempo</span> <input id="bpm" type="range" min="40" max="200" step="1" value="110"><span id="bpmv">110</span>
+      <button id="moodtempo" type="button" aria-pressed="false" aria-label="the mood's tempo" title="the tempo as a game hears it: the mood's own, quickening with tension. Off, the tempo is the slider's, which starts from where this left it">mood's</button></label>
   </div>
   <!-- the mood and its backing, and the pattern's own controls -->
   <div class="toolbar">
@@ -464,7 +469,7 @@
   <div class="toolbar backrow">
   <div class="bar" id="backing"><span class="lab">backing</span>
     <button class="bed" id="bed" title="the generator's drone, pad and air, playing under the notes; saved in the link">bed</button>
-    <label class="tension" title="the game's tension: fills, the mood's busy and the bed's colour follow it; the grid's drum level and tempo stay as they are">tension <input id="tension" type="range" min="0" max="100" step="5" value="0"><span id="tensionv">0%</span></label>
+    <label class="tension" title="the game's tension: fills, the mood's busy and the bed's colour follow it; the grid's drum level stays as it is, and its tempo too unless the tempo is the mood's">tension <input id="tension" type="range" min="0" max="100" step="5" value="0"><span id="tensionv">0%</span></label>
     <label class="tension feel" title="feel: how unevenly the lead and bass are struck. At 0 every note is alike; raised, strong beats are louder, a harder note is brighter and rings longer, each note differs a little in tone and tuning, and each starts a little after its step, by an amount that wanders.">feel <input id="feel" type="range" min="0" max="100" step="5" value="0"><span id="feelv">0%</span></label></div>
   <label class="listen" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">vol <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
     <datalist id="listenmarks"><option value="-12"></option></datalist>
@@ -540,7 +545,7 @@
       <li>Rows are scale degrees, so the pattern stays in key when the mood changes.</li>
       <li><b>&#8635; random</b> writes a new pattern on every written lane, and the &#8635; in a lane's bar on that lane alone. The <b>seed</b> is something else: the engine's own dice, which picks the key, the bed's patterns and what a generated lane plays, and leaves written notes as they are (the mood's own groove, until you choose drums, is the mood's and follows it).</li>
       <li>Drum cells are sixteenths: a tap cycles hit, accent, ghost, chance, rest.</li>
-      <li>Beside the bed, <b>tension</b> is the game's: as it rises, dotted fills come more often, the mood's busy rises, and the bed tightens. The grid's drums keep their level, and the tempo stays the slider's.</li>
+      <li>Beside the bed, <b>tension</b> is the game's: as it rises, dotted fills come more often, the mood's busy rises, and the bed tightens. The grid's drums keep their level, and the tempo stays the slider's, unless <b>mood's</b> beside it is on: then the tempo is the mood's own and quickens with tension, as in a game.</li>
       <li>A dashed drum cell is a chance step: each time round it plays, softly, at the <b>busy</b> chance, or rests. A drum cell that plays flashes and fades, so a chance step that played fills in for a moment. Dotted is a fill. Most moods' own busy is 0%.</li>
       <li>Click a drum lane's name to make it loop at its own length (&#x21bb;3 loops every 3 sixteenths). The loop runs on across patterns, so each pass starts it somewhere else: ticks mark where its figure starts again, and 2/3 counts the passes until it lines up with the pattern again. A tap in a looping lane edits the figure, every repeat at once; <b>grid</b> puts it back in step with the pattern, as it is playing.</li>
       <li><kbd>alt</kbd>- or <kbd>shift</kbd>-click a cell to hear it without placing it.</li></ul></div>
@@ -614,7 +619,7 @@
   // State lives here; the wasm side only hears about changes.
   // bassVoice "" is the mood's own bass; bass is the lane's notes
   // busy: the chance each ? drum step plays, 0..1, or null for the mood's own
-  let st = { bpm: 110, mood: "overworld", voice: "kalimba", bassVoice: "", seed: 1, bed: true, octave: 0, generated: [], arc: [], varies: [], busy: null, tension: 0, feel: 0,
+  let st = { bpm: 110, mood: "overworld", voice: "kalimba", bassVoice: "", seed: 1, bed: true, octave: 0, generated: [], arc: [], varies: [], busy: null, moodTempo: false, tension: 0, feel: 0,
              lead: Array(STEPS).fill(0), bass: Array(STEPS).fill(0), pulse: Array(STEPS).fill(false), drums: lanes() };
   let playing = false, ready = false, linkHasDrums = false;
   // Spike: the motif spike's arc for the bed, "" (off), "phrasing", "memory" or "both". Not in the link.
@@ -675,12 +680,12 @@
   const named = (a, among) => among.filter((n) => (a || []).includes(n)); // in one order, so two grids alike spell alike
   const extras = (l) => ({ octave: l.octave === 1 || l.octave === -1 ? l.octave : 0,
                            generated: named(l.generated, LAYERS.filter((n) => !l.bed || !BED.includes(n))), arc: named(l.arc, WRITTEN), varies: named(l.varies, WRITTEN) });
-  const SETKEYS = ["t", "m", "v", "bv", "s", "bz", "tn", "fl"];
+  const SETKEYS = ["t", "m", "v", "bv", "s", "bz", "tm", "tn", "fl"];
   const SLOTS = 8; // the slots kept, and so the most a chain's link is read for
   const pct = (x) => String(Math.round(x * 100));
   const current = () => ({
     settings: { t: String(st.bpm), m: st.mood, v: st.voice, bv: st.bassVoice || null, s: String(st.seed),
-                bz: st.busy == null ? null : pct(st.busy), tn: st.tension ? pct(st.tension) : null, fl: st.feel ? pct(st.feel) : null },
+                bz: st.busy == null ? null : pct(st.busy), tm: st.moodTempo ? "1" : null, tn: st.tension ? pct(st.tension) : null, fl: st.feel ? pct(st.feel) : null },
     lanes: { lead: [...st.lead], bass: [...st.bass], pulse: [...st.pulse], drums: drumStrings(), bed: st.bed, ...extras(st), g: groove || null, dc: drumsChosen ? null : "0" },
   });
   // null for what is not a link
@@ -704,7 +709,7 @@
                             oc: l.octave || null, gn: l.generated?.join(",") || null, ar: l.arc?.join(",") || null, vr: l.varies?.join(",") || null });
   const spell = (kv, keys) => keys.filter((k) => kv[k] != null).map((k) => `${k}=${kv[k]}`).join(";");
   function writeLink({ settings: c, lanes: l }) {
-    return "#v1;" + spell({ ...c, ...lanesKV(l) }, ["t", "m", "v", "bv", "s", "bed", "L", "B", "P", "D", "g", "dc", "oc", "gn", "ar", "vr", "bz", "tn", "fl"]);
+    return "#v1;" + spell({ ...c, ...lanesKV(l) }, ["t", "m", "v", "bv", "s", "bed", "L", "B", "P", "D", "g", "dc", "oc", "gn", "ar", "vr", "bz", "tm", "tn", "fl"]);
   }
   // A chain's link: #v1;<the settings>/<a slot's lanes>/<the next slot's>...
   // The settings come once, as they are the chain's, and each / starts a
@@ -738,9 +743,9 @@
     st = { ...st, lead: [...l.lead], bass: [...l.bass], pulse: [...l.pulse], drums: lanes(l.drums), bed: l.bed, ...extras(l) };
     if (lanesOnly) return;
     st = { ...st,
-           bpm: Math.min(160, Math.max(60, +kv.t || 110)), mood: (kv.m?.length === 1 ? LINK_MOODS.find((m) => m[0] === kv.m) : MOODS.find((m) => m === kv.m)) || "overworld",
+           bpm: Math.min(200, Math.max(40, +kv.t || 110)), /* the slider's range, wide enough for the slowest mood's own tempo */ mood: (kv.m?.length === 1 ? LINK_MOODS.find((m) => m[0] === kv.m) : MOODS.find((m) => m === kv.m)) || "overworld",
            voice: VOICES.includes(kv.v) || kv.v === NONE ? kv.v : "kalimba", bassVoice: (VOICES.includes(kv.bv) && kv.bv !== "pluck") || kv.bv === NONE ? kv.bv : "", seed: Math.min(MAXSEED, Math.max(1, Math.round(+kv.s) || 1)),
-           busy: kv.bz != null && isFinite(+kv.bz) ? Math.min(1, Math.max(0, +kv.bz / 100)) : null,
+           busy: kv.bz != null && isFinite(+kv.bz) ? Math.min(1, Math.max(0, +kv.bz / 100)) : null, moodTempo: kv.tm === "1",
            tension: Math.min(1, Math.max(0, (+kv.tn || 0) / 100)), feel: Math.min(1, Math.max(0, (+kv.fl || 0) / 100)) };
   }
 
@@ -893,7 +898,7 @@
     for (const k of WRITTEN) $(k).classList.toggle("given", st.generated.includes(k));
     $("octdown").classList.toggle("on", st.octave === -1); $("octup").classList.toggle("on", st.octave === 1);
     $("arclanesbtn").classList.toggle("on", st.arc.length > 0); $("variesbtn").classList.toggle("on", st.varies.includes("lead"));
-    $("bpm").value = st.bpm; $("bpmv").textContent = st.bpm;
+    showTempo();
     if (!seedDirty) $("seed").value = st.seed; // not over a seed half typed
     showEDN();
   }
@@ -912,7 +917,7 @@
            ` :drums [${drumStrings().map((d) => JSON.stringify(d)).join("\n         ")}]\n :bed   ${st.bed}${ednExtras(st, "\n ")}}`;
   };
   const settingsEDN = () =>
-    `{:mood       :${st.mood}\n :bpm        ${st.bpm}\n :seed       ${st.seed}\n :lead-voice :${st.voice}\n :bass-voice :${st.bassVoice || "pluck"}${st.busy == null ? "" : `\n :drum-busy  ${st.busy}`}${st.tension ? `\n :tension    ${st.tension}` : ""}${st.feel ? `\n :feel       ${st.feel}` : ""}}`;
+    `{:mood       :${st.mood}${st.moodTempo ? "" : `\n :bpm        ${st.bpm}`}\n :seed       ${st.seed}\n :lead-voice :${st.voice}\n :bass-voice :${st.bassVoice || "pluck"}${st.busy == null ? "" : `\n :drum-busy  ${st.busy}`}${st.tension ? `\n :tension    ${st.tension}` : ""}${st.feel ? `\n :feel       ${st.feel}` : ""}}`;
   function showEDN() {
     if (!document.documentElement.classList.contains("edn")) return;
     $("setedn").innerHTML = highlightEDN(settingsEDN());
@@ -1142,10 +1147,19 @@
   };
   const liveGrid = () => ({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed, ...extras(st) });
   const pushParams = () => {
-    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc, arcDepth, arcRestless: arcDials.restless, arcLeap: arcDials.leap, arcDrift: arcDials.drift, arcChurn: arcDials.churn, arcBreak: arcDials.breaks, arcPhrase: arcDials.phrase })); showArcDials(); showKey(); showBusy(); showTension(); showFeel(); }
+    // The mood's tempo: the engine is sent none and keeps its own, and the page takes that for
+    // the tempo it shows, draws the playhead by and writes in the link, a whole number of it.
+    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.moodTempo ? 0 : st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc, arcDepth, arcRestless: arcDials.restless, arcLeap: arcDials.leap, arcDrift: arcDials.drift, arcChurn: arcDials.churn, arcBreak: arcDials.breaks, arcPhrase: arcDials.phrase })); showArcDials(); showKey(); showBusy(); showTension(); showFeel(); }
+    if (ready && st.moodTempo) st.bpm = Math.round(undertoneGrid.moodBpm());
+    showTempo();
     history.replaceState(null, "", encode());
     remember();
   };
+  function showTempo() {
+    $("bpm").value = st.bpm; $("bpmv").textContent = st.bpm;
+    $("bpm").disabled = st.moodTempo; // it shows the mood's tempo, and is not a way to set one
+    $("moodtempo").classList.toggle("on", st.moodTempo); $("moodtempo").setAttribute("aria-pressed", st.moodTempo);
+  }
 
   // One handler for every cell (pointerdown: no 300 ms click delay, and
   // dragging across a lane paints notes).
@@ -1307,6 +1321,8 @@
     if (wait <= 0) sendTempo(); else if (!tempoTimer) tempoTimer = setTimeout(sendTempo, wait);
   };
   $("bpm").onchange = sendTempo;
+  // Off, the slider stays where the mood's tempo left it: the tempo heard does not jump.
+  $("moodtempo").onclick = () => { st.moodTempo = !st.moodTempo; sendTempo(); };
   // Busyness: the slider shows the mood's own until moved; the engine hears
   // it as the tempo is heard, at most every TEMPO_MS.
   function showBusy() {

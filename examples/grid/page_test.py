@@ -557,6 +557,47 @@ def reset(browser, url):
         check("no page errors (reset)", not p.errors, p.errors)
 
 
+def mood_tempo(browser, url):
+    """The tempo is the slider's unless it is given to the mood, where tension quickens it."""
+    tempo = "[st.bpm, document.getElementById('bpm').disabled, +document.getElementById('bpmv').textContent]"
+    tense = lambda p, v: p.js(f"(() => {{ const t = document.getElementById('tension'); t.value = {v}; t.dispatchEvent(new Event('input')); t.dispatchEvent(new Event('change')); }})()")
+    with Page(browser, url, [link(FAST, "1000000000000000", "x...x...|")]) as p:
+        mine = p.js(tempo)
+        tense(p, 100)
+        check("the slider's tempo is not moved by tension", p.js(tempo) == mine and not mine[1], [mine, p.js(tempo)])
+        tense(p, 0)
+        p.pg.click("#moodtempo")
+        rest = p.js(tempo)
+        check("the mood's tempo is the engine's own", rest[0] == round(p.js("undertoneGrid.moodBpm()")) and rest[0] == rest[2], [rest, p.js("undertoneGrid.moodBpm()")])
+        check("and the slider only shows it", rest[1])
+        tense(p, 100)
+        high = p.js(tempo)
+        check("tension quickens it by 30", high[0] == rest[0] + 30, [rest, high])
+        check("the link says the tempo is the mood's", ";tm=1" in p.js("location.hash"), p.js("location.hash"))
+        p.settle()
+        p.pg.click("#moodtempo")
+        check("off, the slider starts from where it was left", p.js(tempo) == [high[0], False, high[0]], p.js(tempo))
+        check("and the link no longer says so", ";tm=" not in p.js("location.hash"), p.js("location.hash"))
+        tense(p, 0)
+        check("and tension leaves it again", p.js(tempo)[0] == high[0], p.js(tempo))
+        check("the settings written out carry a tempo while it is the slider's", ":bpm" in p.js("settingsEDN()"))
+        # a slow mood, whose tempo the slider must be able to keep
+        p.settle()
+        p.js("[...document.querySelectorAll('#moods .chip')].find((c) => c.dataset.v === 'void').click()")
+        p.pg.click("#moodtempo")
+        slow = p.js(tempo)[0]
+        check("with the mood's, they carry none", ":bpm" not in p.js("settingsEDN()"), p.js("settingsEDN()"))
+        p.pg.click("#moodtempo")
+        p.settle()
+        p.pg.reload()
+        p.pg.wait_for_function("document.getElementById('play').disabled === false", timeout=60000)
+        check("a slow mood's tempo is kept by the slider, and through a reload", slow < 60 and p.js(tempo) == [slow, False, slow], [slow, p.js(tempo)])
+        check("no page errors (mood tempo)", not p.errors, p.errors)
+    with Page(browser, url, [link(FAST, "1000000000000000", "x...x...|") + ";tm=1;tn=100"]) as p:
+        got = p.js(tempo)
+        check("a link opens with the mood's tempo", got[1] and got[0] == round(p.js("undertoneGrid.moodBpm()")), got)
+
+
 def no_drums(browser, url):
     """The drums picker offers none: empty lanes, kept through a mood change, and named for what they are."""
     label = "document.querySelector('.pick.drums .pickbtn').textContent"
@@ -638,7 +679,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes, written_random, reset):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes, written_random, reset, mood_tempo):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

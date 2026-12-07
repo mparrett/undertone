@@ -56,7 +56,7 @@
   label.seed { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); }
   #seed { font: inherit; font-size: 12px; width: 40px; padding: 2px; text-align: center; color: var(--fg); background: var(--panel);
           border: 1px solid var(--line); border-radius: 6px; appearance: textfield; -moz-appearance: textfield; }
-  .toolbar #reseed { padding-left: 6px; padding-right: 6px; } /* small: it shares the mood's row on a phone */
+  .toolbar #reseed, .toolbar #unseed { padding-left: 6px; padding-right: 6px; } /* small: it shares the mood's row on a phone */
   #seed::-webkit-inner-spin-button, #seed::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } /* no room for the arrows; the button beside it steps it */
   #bpmv { color: var(--fg); min-width: 3ch; text-align: right; }
 
@@ -356,7 +356,7 @@
     #status::before { content: ""; float: left; width: 14.5em; height: 17px; } /* the title's width and a gap */
     /* tempo beside play, in what the buttons leave */
     label.tempo { min-width: 0; } label.tempo input { min-width: 0; }
-    label.tempo .word { display: none; } /* the slider needs the room; its number and the mood's button say what it is */
+    label.tempo .word { display: none; } /* the slider needs the room; its number and the manual button say what it is */
     .pair .bar { gap: 4px; } /* the view's buttons on one line, down to 360 wide; narrower, they wrap */
     /* the groups' headings go: they cost a wrap each, and the buttons say what they are */
     #pattern > .lab, #backing > .lab, .pair .lab, .pick.mood .lab { display: none; }
@@ -463,15 +463,17 @@
   <div class="bar" id="transport">
     <button id="play" disabled>loading…</button>
     <button id="restart" title="restart: back to the first step (r); the pattern starts over, or will when you press play" aria-label="restart">&#9198;&#xFE0E;</button>
-    <label class="tempo"><span class="word">tempo</span> <input id="bpm" type="range" min="40" max="200" step="1" value="110"><span id="bpmv">110</span>
-      <button id="moodtempo" type="button" aria-pressed="false" aria-label="the mood's tempo" title="the tempo as a game hears it: the mood's own, quickening with tension. Off, the tempo is the slider's, which starts from where this left it">mood's</button></label>
   </div>
   <!-- the mood and its seed -->
   <div class="toolbar moodrow">
   <div class="pick mood"><span class="lab">mood</span><button class="pickbtn" title="the mood: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="moods"></div></div>
   <label class="seed" title="the seed, the engine's own dice: it picks the key, the bed's patterns and what a generated lane plays. Written notes stay as they are (but the mood's own groove, until drums are chosen, is drawn from it). Type one to go to it.">seed
       <input id="seed" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1">
+      <button id="unseed" type="button" aria-label="the seed before" title="the seed before this one">&minus;</button>
       <button id="reseed" type="button" title="the next seed: another key, bed and generated lines; written notes stay, but for the mood's own groove">+</button></label>
+  <!-- the tempo with the mood, whose own it is while manual is off -->
+  <label class="tempo"><span class="word">tempo</span> <input id="bpm" type="range" min="40" max="200" step="1" value="110"><span id="bpmv">110</span>
+      <button class="bed" id="moodtempo" type="button" aria-pressed="true" aria-label="manual tempo" title="manual: the tempo is the slider's. Off, it is the tempo as a game hears it, the mood's own, quickening with tension; the slider shows it, and starts from there when this is turned on again">manual</button></label>
   </div>
   <!-- the backing: the bed and what colours it, a row of its own -->
   <div class="toolbar backrow">
@@ -571,7 +573,7 @@
       <li>Rows are scale degrees, so the pattern stays in key when the mood changes.</li>
       <li><b>&#8635; random</b> writes a new pattern on every written lane, and the &#8635; in a lane's bar on that lane alone. The <b>seed</b> is something else: the engine's own dice, which picks the key, the bed's patterns and what a generated lane plays, and leaves written notes as they are (the mood's own groove, until you choose drums, is the mood's and follows it).</li>
       <li>Drum cells are sixteenths: a tap cycles hit, accent, ghost, chance, rest.</li>
-      <li>Beside the bed, <b>tension</b> is the game's: as it rises, dotted fills come more often, the mood's busy rises, and the bed tightens. The grid's drums keep their level, and the tempo stays the slider's, unless <b>mood's</b> beside it is on: then the tempo is the mood's own and quickens with tension, as in a game.</li>
+      <li>Beside the bed, <b>tension</b> is the game's: as it rises, dotted fills come more often, the mood's busy rises, and the bed tightens. The grid's drums keep their level, and the tempo stays the slider's while <b>manual</b> beside it is on: off, the tempo is the mood's own and quickens with tension, as in a game.</li>
       <li>A dashed drum cell is a chance step: each time round it plays, softly, at the <b>busy</b> chance, or rests. A drum cell that plays flashes and fades, so a chance step that played fills in for a moment. Dotted is a fill. Most moods' own busy is 0%.</li>
       <li>Click a drum lane's name to make it loop at its own length (&#x21bb;3 loops every 3 sixteenths). The loop runs on across patterns, so each pass starts it somewhere else: ticks mark where its figure starts again, and 2/3 counts the passes until it lines up with the pattern again. A tap in a looping lane edits the figure, every repeat at once; <b>grid</b> puts it back in step with the pattern, as it is playing.</li>
       <li><kbd>alt</kbd>- or <kbd>shift</kbd>-click a cell to hear it without placing it.</li></ul></div>
@@ -1207,7 +1209,8 @@
   function showTempo() {
     $("bpm").value = st.bpm; $("bpmv").textContent = st.bpm;
     $("bpm").disabled = st.moodTempo; // it shows the mood's tempo, and is not a way to set one
-    $("moodtempo").classList.toggle("on", st.moodTempo); $("moodtempo").setAttribute("aria-pressed", st.moodTempo);
+    // lit for the slider's tempo, which is how the page opens: the button names what is on, as the others do
+    $("moodtempo").classList.toggle("on", !st.moodTempo); $("moodtempo").setAttribute("aria-pressed", !st.moodTempo);
   }
 
   // One handler for every cell (pointerdown: no 300 ms click delay, and
@@ -1307,7 +1310,7 @@
       if (!el?.title) return;
       on = el; text = el.title; el.removeAttribute("title");
       watch.observe(el, { attributes: true, attributeFilter: ["title", "hidden"] });
-      timer = setTimeout(show, 500);
+      timer = setTimeout(show, 1100); // about a browser's own wait: at half a second they opened under a pointer only passing
     });
     // Off the element and onto nothing that says so: a disabled button gives no pointerover in
     // some browsers, and the box would stay up over it.
@@ -1498,6 +1501,7 @@
     paint(); pushGrid();
   }
   $("reseed").onclick = () => takeSeed((st.seed % MAXSEED) + 1);
+  $("unseed").onclick = () => takeSeed(st.seed > 1 ? st.seed - 1 : MAXSEED); // round, as + goes
   // A random pattern is a written thing: drawn once onto a lane's cells, in
   // the generator's manner, from a number of its own that is kept nowhere
   // (the link carries the cells). It does not move the seed, so the key, the

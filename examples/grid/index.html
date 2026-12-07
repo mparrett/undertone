@@ -199,6 +199,10 @@
   #loopmenu { position: absolute; z-index: 20; display: flex; gap: 4px; align-items: center; padding: 6px 8px;
               background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #000c; font-size: 11px; }
   #loopmenu[hidden] { display: none; }
+  /* the page's own tooltip, in place of the browser's: a title's text, shown in the page's colours */
+  #tip { position: fixed; z-index: 60; max-width: min(300px, calc(100vw - 16px)); padding: 6px 9px; font-size: 12px; line-height: 1.45; color: var(--fg);
+         background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px #000c; pointer-events: none; }
+  #tip[hidden] { display: none; }
   #loopmenu .hint { color: var(--mut); margin-right: 4px; }
   #loopmenu .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
   .c::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--panel);
@@ -1220,6 +1224,40 @@
   // cells on screen; grid makes the lane the pass that is playing, looping with the pattern.
   // lengths that run across the pattern, then (after a divider) ones that divide it and so repeat in step
   const LOOPS = [3, 5, 6, 7, 12, 14], STEPLOOPS = [4, 8, 16];
+  // Tooltips. Every control says what it is in its title, and the browser's
+  // own box for one is the system's, not the page's. So while the mouse is
+  // over a titled element its title is taken off, which keeps the browser's
+  // box away, and shown here; it is put back as the mouse leaves, so the
+  // markup, the scripts that set titles and a screen reader all still find it.
+  // Mouse only, as the browser's is: a finger has no hover.
+  (() => {
+    const tip = document.createElement("div"); tip.id = "tip"; tip.hidden = true; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
+    let on = null, text = "", timer = 0;
+    const shut = () => { clearTimeout(timer); tip.hidden = true; };
+    const leave = () => { shut(); if (on && !on.hasAttribute("title")) on.setAttribute("title", text); on = null; }; // not over a title set meanwhile
+    const show = () => {
+      if (!on.isConnected) return;
+      tip.textContent = text; tip.hidden = false;
+      // under the control, or over it where there is no room under; and within the window
+      const r = on.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      const y = r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6;
+      tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + "px"; tip.style.top = Math.max(8, y) + "px";
+    };
+    addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse" || !(e.target instanceof Element)) return;
+      const el = e.target.closest("[title]");
+      if (!el && on?.contains(e.target)) return; // still within the one showing
+      leave();
+      if (!el?.title) return;
+      on = el; text = el.title; el.removeAttribute("title");
+      timer = setTimeout(show, 500);
+    });
+    // a press or a key is the control being used, not asked about; the title stays off till the mouse goes
+    for (const ev of ["pointerdown", "keydown", "wheel"]) addEventListener(ev, shut, true);
+    addEventListener("scroll", shut, true);
+    document.documentElement.addEventListener("pointerleave", leave);
+    addEventListener("blur", leave);
+  })();
   const loopMenu = document.createElement("div"); loopMenu.id = "loopmenu"; loopMenu.hidden = true; document.body.appendChild(loopMenu);
   let loopFor = null;
   function setLoop(d, n) {

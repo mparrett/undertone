@@ -598,6 +598,31 @@ def mood_tempo(browser, url):
         check("a link opens with the mood's tempo", got[1] and got[0] == round(p.js("undertoneGrid.moodBpm()")), got)
 
 
+def tooltips(browser, url):
+    """A title is shown in the page's own box under the mouse, and is the element's again once it goes."""
+    shown = "(() => { const t = document.getElementById('tip'); return t.hidden ? null : t.textContent; })()"
+    title = "document.getElementById('dice').getAttribute('title')"
+    with Page(browser, url, []) as p:
+        want = p.js(title)
+        p.pg.hover("#dice")
+        check("the tooltip waits a moment", p.js(shown) is None, p.js(shown))
+        check("then shows the title", p.reaches("!document.getElementById('tip').hidden", 3) and p.js(shown) == want, [want, p.js(shown)])
+        check("which the element is without meanwhile, so the browser shows none of its own", p.js(title) is None, p.js(title))
+        box = p.js("(() => { const r = document.getElementById('tip').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.top >= 0, r.bottom <= innerHeight]; })()")
+        check("it is within the window", all(box), box)
+        p.pg.hover("h1")
+        check("the mouse gone, so is the tooltip", p.js(shown) is None, p.js(shown))
+        check("and the title is the element's again", p.js(title) == want, p.js(title))
+        # a title set by script while it is showing is kept, not overwritten by the old one
+        p.pg.hover("#dice")
+        p.js("document.getElementById('dice').title = 'another'")
+        p.pg.hover("h1")
+        check("a title set meanwhile is kept", p.js(title) == "another", p.js(title))
+        p.pg.hover("#tension")
+        check("a slider's title shows too", p.reaches("!document.getElementById('tip').hidden", 3) and "tension" in (p.js(shown) or ""), p.js(shown))
+        check("no page errors (tooltips)", not p.errors, p.errors)
+
+
 def no_drums(browser, url):
     """The drums picker offers none: empty lanes, kept through a mood change, and named for what they are."""
     label = "document.querySelector('.pick.drums .pickbtn').textContent"
@@ -679,7 +704,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes, written_random, reset, mood_tempo):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

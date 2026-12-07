@@ -42,6 +42,7 @@
 //	audition(json)   play a grid once, alone, without touching the pattern: a cell heard before it is placed
 //	key()            the current key and the notes of each lane's rows 1 and 8, as JSON
 //	moodBusy()       the mood's own chance for each ? drum step, which setParams' busy overrides
+//	moodBpm()        the tempo the mood, seed and tension give, which setParams' bpm overrides (0 leaves it)
 //	mutate(json, n)  with -tags lg only: lg's variation of a grid for seed n
 package main
 
@@ -600,6 +601,7 @@ func main() {
 			return string(b)
 		}),
 		"moodBusy": js.FuncOf(func(js.Value, []js.Value) any { c := cur; c.Busy = nil; return derive(c).DrumBusy }),
+		"moodBpm":  js.FuncOf(func(js.Value, []js.Value) any { c := cur; c.BPM = 0; return derive(c).BPM }),
 		"initial":  gridJS(g0),
 	}
 	if extraAPI != nil {

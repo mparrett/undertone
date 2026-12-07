@@ -53,7 +53,8 @@
   label.seed { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); }
   #seed { font: inherit; font-size: 12px; width: 40px; padding: 2px; text-align: center; color: var(--fg); background: var(--panel);
           border: 1px solid var(--line); border-radius: 6px; appearance: textfield; -moz-appearance: textfield; }
-  #seed::-webkit-inner-spin-button, #seed::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } /* no room for the arrows; random steps it */
+  .toolbar #reseed { padding-left: 6px; padding-right: 6px; } /* small: it shares the mood's row on a phone */
+  #seed::-webkit-inner-spin-button, #seed::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } /* no room for the arrows; the button beside it steps it */
   #bpmv { color: var(--fg); min-width: 3ch; text-align: right; }
 
   /* the mood, the pattern's controls and the switches: one row under the transport, wrapping as it must */
@@ -346,6 +347,7 @@
        groups' do: at the end of the row above its switch it headed nothing. */
     .lanebar { gap: 6px 10px; } .lanebar .pick { flex: 1 1 4.5em; min-width: 0; } /* small enough to share the row at 360 wide */ .lanebar .pickbtn { flex: 1; width: auto; min-width: 0; }
     .lanebar > .lab { display: none; } .lanebar .seg { flex: none; }
+    .lanebar .seg button, .lanebar .dice { padding-left: 7px; padding-right: 7px; } /* room for the lane's random on that row */
     /* a drawer hangs from its voice, 32px into the column: no wider than what is left of the screen */
     .lanebar .drawer { max-width: min(440px, calc(100vw - 80px)); }
     .lanebar .pick.pulse { display: none; } /* it offers no choice */
@@ -438,10 +440,11 @@
   <!-- the mood and its backing, and the pattern's own controls -->
   <div class="toolbar">
   <div class="pick mood"><span class="lab">mood</span><button class="pickbtn" title="the mood: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="moods"></div></div>
-  <label class="seed" title="the seed: each gives its own pattern, and may move the key. Type one to go to it.">seed
-      <input id="seed" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1"></label>
+  <label class="seed" title="the seed, the engine's own dice: it picks the key, the bed's patterns and what a generated lane plays. Written notes stay as they are (but the mood's own groove, until drums are chosen, is drawn from it). Type one to go to it.">seed
+      <input id="seed" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1">
+      <button id="reseed" type="button" title="the next seed: another key, bed and generated lines; written notes stay, but for the mood's own groove">+</button></label>
   <div class="bar" id="pattern"><span class="lab">pattern</span>
-    <button id="dice" title="fill the grid with a new random pattern; it takes the next seed, so the key may move">&#8635; random</button>
+    <button id="dice" title="write a new random pattern on every written lane; the seed, and so the key, stay">&#8635; random</button>
     <button id="clear" title="empty the grid">clear</button>
     <button id="undo" disabled title="undo the last change (⌘Z or ctrl-Z)">&#8630; undo</button>
     <button id="share" title="copy a link that opens this pattern">copy link</button>
@@ -503,25 +506,25 @@
   <div class="lanegroup">
     <div class="lane of-lead"><span>LEAD</span><canvas class="strip idle" data-lane="lead"></canvas></div>
     <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
-    <div class="lanebar" style="--lane: var(--lead)"><div class="pick lead"><button class="pickbtn" title="the lead's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="voices"></div></div><span class="lab">play</span><span class="seg" data-gen="lead" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them. This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><span class="gens" title="the lead an octave down or up, for this grid alone; this grid's :octave, saved in the link"><span class="lab">octave</span><button class="bed" id="octdown">-1</button><button class="bed" id="octup">+1</button></span></div>
+    <div class="lanebar" style="--lane: var(--lead)"><div class="pick lead"><button class="pickbtn" title="the lead's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="voices"></div></div><span class="lab">play</span><span class="seg" data-gen="lead" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them. This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><button class="dice" data-dice="lead" title="write a new random pattern on this lane; the seed stays">&#8635;</button><span class="gens" title="the lead an octave down or up, for this grid alone; this grid's :octave, saved in the link"><span class="lab">octave</span><button class="bed" id="octdown">-1</button><button class="bed" id="octup">+1</button></span></div>
     <div class="grid lead" id="lead"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-bass"><span>BASS</span><canvas class="strip idle" data-lane="bass"></canvas></div>
     <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
-    <div class="lanebar" style="--lane: var(--bass)"><div class="pick bass"><button class="pickbtn" title="the bass's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="basses"></div></div><span class="lab">play</span><span class="seg" data-gen="bass" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (the generator has no bass of its own, so generated the bass only rests). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span></div>
+    <div class="lanebar" style="--lane: var(--bass)"><div class="pick bass"><button class="pickbtn" title="the bass's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="basses"></div></div><span class="lab">play</span><span class="seg" data-gen="bass" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (the generator has no bass of its own, so generated the bass only rests). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><button class="dice" data-dice="bass" title="write a new random pattern on this lane; the seed stays">&#8635;</button></div>
     <div class="grid bass" id="bass"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-pulse"><span>PULSE</span><canvas class="strip idle" data-lane="pulse"></canvas></div>
     <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
-    <div class="lanebar" style="--lane: var(--pulse)"><div class="pick pulse"><button class="pickbtn fixed" disabled title="the pulse plays the mood's own pulse sound; there is no choice of it here">mood's</button></div><span class="lab">play</span><span class="seg" data-gen="pulse" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (its pulse follows tension, and is silent at none). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span></div>
+    <div class="lanebar" style="--lane: var(--pulse)"><div class="pick pulse"><button class="pickbtn fixed" disabled title="the pulse plays the mood's own pulse sound; there is no choice of it here">mood's</button></div><span class="lab">play</span><span class="seg" data-gen="pulse" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (its pulse follows tension, and is silent at none). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><button class="dice" data-dice="pulse" title="write a new random pattern on this lane; the seed stays">&#8635;</button></div>
     <div class="grid pulse" id="pulse"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-drums"><span>DRUMS</span><canvas class="strip idle" data-lane="drums"></canvas></div>
     <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
-    <div class="lanebar" style="--lane: var(--drum)"><div class="pick drums"><button class="pickbtn" title="a groove from the library on the drum lanes, in the mood's kit: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="drumsec"></div></div><span class="lab">play</span><span class="seg" data-gen="drums" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (the mood's own groove, which may be empty at rest). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><label class="busy" title="the chance each dashed drum step plays, each time it comes round; the mood's own unless moved (double-click goes back to it)">busy
+    <div class="lanebar" style="--lane: var(--drum)"><div class="pick drums"><button class="pickbtn" title="a groove from the library on the drum lanes, in the mood's kit: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="drumsec"></div></div><span class="lab">play</span><span class="seg" data-gen="drums" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (the mood's own groove, which may be empty at rest). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><button class="dice" data-dice="drums" title="write a new random pattern on this lane; the seed stays">&#8635;</button><label class="busy" title="the chance each dashed drum step plays, each time it comes round; the mood's own unless moved (double-click goes back to it)">busy
       <input id="busy" type="range" min="0" max="100" step="5"><span id="busyv"></span></label></div>
     <div class="grid drums" id="drums"></div>
   </div>
@@ -530,6 +533,7 @@
     <div><h3>editing</h3><ul>
       <li>Tap a cell to place a note, tap it again to clear; drag to paint. One note per step in each lane.</li>
       <li>Rows are scale degrees, so the pattern stays in key when the mood changes.</li>
+      <li><b>&#8635; random</b> writes a new pattern on every written lane, and the &#8635; in a lane's bar on that lane alone. The <b>seed</b> is something else: the engine's own dice, which picks the key, the bed's patterns and what a generated lane plays, and leaves written notes as they are (the mood's own groove, until you choose drums, is the mood's and follows it).</li>
       <li>Drum cells are sixteenths: a tap cycles hit, accent, ghost, chance, rest.</li>
       <li>Beside the bed, <b>tension</b> is the game's: as it rises, dotted fills come more often, the mood's busy rises, and the bed tightens. The grid's drums keep their level, and the tempo stays the slider's.</li>
       <li>A dashed drum cell is a chance step: each time round it plays, softly, at the <b>busy</b> chance, or rests. A drum cell that plays flashes and fades, so a chance step that played fills in for a moment. Dotted is a fill. Most moods' own busy is 0%.</li>
@@ -874,6 +878,8 @@
     }
     for (const g of document.querySelectorAll("[data-gen]")) {
       const gen = st.generated.includes(g.dataset.gen);
+      g.parentElement.querySelector("[data-dice]").disabled = gen; // nothing written sounds there to draw again
+      $("dice").disabled = ["lead", "bass", "pulse", "drums"].every((n) => st.generated.includes(n)); // nor anywhere
       for (const b of g.children) { const on = (b.dataset.who === "generated") === gen; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
       if (!gen) for (const c of $(g.dataset.gen).querySelectorAll(".c.gen, .c.was")) c.classList.remove("gen", "was", "up", "down"); // the lane is its own again
     }
@@ -1340,22 +1346,53 @@
   }
   $("echobtn").onclick = () => showEcho(!document.documentElement.classList.contains("echo"));
   $("clear").onclick = () => { st.lead.fill(0); st.bass.fill(0); st.pulse.fill(false); st.drums = lanes(); drumsChosen = true; groove = ""; paint(); pushGrid(); };
-  // Go to a seed: its pattern replaces the grid's, as random's does.
+  // Go to a seed. The seed is the engine's own dice: the key, the bed's
+  // patterns and what a generated lane plays. What is written stays, but
+  // for the mood's own groove while no drums were chosen, which is the
+  // mood's to draw and follows the seed as it follows the mood.
   function takeSeed(n) {
     if (!ready) return;
     st.seed = n; seedDirty = false; // whatever was half typed in the field, this is the seed now
-    pushParams(); // the seed also picks the bed's patterns
-    const g = whole(undertoneGrid.seedGrid(st.seed));
-    st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = lanes(g.drums);
-    drumsChosen = false; // a fresh start: the next mood brings its groove
-    groove = "";
+    pushParams();
+    if (!drumsChosen) st.drums = lanes(whole(undertoneGrid.seedGrid(st.seed)).drums);
     paint(); pushGrid();
   }
-  $("dice").onclick = () => takeSeed((st.seed % MAXSEED) + 1);
-  // on change, not on input: each digit typed would otherwise replace the pattern on the way
+  $("reseed").onclick = () => takeSeed((st.seed % MAXSEED) + 1);
+  // A random pattern is a written thing: drawn once onto a lane's cells, in
+  // the generator's manner, from a number of its own that is kept nowhere
+  // (the link carries the cells). It does not move the seed, so the key, the
+  // bed and the generated lanes stay where they are; and it leaves a lane
+  // the generator plays alone, whose written notes are resting.
+  const draw = () => whole(undertoneGrid.seedGrid(1 + Math.floor(Math.random() * MAXSEED)));
+  function writeRandom(names) {
+    if (!ready) return;
+    for (const n of names) {
+      if (st.generated.includes(n)) continue;
+      if (n === "lead" || n === "bass") {
+        // a press that drew the pattern already there would look like nothing happened
+        for (let i = 0, was = st[n].join(); i < 8 && st[n].join() === was; i++) st[n] = draw()[n];
+      } else if (n === "pulse") {
+        // the engine's starting pulse has two shapes; here, the downbeat and some of the other eighths
+        for (let i = 0, was = st.pulse.join(); i < 8 && st.pulse.join() === was; i++) st.pulse = st.pulse.map((_, k) => k === 0 || (k % 2 === 0 && Math.random() < 0.3));
+      } else {
+        // the mood's groove drawn again is the same groove: another from the library
+        // and not one that draws the cells already there, as the mood's own would while it is the one playing
+        const was = drumStrings().join();
+        const gs = JSON.parse(undertoneGrid.grooves()).map((g) => [g, lanes(JSON.parse(undertoneGrid.grooveDrums(g, st.seed)))])
+          .filter(([g, d]) => g !== groove && d.map(laneString).join() !== was);
+        if (!gs.length) continue;
+        [groove, st.drums] = gs[Math.floor(Math.random() * gs.length)];
+        drumsChosen = true;
+      }
+    }
+    paint(); pushGrid();
+  }
+  $("dice").onclick = () => writeRandom(["lead", "bass", "pulse", "drums"]);
+  for (const b of document.querySelectorAll("[data-dice]")) b.onclick = () => writeRandom([b.dataset.dice]);
+  // on change, not on input: each digit typed would otherwise be a seed gone to on the way
   $("seed").oninput = () => { seedDirty = true; };
   $("seed").onchange = () => {
-    // Only typing not yet taken: a field that kept focus through a tap on random (as iOS leaves
+    // Only typing not yet taken: a field that kept focus through a tap on its step button (as iOS leaves
     // it) holds an old number by now, and must not bring that seed back.
     const n = seedDirty ? Math.round(+$("seed").value) : 0;
     seedDirty = false;

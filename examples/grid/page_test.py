@@ -694,6 +694,10 @@ def bed_ticks(browser, url):
         p.wait(f"({pale})('air') <= 1")  # a pass on, the cursor has taken the mark up again
         p.pg.click("#nobed")
         check("the backing switched marks them", p.reaches(f"({pale})('air') >= 2", 5), n(p, "air"))
+        p.wait(f"({pale})('air') <= 1")
+        tense(p, 70)
+        p.pg.wait_for_timeout(1200)
+        check("with the backing none, a change marks no strip: nothing plays on them", n(p, "air") <= 1, n(p, "air"))
         check("no page errors (bed ticks)", not p.errors, p.errors)
 
 

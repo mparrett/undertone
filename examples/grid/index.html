@@ -1169,6 +1169,9 @@
   // undo, a slot picked and a pattern pasted mark as a slider does, and nothing marks twice.
   let bedMark = () => {};
   const sent = {};
+  // The layers of the bed that play: all of them with the backing on, and without it those a
+  // grid's :generated names. A mark on a strip nothing plays on would say a change reached it.
+  const bedPlaying = () => (st.bed ? BED : BED.filter((n) => st.generated.includes(n)));
   // names: the layers a change to this reaches. No mark for the first of anything: that is the page opening.
   function bedSent(what, value, names) {
     const v = String(value);
@@ -1193,8 +1196,10 @@
     if (ready) {
       // the mood, the seed (the key, and the bed's patterns) and the tempo reach all four layers;
       // tension the fifth, the pad and the air, and the rest only by the tempo, where it is the mood's
-      bedSent("all", [st.mood, st.seed, st.bpm, arc, arcDepth, ...Object.values(arcDials)], BED);
-      bedSent("tension", st.tension, ["fifth", "pad", "air"]);
+      // (the backing itself, in pushGrid, marks all four whether it went on or off)
+      const on = bedPlaying();
+      bedSent("all", [st.mood, st.seed, st.bpm, arc, arcDepth, ...Object.values(arcDials)], on);
+      bedSent("tension", st.tension, ["fifth", "pad", "air"].filter((n) => on.includes(n)));
     }
     history.replaceState(null, "", encode());
     remember();
@@ -1824,6 +1829,7 @@
         g.globalAlpha = tick; g.fillStyle = fg;
         for (let c = 0; c < W; c++) {
           if (l.hit[c] < 2 || !l.pass[c] || (l.pass[c] === pass) !== fresh) continue;
+          if (!fresh && x >= 0 && c + 4 * tickW > x && c <= x + gap) continue; // cleared ahead of the cursor, as the level is, and a block not left across it
           g.fillRect(c, 0, l.hit[c] === MARK_SET ? tickW : 4 * tickW, h);
         }
         g.fillStyle = l.color;
@@ -1893,7 +1899,10 @@
     // Marks wait as readings do, to land where the change is heard. Nothing is marked while
     // stopped: there is no playhead to mark under.
     let marks = [];
-    bedMark = (names, kind) => { if (was) marks.push({ due: performance.now() + undertoneGrid.queued(), names, kind }); };
+    bedMark = (names, kind) => { if (was && names.length) marks.push({ due: performance.now() + undertoneGrid.queued(), names, kind }); };
+    // A mark this long overdue is let go: frames stop in a hidden tab while the chord is still
+    // asked after, and what gathered would all land where the cursor is on coming back.
+    const MARK_LATE = 500;
     let row = -1, rowAt = 0, at = -1, pass = 1, was = null;
     let frac = 0, stoppedAt = 0; // where in its step the cursor stopped, and when
     // A restart is heard once the queue ahead of it has played, and cannot be
@@ -1952,7 +1961,7 @@
           for (const [a, b, p] of spans) for (let c = a; c <= b; c++) { l.raw[c] = v; l.hit[c] = 0; l.pass[c] = p || pass; }
         });
         for (const m of marks) {
-          if (m.due > t) continue;
+          if (m.due > t || t - m.due > MARK_LATE) continue;
           // The chord moves where a pattern starts, and is asked after a few times a second: a
           // mark found within the first two steps belongs at the first.
           const c = m.kind === MARK_CHORD && r <= 1 ? Math.max(0, Math.round(xs[0])) : x;
@@ -2278,7 +2287,7 @@
     if (!j) return;
     const a = JSON.parse(j), last = arcLog[arcLog.length - 1];
     // The bed's chord moves with the arc off too. The air is noise, and has none.
-    if (chordWas !== null && a.Chord !== chordWas && document.documentElement.classList.contains("bedon")) bedMark(["drone", "fifth", "pad"], 3);
+    if (chordWas !== null && a.Chord !== chordWas) bedMark(["drone", "fifth", "pad"].filter((n) => bedPlaying().includes(n)), 3);
     chordWas = a.Chord;
     if (!arc) return;
     if (last && a.Pattern < last.Pattern) arcLog.length = 0; // started over

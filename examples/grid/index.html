@@ -1560,10 +1560,13 @@
   }
   $("restart").onclick = restart;
   addEventListener("keydown", (e) => {
+    // ? first, and from more places than the rest: a slider keeps the focus after a drag, and ? is
+    // no key of its; only where text is typed is it a character. Not on repeat: held, it would flicker.
+    if (e.key === "?" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && e.target.tagName !== "TEXTAREA" &&
+        !(e.target.tagName === "INPUT" && !["range", "checkbox"].includes(e.target.type))) { $("helpbtn").click(); return; }
     if (!ready || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
     if (e.key === "r") restart();
-    if (e.key === "?") $("helpbtn").click();
     if (/^[1-8]$/.test(e.key)) pickSlot(+e.key - 1);
   });
 

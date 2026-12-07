@@ -255,17 +255,20 @@
   .drums .c.ch.fired::after { animation: struckch .6s ease-out; }
   @media (prefers-reduced-motion: reduce) { .drums .c.fired::after { animation-duration: .25s; animation-timing-function: steps(1, end); } }
   .c.on.head::after { filter: brightness(1.35); }
-  .grid.given .c.on::after { opacity: .35; } /* the generator plays this layer: the lane's notes are there, and rest */
+  /* Filled is what sounds; a dim outline is there and rests. So a lane the generator plays keeps its
+     written notes as outlines, and what the generator plays is drawn filled, as a lane's own notes are. */
+  .grid.given .c.on::after { background: var(--panel); border-color: var(--mark); opacity: .45; }
   .gens { display: inline-flex; align-items: center; gap: 4px; }
-  /* a note the generator played on a lane handed to it: an outline on the cell of its pitch and step,
-     left until the playhead comes round. A thick top or bottom edge: it sounded octaves above or below the row. */
+  /* a note the generator played on a lane handed to it: the cell of its pitch and step filled, left
+     until the playhead comes round. A bar along its top or bottom: it sounded octaves above or below the row. */
   .c.gen, .c.was { position: relative; }
-  .c.gen::before, .c.was::before { content: ""; position: absolute; inset: 1px; border: 2px solid var(--mark); border-radius: 3px; pointer-events: none; }
+  .c.gen::before, .c.was::before { content: ""; position: absolute; inset: 1px; background: var(--mark); border-radius: 3px; pointer-events: none; }
   .c.g4.gen::before, .c.g4.was::before { left: 7px; }
   /* the pass before this one, dimmer: where the generator's line was, beside where it is */
   .c.was:not(.gen)::before { opacity: .3; }
+  .c.gen.head::before { filter: brightness(1.35); } /* under the playhead, as a written note is */
   .lead { --mark: var(--lead); } .bass { --mark: var(--bass); } .pulse { --mark: var(--pulse); } .drums { --mark: var(--drum); }
-  .c.up::before { border-top-width: 5px; } .c.down::before { border-bottom-width: 5px; }
+  .c.up::before { box-shadow: inset 0 4px 0 var(--bg); border-top: 2px solid var(--mark); } .c.down::before { box-shadow: inset 0 -4px 0 var(--bg); border-bottom: 2px solid var(--mark); }
   .grid.silent .c.on::after { opacity: .35; } /* the lane's voice is none: its notes are there, and unheard */
   /* a lane's voice just changed: its lit cells flare in the lane's colour and settle, so the eye lands on what will sound different */
   @keyframes voiced { 0%, 20% { filter: brightness(1.6); box-shadow: 0 0 10px 1px var(--glow); } 100% { box-shadow: 0 0 10px 1px transparent; } }
@@ -498,25 +501,25 @@
   <div class="lanegroup">
     <div class="lane of-lead"><span>LEAD</span><canvas class="strip idle" data-lane="lead"></canvas></div>
     <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
-    <div class="lanebar" style="--lane: var(--lead)"><div class="pick lead"><button class="pickbtn" title="the lead's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="voices"></div></div><span class="lab">play</span><span class="seg" data-gen="lead" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells rest, and what it plays is outlined on them. This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><span class="gens" title="the lead an octave down or up, for this grid alone; this grid's :octave, saved in the link"><span class="lab">octave</span><button class="bed" id="octdown">-1</button><button class="bed" id="octup">+1</button></span></div>
+    <div class="lanebar" style="--lane: var(--lead)"><div class="pick lead"><button class="pickbtn" title="the lead's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="voices"></div></div><span class="lab">play</span><span class="seg" data-gen="lead" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them. This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><span class="gens" title="the lead an octave down or up, for this grid alone; this grid's :octave, saved in the link"><span class="lab">octave</span><button class="bed" id="octdown">-1</button><button class="bed" id="octup">+1</button></span></div>
     <div class="grid lead" id="lead"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-bass"><span>BASS</span><canvas class="strip idle" data-lane="bass"></canvas></div>
     <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
-    <div class="lanebar" style="--lane: var(--bass)"><div class="pick bass"><button class="pickbtn" title="the bass's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="basses"></div></div><span class="lab">play</span><span class="seg" data-gen="bass" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells rest, and what it plays is outlined on them (the generator has no bass of its own, so generated the bass only rests). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span></div>
+    <div class="lanebar" style="--lane: var(--bass)"><div class="pick bass"><button class="pickbtn" title="the bass's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="basses"></div></div><span class="lab">play</span><span class="seg" data-gen="bass" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (the generator has no bass of its own, so generated the bass only rests). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span></div>
     <div class="grid bass" id="bass"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-pulse"><span>PULSE</span><canvas class="strip idle" data-lane="pulse"></canvas></div>
     <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
-    <div class="lanebar" style="--lane: var(--pulse)"><div class="pick pulse"><button class="pickbtn fixed" disabled title="the pulse plays the mood's own pulse sound; there is no choice of it here">mood's</button></div><span class="lab">play</span><span class="seg" data-gen="pulse" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells rest, and what it plays is outlined on them (its pulse follows tension, and is silent at none). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span></div>
+    <div class="lanebar" style="--lane: var(--pulse)"><div class="pick pulse"><button class="pickbtn fixed" disabled title="the pulse plays the mood's own pulse sound; there is no choice of it here">mood's</button></div><span class="lab">play</span><span class="seg" data-gen="pulse" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (its pulse follows tension, and is silent at none). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span></div>
     <div class="grid pulse" id="pulse"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-drums"><span>DRUMS</span><canvas class="strip idle" data-lane="drums"></canvas></div>
     <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
-    <div class="lanebar" style="--lane: var(--drum)"><div class="pick drums"><button class="pickbtn" title="a groove from the library on the drum lanes, in the mood's kit: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="drumsec"></div></div><span class="lab">play</span><span class="seg" data-gen="drums" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells rest, and what it plays is outlined on them (the mood's own groove, which may be empty at rest). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><label class="busy" title="the chance each dashed drum step plays, each time it comes round; the mood's own unless moved (double-click goes back to it)">busy
+    <div class="lanebar" style="--lane: var(--drum)"><div class="pick drums"><button class="pickbtn" title="a groove from the library on the drum lanes, in the mood's kit: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="drumsec"></div></div><span class="lab">play</span><span class="seg" data-gen="drums" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (the mood's own groove, which may be empty at rest). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><label class="busy" title="the chance each dashed drum step plays, each time it comes round; the mood's own unless moved (double-click goes back to it)">busy
       <input id="busy" type="range" min="0" max="100" step="5"><span id="busyv"></span></label></div>
     <div class="grid drums" id="drums"></div>
   </div>
@@ -539,7 +542,7 @@
       <li>A bass voice plays at the level of the pluck it replaces.</li>
       <li>Every note echoes 3 steps later, and again every 3, each fainter: an echo can sound like a note of its own.</li>
       <li>With <b>bed</b> on, the mood's drone, fifth and pad play under the grid, and their chord moves each pass (tonic, then VI or iv) while the grid's rows stay on the key's root, so one loop can sound different from pass to pass.</li>
-      <li>Each lane has a bar of its own controls over its cells: its voice, and who plays it. <b>generated</b> in place of <b>written</b>: the lane's layer goes to the generator for this grid, its cells dim and rest, and the mood's own lead, pulse or drums play there, outlined on the cells as they sound, with the pass before left dimmer beside them (it has no bass, so a generated bass only rests; a thick edge on an outline says the note was octaves above or below its row). <b>octave</b> moves this grid's lead an octave down or up. With <b>arc</b> on, <b>arc on lanes</b> lets its sections level the lanes and <b>memory on lead</b> lets memory vary the lead. All four are the grid's own, so they show in its EDN and each slot of a chain keeps its own.</li></ul></div>
+      <li>Each lane has a bar of its own controls over its cells: its voice, and who plays it. <b>generated</b> in place of <b>written</b>: the lane's layer goes to the generator for this grid, its own notes turn to dim outlines and rest, and the mood's own lead, pulse or drums play there, lit on the cells as they sound, with the pass before left dimmer beside them (it has no bass, so a generated bass only rests; a bar along the top or bottom of a lit cell says the note was octaves above or below its row). <b>octave</b> moves this grid's lead an octave down or up. With <b>arc</b> on, <b>arc on lanes</b> lets its sections level the lanes and <b>memory on lead</b> lets memory vary the lead. All four are the grid's own, so they show in its EDN and each slot of a chain keeps its own.</li></ul></div>
     <div><h3>seeing</h3><ul>
       <li>A lane's name (LEAD, BASS, …) folds its cells away and opens them again; its strip stays, and the lanes left open grow into the room.</li>
       <li>Each lane's strip follows the playhead: ticks are note starts, over the lane's level before the echo; the last pass stays dim.</li>

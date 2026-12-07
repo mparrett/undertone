@@ -671,6 +671,36 @@ def help_key(browser, url):
         check("no page errors (help key)", not p.errors, p.errors)
 
 
+def bed_ticks(browser, url):
+    """The bed's strips mark a change made on the page, on the layers it reaches, and the chord moving."""
+    # How many columns of a strip are in the page's pale foreground (redder than blue, as the bed's own
+    # colour is not): the cursor is one, a change made on the page one more, the chord moving four.
+    pale = """(name) => { const c = document.querySelector(`.strip[data-bed=${name}]`), d = c.getContext('2d').getImageData(0, c.height >> 1, c.width, 1).data;
+        let n = 0; for (let x = 0; x < c.width; x++) if (d[4 * x + 3] > 60 && d[4 * x] > 190 && d[4 * x] > d[4 * x + 2]) n++; return n; }"""
+    n = lambda p, name: p.js(f"({pale})('{name}')")
+    tense = lambda p, v: p.js(f"(() => {{ const t = document.getElementById('tension'); t.value = {v}; t.dispatchEvent(new Event('input')); t.dispatchEvent(new Event('change')); }})()")
+    with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
+        tense(p, 60)
+        p.play()
+        p.wait(f"({pale})('air') >= 1")
+        check("stopped, a change marks nothing", n(p, "air") == 1, n(p, "air"))
+        check("the chord moving marks the drone's strip", p.reaches(f"({pale})('drone') >= 4", 30), n(p, "drone"))
+        # the air is where a change made on the page is counted: the chord, which comes and goes on its own, never marks it
+        check("and not the air's, which has no chord", n(p, "air") <= 1, n(p, "air"))
+        tense(p, 20)
+        check("tension marks the air's strip", p.reaches(f"({pale})('air') >= 2", 5), n(p, "air"))
+        both = p.js(f"[({pale})('fifth'), ({pale})('drone')]")
+        check("and the fifth's, and not the drone's, which it does not reach", both[0] > both[1], both)
+        p.wait(f"({pale})('air') <= 1")  # a pass on, the cursor has taken the mark up again
+        p.pg.click("#nobed")
+        check("the backing switched marks them", p.reaches(f"({pale})('air') >= 2", 5), n(p, "air"))
+        p.wait(f"({pale})('air') <= 1")
+        tense(p, 70)
+        p.pg.wait_for_timeout(1200)
+        check("with the backing none, a change marks no strip: nothing plays on them", n(p, "air") <= 1, n(p, "air"))
+        check("no page errors (bed ticks)", not p.errors, p.errors)
+
+
 def no_drums(browser, url):
     """The drums picker offers none: empty lanes, kept through a mood change, and named for what they are."""
     label = "document.querySelector('.pick.drums .pickbtn').textContent"
@@ -752,7 +782,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

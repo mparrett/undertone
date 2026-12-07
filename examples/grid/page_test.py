@@ -74,8 +74,9 @@ def link(tempo, lead, kick=REST):
 class Page:
     """A fresh browser profile on the page, with the given slots kept in it."""
 
-    def __init__(self, browser, url, slots, chain=0, width=1440, height=900, hash="", answer=None):
-        self.ctx = browser.new_context(viewport={"width": width, "height": height})
+    def __init__(self, browser, url, slots, chain=0, width=1440, height=900, hash="", answer=None, touch=False):
+        # touch: a finger for a pointer, which the page's controls grow for
+        self.ctx = browser.new_context(viewport={"width": width, "height": height}, has_touch=touch)
         self.pg = self.ctx.new_page()
         self.errors = []
         self.pg.on("pageerror", lambda e: self.errors.append(str(e)))
@@ -403,8 +404,9 @@ def layout(browser, url):
         check("next off: a cell is 56px at this width", p.js(width) == 56, p.js(width))
         check("no sideways scroll at 1440", p.js(scroll))
         check("no page errors (layout)", not p.errors, p.errors)
-    with Page(browser, url, slots, width=390, height=844) as p:
+    with Page(browser, url, slots, width=390, height=844, touch=True) as p:
         check("on a phone the ghost is not shown", p.js("getComputedStyle(document.querySelector('.ghost')).display") == "none")
+        check("where its controls are a finger's size", p.js("matchMedia('(pointer: coarse)').matches"))
         check("no sideways scroll on a phone", p.js(scroll))
         # a lane's bar: the voice and who plays it on one row, and nothing in it laid over anything else
         rows = "(() => { const b = document.querySelector('.lanebar'), t = (e) => Math.round(e.getBoundingClientRect().top); return t(b.querySelector('.pickbtn')) === t(b.querySelector('.seg')); })()"
@@ -420,6 +422,10 @@ def layout(browser, url):
         edge = p.js("(() => { const r = document.querySelector('.lanebar .pick.drums .drawer').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), innerWidth]; })()")
         check("a lane's drawer opens within the screen", edge[0] >= 0 and edge[1] <= edge[2], edge)
         p.pg.keyboard.press("Escape")
+    # 360 is the narrowest the page fits: at 320 the lanes' strips already ran past the edge before the bars
+    with Page(browser, url, slots, width=360, height=640, touch=True) as p:
+        check("at 360 wide a lane's voice and its switch still share a row", p.js(rows))
+        check("and nothing scrolls sideways", p.js(scroll))
         check("no page errors (phone)", not p.errors, p.errors)
 
 

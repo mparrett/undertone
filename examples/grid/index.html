@@ -333,10 +333,10 @@
     /* a lane's bar: the voice and the switch share its first row, the voice taking what the switch
        leaves; the octave or the busy's slider goes under them. The switch's heading goes, as the
        groups' do: at the end of the row above its switch it headed nothing. */
-    .lanebar { gap: 6px 10px; } .lanebar .pick { flex: 1 1 6em; min-width: 0; } .lanebar .pickbtn { flex: 1; width: auto; min-width: 0; }
+    .lanebar { gap: 6px 10px; } .lanebar .pick { flex: 1 1 4.5em; min-width: 0; } /* small enough to share the row at 360 wide */ .lanebar .pickbtn { flex: 1; width: auto; min-width: 0; }
     .lanebar > .lab { display: none; } .lanebar .seg { flex: none; }
     /* a drawer hangs from its voice, 32px into the column: no wider than what is left of the screen */
-    .lanebar .drawer { max-width: calc(100vw - 80px); }
+    .lanebar .drawer { max-width: min(440px, calc(100vw - 80px)); }
     .lanebar .pick.pulse { display: none; } /* it offers no choice */
     label.busy { flex: 1 1 100%; min-width: 0; } label.busy input { flex: 1; width: auto; min-width: 0; }
     /* the chain's chip sits mid-row, where its drawer fits from neither edge: it hangs from the pattern's rows instead */

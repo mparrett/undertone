@@ -7,7 +7,7 @@
 <style>
   :root {
     --bg: #0d0d10; --panel: #15151a; --line: #26262e; --fg: #d6d1c2; --mut: #8a8576;
-    --lead: #e0b84f; --bass: #5fa8c9; --pulse: #c96a5f; --drum: #9cc46a; --back: #a08fd0; --tense: #ec5a9d; --head: #ffffff14;
+    --lead: #e0b84f; --bass: #5fa8c9; --pulse: #c96a5f; --drum: #9cc46a; --back: #a08fd0; --arc: #58c4b3; --tense: #ec5a9d; --head: #ffffff14;
     /* as wide as the screen allows, up to a size that keeps the whole grid in view */
     --cell: clamp(17px, calc((100vw - 32px - 32px - 3 * 6px) / 16), 28px);
     /* a row's height; on a phone cells are square, on a wide screen rows take the height and cells the width */
@@ -181,7 +181,7 @@
      What the arc takes out of the bed, and brings back, shows here and nowhere else on the page. */
   #bedlanes { margin-bottom: 12px; } /* clear of the lead's name under it */
   #bedhead { margin: 0 0 2px; height: 12px; line-height: 12px; }
-  #bedhead span { cursor: pointer; user-select: none; color: var(--mut); }
+  #bedhead span { cursor: pointer; user-select: none; color: var(--back); } /* its strips' colour, as a lane's name has its lane's */
   #bedhead span:hover, #bedhead span:focus-visible { color: var(--fg); outline: none; }
   #bedhead span::after { content: "\00A0\25BE"; } /* as a lane's name: the caret to its left */
   :root.bedshut #bedhead span::after { content: "\00A0\25B8"; }
@@ -355,8 +355,12 @@
   /* spike: the arc's strip */
   #arcstrip { width: 0; min-width: 100%; margin: 0 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
   /* the arc's name, as the bed's: it folds the panel away, and beside it the mode, which shows while the panel is shut */
-  #archead { margin: 0 0 6px; height: 12px; line-height: 12px; }
-  #arcbtn { cursor: pointer; user-select: none; color: var(--mut); }
+  #archead { margin: 0 0 6px; height: 14px; line-height: 14px; }
+  /* beside the name, the mode and then the arc's sections as they play: as a lane's strip is
+     beside its name, there with the panel shut */
+  #arcline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #arcbtn { cursor: pointer; user-select: none; color: var(--arc); } /* a colour of its own, as each lane's name has */
+  #archead.off #arcbtn { opacity: .6; } /* the arc off: dimmer, as the bed's name is with the backing none */
   #arcbtn:hover, #arcbtn:focus-visible { color: var(--fg); outline: none; }
   #arcbtn::after { content: "\00A0\25B8"; } #arcbtn[aria-expanded="true"]::after { content: "\00A0\25BE"; }
   #arcsay { font-style: normal; font-size: 11px; color: var(--mut); opacity: .7; cursor: pointer; } #arcsay.on { color: var(--fg); opacity: 1; }
@@ -366,15 +370,21 @@
   #arcmode button, #arcstrip .bed { padding: 2px 9px; font-size: 12px; } /* a chip's size, as the view's are */
   .arcgroup .lab { flex-basis: auto; min-width: 62px; margin: 0; } /* beside its controls, not over them: the panel is tall enough; and the two groups start in line */
   .arcgroup { transition: opacity .2s; } .arcgroup.off { opacity: .4; } /* its mode is not on: nothing in it is heard */
-  #arcstrip.off #arcnow, #arcstrip.off #arclog, #arcstrip.off #arckey { display: none; } /* nothing to report */
+  #arcstrip.off #arcnow, #arcstrip.off #arckey { display: none; } /* nothing to report */
   .arcgroup label.set { color: var(--fg); } #dial-reset { font: inherit; color: var(--mut); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
   #arcnow { color: var(--fg); margin-bottom: 4px; } #arcnow b { font-weight: 600; }
-  #arclog { display: flex; gap: 2px; align-items: flex-start; min-height: 30px; }
-  #arclog .p { width: 14px; text-align: center; border-left: 2px solid transparent; padding-left: 1px; }
+  #arclog { flex: 1; min-width: 0; display: flex; gap: 2px; align-items: center; height: 14px; overflow: hidden;
+            --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
+  /* a mark is 19px with its gap: the script draws as many of the newest as the row holds */
+  #arclog .p { flex: none; width: 17px; height: 14px; line-height: 14px; position: relative; text-align: center; font-size: 9px; color: #0d0d10; border-left: 2px solid transparent; padding-left: 1px; }
   #arclog .p.new { border-left-color: var(--fg); }
-  #arclog .p i { display: block; height: 14px; border-radius: 2px; border: 1px solid var(--line); }
+  #arclog .p i { position: absolute; inset: 0 0 0 3px; z-index: -1; border-radius: 2px; border: 1px solid var(--line); }
   #arclog .p.fill i { box-shadow: inset 0 -3px 0 var(--fg); }
-  #arclog .p.edge { color: var(--fg); }
+  #arclog .p.break { color: var(--mut); } /* the slot's number is drawn in the mark, dark on the others */
+  #arclog .p.edge { font-weight: 700; }
+  #arclog { isolation: isolate; } /* the marks' own stacking, for the number over its block */
+  #arclog .build i { background: var(--build); } #arclog .hold i { background: var(--hold); } #arclog .thin i { background: var(--thin); }
+  #arclog .break i { background: var(--break); } #arclog .return i { background: var(--return); }
   #arcstrip .build i, #arcstrip .k.build::before { background: var(--build); } #arcstrip .hold i, #arcstrip .k.hold::before { background: var(--hold); }
   #arcstrip .thin i, #arcstrip .k.thin::before { background: var(--thin); } #arcstrip .break i, #arcstrip .k.break::before { background: var(--break); }
   #arcstrip .return i, #arcstrip .k.return::before { background: var(--return); }
@@ -435,7 +445,7 @@
      are half a step wide and as tall, square, up to 32px: wider lanes are
      what give them room. */
   @media (min-width: 900px) {
-    :root { --other: 455px; /* 33px of it the backing row, 18px the arc's name and the air under it */
+    :root { --other: 457px; /* 33px of it the backing row, 20px the arc's name and the air under it */
             --bedh: 64px; /* the bed's name, 12px and 2px under it, and its strips: four of 8px, 2px between, 12px under; 24px while they are folded away, the name and the 12px */
             /* --cell16 is a cell with the grid's 16 steps filling the column. The column keeps
                that width whatever is shown in it: with the ghost on, its four steps and their
@@ -475,9 +485,9 @@
     .drums .c, .drums .lbl { height: var(--drow); }
     .drums .lbl { font-size: 10px; } /* the other labels' 12px does not fit a half row at the smallest cell */
     .lbl { font-size: 12px; }
-    :root.mix { --other: 503px; }
-    :root.echo { --other: 499px; } /* the ECHO strip, and the air over it */
-    :root.mix.echo { --other: 527px; }
+    :root.mix { --other: 505px; }
+    :root.echo { --other: 501px; } /* the ECHO strip, and the air over it */
+    :root.mix.echo { --other: 529px; }
     /* the EDN box and the help float over the top of the grid rather than
        opening under it, off the bottom of a grid that fits the window; the
        cells the EDN covers are the ones its text spells out. Esc or the
@@ -566,7 +576,7 @@
   </div>
 
   <!-- the arc under a name of its own, as the bed is: it is a part of the music, not a view of the lanes -->
-  <div class="lane" id="archead"><span id="arcbtn" role="button" tabindex="0" aria-expanded="false" title="the arc: open or close its panel, where its mode and dials are">ARC</span><em id="arcsay"></em></div>
+  <div class="lane" id="archead"><span id="arcbtn" role="button" tabindex="0" aria-expanded="false" title="the arc: open or close its panel, where its mode and dials are. Its sections as they play stay beside the name">ARC</span><div id="arcline"><em id="arcsay"></em><div id="arclog"></div></div></div>
   <div id="arcstrip" hidden>
     <div id="arcdials">
       <span class="seg" id="arcmode" style="--lane: var(--fg)" title="spike: the bed's phrase arc and motif memory, in the mood's temperament. phrasing: sections that build, thin, break and return. memory: lines that come back, and change. both: the two together. Heard on the bed under the grid. Kept in this browser, not in the link"><button data-arc="">off</button><button data-arc="phrasing">phrasing</button><button data-arc="memory">memory</button><button data-arc="both">both</button></span>
@@ -587,9 +597,8 @@
       <label title="memory: the chance a new phrase brings a new chord cycle; tension raises it">churn <input type="range" id="dial-churn" min="0" max="100" step="5"> <span></span></label>
     </div>
     <div id="arcnow"></div>
-    <div id="arclog"></div>
     <div id="arckey"><span class="k build">build</span><span class="k hold">hold</span><span class="k thin">thin</span><span class="k break">break</span><span class="k return">return</span>
-      <span class="note">one mark per pattern, newest at the right: the arc's section, a bar where a phrase began, and under it the slot that played</span></div>
+      <span class="note">one mark per pattern, newest at the right: the arc's section, a bar where a phrase began, and in it the slot that played</span></div>
   </div>
   <div id="bedgroup">
   <div class="lane" id="bedhead"><span>BED</span></div>
@@ -2367,6 +2376,8 @@
   const showArc = () => {
     // the name opens and closes the panel; beside it the mode, which shows while it is closed
     $("arcsay").textContent = arc || "off"; $("arcsay").classList.toggle("on", !!arc);
+    $("archead").classList.toggle("off", !arc);
+    if (!arc) $("arclog").innerHTML = ""; // nothing to report
     $("arcbtn").setAttribute("aria-expanded", arcOpen);
     $("arcstrip").hidden = !arcOpen; $("arcstrip").classList.toggle("off", !arc);
     for (const b of document.querySelectorAll("#arcmode button")) { b.classList.toggle("on", b.dataset.arc === arc); b.setAttribute("aria-pressed", b.dataset.arc === arc); }
@@ -2400,11 +2411,12 @@
     const pc = (x) => `${Math.round(x * 100)}%`;
     $("arcnow").innerHTML = `arc: phrase <b>${a.Phrase + 1}</b>, <b>${a.Section}</b>` + (a.Cycle ? `, chords <b>${a.Cycle}</b>` : `, chord <b>${a.Chord}</b>`) +
       `, lead <b>${a.Lead}</b>, pad <b>${a.Pad}</b>, tension ${pc(a.Tension)}` + (a.Fill ? ", a fill ends this pattern" : "") + (a.Held ? ", tension is holding off the break" : "");
+    const fit = Math.max(1, Math.floor(($("arclog").clientWidth + 2) / 19)); // the newest that the row holds
     $("arclog").innerHTML = arcLog.map((e, k) => {
       const prev = arcLog[k - 1];
       const cls = ["p", e.Section, prev && prev.Phrase !== e.Phrase ? "new" : "", e.Fill ? "fill" : "", prev && prev.Slot !== e.Slot ? "edge" : ""].join(" ");
       return `<span class="${cls}" title="pattern ${e.Pattern}: ${e.Section}, phrase ${e.Phrase + 1}, chord ${e.Chord}, lead ${e.Lead}, pad ${e.Pad}"><i></i>${e.Slot < 0 ? "" : e.Slot + 1}</span>`;
-    }).join("");
+    }).slice(-fit).join("");
   }
   let chordWas = null; // the chord of the pattern last asked after, null while stopped
   setInterval(() => {

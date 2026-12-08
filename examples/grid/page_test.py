@@ -433,6 +433,7 @@ def layout(browser, url):
         check("and nothing scrolls sideways", p.js(scroll))
         # with the arc's longest name on its button
         p.pg.click("#arcbtn")
+        p.pg.click("#arcmode [data-arc=phrasing]")
         check("the view's buttons are one row there too", p.js(view)[0] == 1, [p.js(view), p.js("document.getElementById('arcbtn').textContent")])
         check("still with no sideways scroll", p.js(scroll))
         check("and the help says nothing of next", p.js("getComputedStyle(document.getElementById('helpnext')).display") == "none")
@@ -776,10 +777,19 @@ def grid_sets(browser, url):
     opened = link(90, "1000000000000000", "x..|")
     with Page(browser, url, [opened]) as p:
         check("a grid starts with no octave and empty sets", p.js("[st.octave, st.generated, st.arc, st.varies]") == [0, [], [], []], p.js("[st.octave, st.generated, st.arc, st.varies]"))
-        check("the arc's two buttons wait for the arc", p.js("arclanesbtn.hidden && variesbtn.hidden"))
+        check("the arc's panel is closed, and its two buttons wait for their modes", p.js("arcstrip.hidden && arclanesbtn.disabled && variesbtn.disabled"))
         p.pg.click("[data-gen=drums] [data-who=generated]")
         p.pg.click("#octup")
         p.pg.click("#arcbtn")
+        arcs = "[document.getElementById('arcbtn').textContent, document.getElementById('arcstrip').hidden, [...document.querySelectorAll('.arcgroup')].map((g) => g.classList.contains('off')), document.getElementById('dial-breaks').disabled, document.getElementById('dial-leap').disabled]"
+        check("the arc's button opens its panel, every group dim while the arc is off", p.js(arcs) == ["\u25be arc: off", False, [True, True], True, True], p.js(arcs))
+        p.pg.click("#arcmode [data-arc=memory]")
+        check("memory lights its own group and leaves phrasing's dim", p.js(arcs) == ["\u25be arc: memory", False, [True, False], True, False], p.js(arcs))
+        p.pg.click("#arcbtn")
+        check("closed, the button still says the mode", p.js(arcs)[:2] == ["\u25b8 arc: memory", True], p.js(arcs))
+        p.pg.click("#arcbtn")
+        p.pg.click("#arcmode [data-arc=both]")
+        check("both lights the two", p.js(arcs)[2] == [False, False], p.js(arcs))
         p.pg.click("#arclanesbtn")
         p.pg.click("#variesbtn")
         p.settle()

@@ -671,6 +671,8 @@ def help_names(browser, url):
         col = "(q) => getComputedStyle(document.querySelector(q)).color"
         pairs = p.js(f"[['#helpsec .n.lead', '.lane.of-lead span'], ['#helpsec .n.bass', '.lane.of-bass span'], ['#helpsec .n.pulse', '.lane.of-pulse span'], ['#helpsec .n.drums', '.lane.of-drums span'], ['#helpsec .n.bed', '#bedhead span'], ['#helpsec .n.arc', '#arcbtn']].map(([a, b]) => [({col})(a), ({col})(b)])")
         check("the help's names of the lanes, the bed and the arc are in their colours", all(a == b for a, b in pairs) and len({a for a, _ in pairs}) == 6, pairs)
+        tense = p.js("(() => { const e = document.createElement('i'); e.style.color = 'var(--tense)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return [getComputedStyle(document.querySelector('#helpsec .n.tense')).color, c]; })()")
+        check("and tension's pink is drawn in it", tense[0] == tense[1] and tense[0] not in {a for a, _ in pairs}, tense)
         check("no page errors (help names)", not p.errors, p.errors)
 
 

@@ -747,6 +747,46 @@ def slot_frame(browser, url):
         check("no page errors (slot frame)", not p.errors, p.errors)
 
 
+def arc_row(browser, url):
+    """The arc's sections as they play are drawn beside its name, there with the panel shut."""
+    with Page(browser, url, [link(FAST, "1000000000000000")], width=1000) as p:
+        p.pg.click("#arcbtn")
+        p.pg.click("#arcmode [data-arc=both]")
+        p.pg.click("#arcbtn")
+        p.play()
+        marks = "document.querySelectorAll('#arclog .p').length"
+        check("the arc's marks are drawn as it plays", p.reaches(f"{marks} >= 2", 40), p.js(marks))
+        at = "(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), m = document.querySelector('#arclog .p:last-child').getBoundingClientRect(); return [document.getElementById('arcstrip').hidden, m.width > 0 && m.height > 0, Math.abs((m.top + m.bottom) / 2 - (r('arcbtn').top + r('arcbtn').bottom) / 2) < 4, m.left > r('arcsay').right, r('archead').height]; })()"
+        got = p.js(at)
+        check("with the panel shut, on the name's row and after the mode", got[:4] == [True, True, True, True], got)
+        check("the name's row is as tall with marks as without", got[4] <= 14.5, got)
+        # more marks than the row holds: the newest stay, and none runs past the row
+        p.js("(() => { for (let k = 0; k < 80; k++) arcLog.push({ ...arcLog[arcLog.length - 1], Pattern: arcLog[arcLog.length - 1].Pattern + 1 }); while (arcLog.length > 56) arcLog.shift(); paintArc(arcLog[arcLog.length - 1]); })()")
+        fits = p.js("(() => { const l = document.getElementById('arclog'), ps = [...l.children], last = arcLog[arcLog.length - 1].Pattern; return [ps.length < 56, ps.length > 10, ps[ps.length - 1].getBoundingClientRect().right <= l.getBoundingClientRect().right + 1, ps[ps.length - 1].title.startsWith('pattern ' + last + ':')]; })()")
+        check("a long run shows its newest marks, within the row", fits == [True, True, True, True], fits)
+        fitq = "(() => { const l = document.getElementById('arclog'), ps = [...l.children], last = arcLog[arcLog.length - 1].Pattern; return [ps.length < 56, ps.length > 10, ps[ps.length - 1].getBoundingClientRect().right <= l.getBoundingClientRect().right + 1, ps[ps.length - 1].title.startsWith('pattern ' + last + ':')]; })()"
+        p.pg.click("#play")
+        p.pg.set_viewport_size({"width": 900, "height": 900})
+        check("stopped and narrowed, the newest are still within the row", p.reaches(f"JSON.stringify({fitq}) === '[true,true,true,true]'", 5), p.js(fitq))
+        mid = p.js("(() => { arcLog[arcLog.length - 1].Slot = 3; paintLog(); const m = document.querySelector('#arclog .p:last-child'), i = m.querySelector('i').getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(m); const t = g.getBoundingClientRect(); return Math.abs((t.left + t.right) / 2 - (i.left + i.right) / 2); })()")
+        check("a slot's number is in the middle of its mark", mid < 1.5, mid)
+        p.pg.click("#arcbtn")
+        p.pg.click("#arcmode [data-arc='']")
+        p.pg.click("#arcmode [data-arc=phrasing]")
+        check("off and on again while stopped: the marks are kept, as what has played", p.js("document.querySelectorAll('#arclog .p').length") > 10)
+        p.pg.click("#arcbtn")
+        p.pg.click("#arcbtn")
+        left = "Math.round(document.getElementById('arclog').getBoundingClientRect().left)"
+        was = p.js(left)
+        p.pg.click("#arcmode [data-arc=phrasing]")
+        check("a longer mode's name does not move the marks", p.js(left) == was, [was, p.js(left)])
+        p.pg.click("#arcmode [data-arc='']")
+        check("the arc off, the marks stay, dimmed", p.js(marks) > 10 and p.js("getComputedStyle(document.getElementById('arclog')).opacity") == "0.4" and p.js(left) == was, p.js(marks))
+        cols = p.js("['#arcbtn', '#bedhead span', '.lanegroup .lane span'].map((q) => getComputedStyle(document.querySelector(q)).color)")
+        check("the arc's name and the bed's each have a colour of their own, as a lane's has", len(set(cols)) == 3 and p.js("getComputedStyle(document.documentElement).getPropertyValue('--mut')") and all(c != "rgb(138, 133, 118)" for c in cols), cols)
+        check("no page errors (arc row)", not p.errors, p.errors)
+
+
 def top_row(browser, url):
     """The title at the top left, the links and the help at the top right; the status, play and restart end the pattern's row."""
     at = "(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect(), col = document.getElementById('pattern').getBoundingClientRect(); return { order: ['share', 'helpbtn'].map((id) => Math.round(r(id).left)), row: [document.querySelector('h1').getBoundingClientRect(), r('share'), r('helpbtn')].map((b) => Math.round(b.top + b.height / 2)), low: ['dice', 'status', 'play', 'restart'].map((id) => Math.round(r(id).left)), lowrow: ['dice', 'play', 'restart'].map((id) => Math.round(r(id).top + r(id).height / 2)), lowend: Math.round(col.right - r('restart').right), end: Math.round(col.right - r('helpbtn').right), title: Math.round(document.querySelector('h1').getBoundingClientRect().left - col.left) }; })()"
@@ -877,7 +917,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, slot_frame, top_row, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, slot_frame, arc_row, top_row, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

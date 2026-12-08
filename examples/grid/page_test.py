@@ -737,7 +737,7 @@ def slot_frame(browser, url):
         p.js("pickSlot(1)")
         check("another slot picked, it names that one and flashes", p.reaches("document.querySelector('#slotstrip span').textContent === 'slot 2'", 3) and p.js(strip)[1], p.js(strip))
         check("and the slot's chip, which stands for its button in a chain, flashes with it", p.js("document.querySelectorAll('#slots .chip')[1].classList.contains('flash')"))
-        check("and the cells blink in", p.js("document.querySelector('section').classList.contains('flash') && getComputedStyle(document.querySelector('#lead')).animationName === 'cellsin'"))
+        check("and the cells blink in", p.js("document.querySelector('section').classList.contains('flash') && getComputedStyle(document.querySelector('#lead .c')).animationName === 'cellsin' && getComputedStyle(document.querySelector('#lead .ghost')).animationName !== 'cellsin'"))
         check("the view's switches head the lanes, under the header", p.js("(() => { const r = (e) => e.getBoundingClientRect(); return !document.querySelector('header .pair') && r(document.querySelector('section > .pair')).top >= r(document.querySelector('header')).bottom && r(document.querySelector('section > .pair')).bottom <= r(document.getElementById('bedgroup')).top; })()"))
         check("the flash is taken off again", p.reaches("!document.querySelector('.flash')", 3))
         p.pg.click("#nextbtn")

@@ -236,8 +236,9 @@
   /* and the cells themselves come in from dim: the strip's own flash, a thin line at the page's
      edge, went unseen. It is the cells that have changed, and where the eye already is. */
   @keyframes cellsin { from { opacity: .2; } }
-  section.flash .grid { animation: cellsin .5s ease-out; }
-  @media (prefers-reduced-motion: reduce) { section.flash .grid { animation: none; } }
+  /* the grid's own children, and not the ghost among them: that shows at full strength as the slot changes */
+  section.flash .grid > :not(.ghost) { animation: cellsin .5s ease-out; }
+  @media (prefers-reduced-motion: reduce) { section.flash .grid > :not(.ghost) { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .pick.slots .pickbtn.flash, #slots .chip.flash { animation: none; } }
   /* A chain's eight chips and follow, with the backing's switch now in the row, are more than a
      narrow window's one line: closer buttons there keep it one, and the header the height the
@@ -891,8 +892,9 @@
     if (first) return;
     for (const e of [el, ...also]) {
       e.classList.remove("flash"); void e.offsetWidth; e.classList.add("flash");
-      // taken off again: left on something hidden, it would play when that was next shown
-      setTimeout(() => e.classList.remove("flash"), 1000);
+      // taken off again: left on something hidden, it would play when that was next shown. After
+      // the longest of the flashes, the strip's 1.2 s, and not by an earlier flash's timer.
+      clearTimeout(e.flashOff); e.flashOff = setTimeout(() => e.classList.remove("flash"), 1400);
     }
   };
   function paintGhost() {
@@ -1227,8 +1229,9 @@
     if (what in sent && sent[what] !== v) {
       const now = performance.now();
       clearTimeout(resting[what]);
-      if (now - (markedAt[what] || 0) > MARK_RUN) bedMark(names, 2);
-      else resting[what] = setTimeout(() => bedMark(names, 2), MARK_RUN); // the last of a run, if no other follows
+      if (now - (markedAt[what] || 0) > MARK_RUN) bedMark(names, 2, now);
+      // the last of a run, if no other follows: found out late, and marked as of when it was sent
+      else resting[what] = setTimeout(() => bedMark(names, 2, now), MARK_RUN);
       markedAt[what] = now;
     }
     sent[what] = v;
@@ -1968,7 +1971,8 @@
     // Marks wait as readings do, to land where the change is heard. Nothing is marked while
     // stopped: there is no playhead to mark under.
     let marks = [];
-    bedMark = (names, kind) => { if (was && names.length) marks.push({ due: performance.now() + undertoneGrid.queued(), names, kind }); };
+    // at: when the change was sent, where that is not now
+    bedMark = (names, kind, at) => { if (was && names.length) marks.push({ due: (at || performance.now()) + undertoneGrid.queued(), names, kind }); };
     // A mark this long overdue is let go: frames stop in a hidden tab while the chord is still
     // asked after, and what gathered would all land where the cursor is on coming back.
     const MARK_LATE = 500;

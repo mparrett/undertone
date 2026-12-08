@@ -139,7 +139,7 @@
   /* with a chain on, the slots are always in view: a click picks one */
   .chained .pick.slots .pickbtn { display: none; }
   #follow.held { border-style: dashed; } /* waiting on an edit before it moves on */
-  .chained #pattern .lab:not(.keep) { display: none; } /* room for the slots and follow on the one line */
+  .chained #pattern .lab { display: none; } /* room for the slots and follow on the one line */
   .chained .pick.slots .drawer { display: flex; position: static; width: auto; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; }
   .lane.of-lead span { color: var(--lead); } .lane.of-bass span { color: var(--bass); }
   .lane.of-pulse span { color: var(--pulse); } .lane.of-drums span { color: var(--drum); }
@@ -231,8 +231,15 @@
   .ghost, #slotstrip { display: none; }
   /* the slot changing, wherever it is named: on a narrow screen that is the slot's own button */
   @keyframes slotpulse { from { color: #fff; border-color: #fff; background: #3a3a46; } }
-  .pick.slots .pickbtn.flash { animation: slotpulse .7s ease-out; }
-  @media (prefers-reduced-motion: reduce) { .pick.slots .pickbtn.flash { animation: none; } }
+  /* in a chain the button is put away and the slots' chips stand in the row: the chip of the slot flashes */
+  .pick.slots .pickbtn.flash, #slots .chip.flash { animation: slotpulse .7s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .pick.slots .pickbtn.flash, #slots .chip.flash { animation: none; } }
+  /* A chain's eight chips and follow, with the backing's switch now in the row, are more than a
+     narrow window's one line: closer buttons there keep it one, and the header the height the
+     rows are sized by. */
+  @media (min-width: 900px) and (max-width: 999px) {
+    .chained #pattern { gap: 3px; } .chained #pattern button { padding-left: 4px; padding-right: 4px; }
+  }
   @media (min-width: 900px) {
     html.next { --cell: calc((16 * var(--cell16) - 12px) / 20); }
     @supports (width: round(down, 1px, 1px)) { html.next { --cell: round(down, calc((16 * var(--cell16) - 12px) / 20), 2px); } }
@@ -254,11 +261,13 @@
     /* The slot on screen, named down the left of the lanes: one name for all that is the slot's
        own, the lanes and what is in their bars, where a (1) over each lane's name said it four
        times and only with next on. The ghost's, at the right, is the slot that plays after. */
-    #slotstrip { display: block; position: absolute; left: -40px; top: 0; bottom: 0; width: 16px; pointer-events: none;
+    #slotstrip { display: block; position: absolute; left: -30px; top: 0; bottom: 0; width: 16px; pointer-events: none;
                  border-left: 2px solid var(--line); }
-    html.next #slotstrip { left: calc(-40px - 2 * var(--cell) - 6px); } /* moved as the lanes are */
+    html.next #slotstrip { left: calc(-30px - 2 * var(--cell) - 6px); } /* moved as the lanes are */
     #slotstrip span { position: absolute; left: 3px; top: 0; writing-mode: vertical-rl; transform: rotate(180deg);
                       font-size: 10px; line-height: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--mut); white-space: nowrap; }
+    /* -30px: left of a lane's name and its fold mark, and still on the page where the window
+       leaves only the body's 32px beside the lanes (10px in at 900 to 1000 wide, as measured 2026-12-07) */
     /* the slot changing: the strip lights and settles, and the ghost shows at full strength
        for a moment, so that a change made by follow is not missed */
     @keyframes stripflash { from { border-left-color: #fff; box-shadow: -6px 0 12px -4px #fff8; } }
@@ -508,7 +517,7 @@
     <div class="pick slots"><button class="pickbtn" title="eight slots kept in this browser: picking one loads it, and every change saves to the one picked">slot 1</button><div class="bar drawer slotchips" id="slots"></div></div>
     <div class="pick chain"><button class="pickbtn" title="chain: play slots 1 to the number picked, one after another and round again, in place of the one slot. Empty slots are skipped, and a slot picked from past the chain's end plays alone. Every slot plays in the mood, voices, tempo and seed on screen; the notes, drums and bed are its own. The grid stays on the slot picked, and shows the playhead while that slot is the one playing.">chain off</button><div class="bar drawer" id="chain"></div></div>
     <button class="bed" id="follow" hidden title="follow: the grid shows whichever slot of the chain is playing, and moves on with it. Off, it stays on the slot picked. Picking a slot turns it off. It waits a couple of seconds after an edit (dashed) before moving on.">follow</button>
-    <span class="lab keep">backing</span>
+    <span class="lab">backing</span>
     <span class="seg" style="--lane: var(--fg)" title="the backing under the notes. bed: the generator's drone, pad and air. none: the grid's lanes alone. This grid's own: each slot of a chain keeps its. Saved in the link"><button id="bed">bed</button><button id="nobed">none</button></span>
     <button id="mutate" hidden title="a variation of this pattern, computed by lg code">mutate (lg)</button>
     <!-- what leaves the page, apart at the row's end -->
@@ -872,12 +881,17 @@
   const name = (el, text, ...also) => {
     if (el.textContent === text) return;
     const first = !el.textContent; el.textContent = text;
-    if (!first) for (const e of [el, ...also]) { e.classList.remove("flash"); void e.offsetWidth; e.classList.add("flash"); }
+    if (first) return;
+    for (const e of [el, ...also]) {
+      e.classList.remove("flash"); void e.offsetWidth; e.classList.add("flash");
+      // taken off again: left on something hidden, it would play when that was next shown
+      setTimeout(() => e.classList.remove("flash"), 1000);
+    }
   };
   function paintGhost() {
     if (!slotsUp) return;
     // the slot on screen, whether or not the ghost shows: its strip, and its own button where there is no strip
-    name($("slotstrip").firstChild, `slot ${slot + 1}`, $("slotstrip"), document.querySelector(".pick.slots .pickbtn"));
+    name($("slotstrip").firstChild, `slot ${slot + 1}`, $("slotstrip"), document.querySelector(".pick.slots .pickbtn"), ...[...document.querySelectorAll("#slots .chip")].filter((c, i) => i === slot));
     if (!document.documentElement.classList.contains("next")) return;
     const { g, n } = nextGrid();
     for (const el of document.querySelectorAll(".ghost")) {

@@ -354,10 +354,14 @@
   /* spike: the arc's strip */
   #arcstrip { width: 0; min-width: 100%; margin: 6px 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
   #arcbtn { min-width: 114px; }
-  #arcdials .bed { flex: none; white-space: nowrap; }
+  #arcstrip .bed { flex: none; white-space: nowrap; }
   #arcdepthbox { font-size: 11px; color: var(--mut); } #arcdepthbox input { width: 90px; vertical-align: middle; }
-  #arcdials { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 6px; } #arcdials input { width: 90px; vertical-align: middle; }
-  #arcdials label.set { color: var(--fg); } #arcdials button:not(.bed) { font: inherit; color: var(--mut); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+  #arcdials, .arcgroup { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 6px; } .arcgroup input { width: 90px; vertical-align: middle; }
+  #arcmode button, #arcstrip .bed { padding: 2px 9px; font-size: 12px; } /* a chip's size, as the view's are */
+  .arcgroup .lab { flex-basis: auto; min-width: 62px; margin: 0; } /* beside its controls, not over them: the panel is tall enough; and the two groups start in line */
+  .arcgroup { transition: opacity .2s; } .arcgroup.off { opacity: .4; } /* its mode is not on: nothing in it is heard */
+  #arcstrip.off #arcnow, #arcstrip.off #arclog, #arcstrip.off #arckey { display: none; } /* nothing to report */
+  .arcgroup label.set { color: var(--fg); } #dial-reset { font: inherit; color: var(--mut); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
   #arcnow { color: var(--fg); margin-bottom: 4px; } #arcnow b { font-weight: 600; }
   #arclog { display: flex; gap: 2px; align-items: flex-start; min-height: 30px; }
   #arclog .p { width: 14px; text-align: center; border-left: 2px solid transparent; padding-left: 1px; }
@@ -385,6 +389,7 @@
     /* the tempo after the seed, in what the seed and its steps leave: 92px of slider at 390 wide and 76px at 360, as measured 2026-12-07 */
     label.tempo { min-width: 0; } label.tempo input { min-width: 0; }
     label.tempo .word { display: none; } /* the slider needs the room; its number and the manual button say what it is */
+    #arcbtn .caret { display: none; } /* its two characters are what put the ? on a row of its own at 360 wide */
     .pair .bar { gap: 4px; } /* the view's buttons on one line, down to 360 wide; narrower, they wrap */
     /* the groups' headings go: they cost a wrap each, and the buttons say what they are */
     #pattern > .lab, #backing > .lab, .pair .lab, .pick.mood .lab { display: none; }
@@ -544,23 +549,29 @@
       <button class="bed" id="mixbtn" title="show a strip of all four lanes over one another, their colours added; not saved in the link">mix</button>
       <button class="bed" id="echobtn" title="show a strip of the echo: what the shared delay returns, every lane's at once; not saved in the link">echo</button>
       <button class="bed" id="nextbtn" title="show, to the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or in a chain the next slot's. To look at: it is not edited there.">next</button>
-      <button class="bed" id="arcbtn" title="spike: the bed's phrase arc and motif memory, in the mood's temperament. Click to step through off, phrasing, memory, both. Heard on the bed under the grid; not saved in the link.">arc off</button>
+      <button class="bed" id="arcbtn" aria-expanded="false" title="the arc: open or close its panel, where its mode and dials are. Lit while the arc is on"></button>
       <button class="bed" id="ednbtn" title="show the pattern and the settings as EDN over the grid (Esc closes it); not saved in the link">edn</button>
       <button class="bed" id="helpbtn" title="how it works, over the grid (the ? key opens and closes it, Esc closes it)" aria-label="how it works">?</button></div>
   </div>
 
   <div id="arcstrip" hidden>
     <div id="arcdials">
-      <button class="bed" id="arclanesbtn" hidden title="let the arc's sections level this grid's own lanes, not only the bed: a lane comes down with its layer when a section drops it (a break can take your lead out) and the lead takes the section's lift. Heard with phrasing. Off, every lane plays at its own level. This grid's :arc, saved in the link.">arc on lanes</button>
-      <button class="bed" id="variesbtn" hidden title="let memory vary the lead written here: from pass to pass it changes by a note or two, and comes back as written when a phrase returns. The grid itself never changes. Heard with memory. This grid's :varies, saved in the link.">memory on lead</button>
-      <label id="arcdepthbox" hidden title="spike: how much of the arc's sections is heard. At 0 every section plays as a hold; at 100 they play in full. Not saved in the link.">depth <input type="range" id="arcdepth" min="0" max="100" step="5" value="100"> <span id="arcdepthv">100</span></label>
-      <label data-for="memory" title="memory: how often a line changes at a phrase boundary. At 0 the first lines repeat forever; tension raises it.">restless <input type="range" id="dial-restless" min="0" max="100" step="5"> <span></span></label>
-      <label data-for="memory" title="memory: the share of a line's changes that redraw it whole; the rest change one thing (move, add or drop a note, turn the line). At 0 a line only ever changes a little.">leap <input type="range" id="dial-leap" min="0" max="100" step="5"> <span></span></label>
-      <label data-for="memory" title="memory: how much a return's lines may change. At 0 a return brings the phrase's opening lines back exactly.">drift <input type="range" id="dial-drift" min="0" max="100" step="5"> <span></span></label>
-      <label data-for="memory" title="memory: the chance a new phrase brings a new chord cycle; tension raises it">churn <input type="range" id="dial-churn" min="0" max="100" step="5"> <span></span></label>
-      <label data-for="phrasing" title="phrasing: the chance a phrase drops to its anchor layers for a pattern or two before it returns">breaks <input type="range" id="dial-breaks" min="0" max="100" step="5"> <span></span></label>
-      <label data-for="phrasing" title="phrasing: a phrase's longest length, in patterns. Takes effect from the next phrase.">phrase <input type="range" id="dial-phrase" min="4" max="32" step="1"> <span></span></label>
+      <span class="seg" id="arcmode" style="--lane: var(--fg)" title="spike: the bed's phrase arc and motif memory, in the mood's temperament. phrasing: sections that build, thin, break and return. memory: lines that come back, and change. both: the two together. Heard on the bed under the grid. Kept in this browser, not in the link"><button data-arc="">off</button><button data-arc="phrasing">phrasing</button><button data-arc="memory">memory</button><button data-arc="both">both</button></span>
       <button id="dial-reset" title="put every dial back to the mood's own value">mood's own</button>
+    </div>
+    <!-- each mode's own controls together, and dim while the mode is not on: what a dial is for is read off where it sits -->
+    <div class="arcgroup" data-for="phrasing"><span class="lab">phrasing</span>
+      <button class="bed" id="arclanesbtn" title="let the arc's sections level this grid's own lanes, not only the bed: a lane comes down with its layer when a section drops it (a break can take your lead out) and the lead takes the section's lift. Heard with phrasing. Off, every lane plays at its own level. This grid's :arc, saved in the link.">arc on lanes</button>
+      <label id="arcdepthbox" title="spike: how much of the arc's sections is heard. At 0 every section plays as a hold; at 100 they play in full. Not saved in the link.">depth <input type="range" id="arcdepth" min="0" max="100" step="5" value="100"> <span id="arcdepthv">100</span></label>
+      <label title="phrasing: the chance a phrase drops to its anchor layers for a pattern or two before it returns">breaks <input type="range" id="dial-breaks" min="0" max="100" step="5"> <span></span></label>
+      <label title="phrasing: a phrase's longest length, in patterns. Takes effect from the next phrase.">phrase <input type="range" id="dial-phrase" min="4" max="32" step="1"> <span></span></label>
+    </div>
+    <div class="arcgroup" data-for="memory"><span class="lab">memory</span>
+      <button class="bed" id="variesbtn" title="let memory vary the lead written here: from pass to pass it changes by a note or two, and comes back as written when a phrase returns. The grid itself never changes. Heard with memory. This grid's :varies, saved in the link.">memory on lead</button>
+      <label title="memory: how often a line changes at a phrase boundary. At 0 the first lines repeat forever; tension raises it.">restless <input type="range" id="dial-restless" min="0" max="100" step="5"> <span></span></label>
+      <label title="memory: the share of a line's changes that redraw it whole; the rest change one thing (move, add or drop a note, turn the line). At 0 a line only ever changes a little.">leap <input type="range" id="dial-leap" min="0" max="100" step="5"> <span></span></label>
+      <label title="memory: how much a return's lines may change. At 0 a return brings the phrase's opening lines back exactly.">drift <input type="range" id="dial-drift" min="0" max="100" step="5"> <span></span></label>
+      <label title="memory: the chance a new phrase brings a new chord cycle; tension raises it">churn <input type="range" id="dial-churn" min="0" max="100" step="5"> <span></span></label>
     </div>
     <div id="arcnow"></div>
     <div id="arclog"></div>
@@ -696,6 +707,9 @@
   try { Object.assign(arcDials, JSON.parse(localStorage.getItem(ARCKEY + "-dials")) || {}); } catch {}
   try { const d = parseFloat(localStorage.getItem(ARCKEY + "-depth")); if (d >= 0 && d <= 1) arcDepth = d; } catch {}
   try { const a = localStorage.getItem(ARCKEY); if (ARCS.includes(a)) arc = a; } catch {}
+  // the arc's panel, open or closed: as it was left, and open the first time for an arc that is on
+  let arcOpen = !!arc;
+  try { const o = localStorage.getItem(ARCKEY + "-open"); if (o != null) arcOpen = o === "1"; } catch {}
   // The chain: slots 1..chain play in order, and 0 plays the picked slot
   // alone, as does picking a slot past the chain's end. chainSlots is the
   // slot each grid last sent came from, empty while no chain plays;
@@ -2308,24 +2322,35 @@
     return true;
   }
   slotsUp = true;
+  // whether a mode's controls are heard as the arc now stands
+  const heard = (mode) => arc === "both" || arc === mode;
   // A dial left alone shows the mood's own value, and follows the mood; one that was moved is lit.
   function showArcDials() {
     if (!ready) return;
     const j = undertoneGrid.moodArc(), own = j ? JSON.parse(j) : null;
     for (const k of DIALS) {
       const input = $("dial-" + k), label = input.parentElement, v = arcDials[k] ?? (own ? own[k] : 0);
-      label.hidden = !arc || !own || (arc !== "both" && arc !== label.dataset.for);
+      label.hidden = !own;
+      input.disabled = !heard(label.closest(".arcgroup").dataset.for);
       label.classList.toggle("set", arcDials[k] != null);
       input.value = k === "phrase" ? v : Math.round(v * 100);
       label.querySelector("span").textContent = k === "phrase" ? `${v}` : `${Math.round(v * 100)}`;
     }
-    $("dial-reset").hidden = !arc || !Object.values(arcDials).some((v) => v != null);
+    $("dial-reset").hidden = !Object.values(arcDials).some((v) => v != null);
   }
   const showArc = () => {
-    $("arcbtn").textContent = arc ? `arc: ${arc}` : "arc off"; $("arcbtn").classList.toggle("on", !!arc);
-    // depth scales the sections, which memory alone doesn't have
-    $("arcdepthbox").hidden = !arc || arc === "memory";
-    $("arclanesbtn").hidden = $("variesbtn").hidden = !arc;
+    // the button opens and closes the panel, and says the mode, which shows while it is closed
+    $("arcbtn").innerHTML = `<span class="caret">${arcOpen ? "\u25BE" : "\u25B8"} </span>arc: ${arc || "off"}`; $("arcbtn").classList.toggle("on", !!arc);
+    $("arcbtn").setAttribute("aria-expanded", arcOpen);
+    $("arcstrip").hidden = !arcOpen; $("arcstrip").classList.toggle("off", !arc);
+    for (const b of document.querySelectorAll("#arcmode button")) { b.classList.toggle("on", b.dataset.arc === arc); b.setAttribute("aria-pressed", b.dataset.arc === arc); }
+    for (const g of document.querySelectorAll(".arcgroup")) g.classList.toggle("off", !heard(g.dataset.for));
+    // depth scales the sections, which memory alone doesn't have: it is phrasing's. The two
+    // buttons stay live in a dim group: they are this grid's own, saved in its link, and a
+    // link's must be able to be taken off whatever mode this browser's arc is in.
+    $("arcdepth").disabled = !heard("phrasing");
+    // the dials too, here and not only once the engine is up: the panel may be open before it is
+    for (const k of DIALS) $("dial-" + k).disabled = !heard($("dial-" + k).closest(".arcgroup").dataset.for);
     $("arcdepth").value = Math.round(arcDepth * 100); $("arcdepthv").textContent = Math.round(arcDepth * 100);
     showArcDials();
   };
@@ -2337,7 +2362,8 @@
   $("arclanesbtn").onclick = () => { st.arc = st.arc.length ? [] : [...WRITTEN]; paint(); pushGrid(); };
   $("variesbtn").onclick = () => { st.varies = st.varies.length ? [] : ["lead"]; paint(); pushGrid(); };
   $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
-  $("arcbtn").onclick = () => { arc = ARCS[(ARCS.indexOf(arc) + 1) % ARCS.length]; store(ARCKEY, arc); showArc(); pushParams(); };
+  $("arcbtn").onclick = () => { arcOpen = !arcOpen; store(ARCKEY + "-open", String(+arcOpen)); showArc(); };
+  for (const b of document.querySelectorAll("#arcmode button")) b.onclick = () => { if (arc === b.dataset.arc) return; arc = b.dataset.arc; store(ARCKEY, arc); showArc(); pushParams(); };
   showArc();
   // Spike: the arc as it goes, asked for a few times a second and logged a
   // pattern at a time, with the slot of the chain each pattern played: to
@@ -2355,7 +2381,6 @@
   }
   let chordWas = null; // the chord of the pattern last asked after, null while stopped
   setInterval(() => {
-    $("arcstrip").hidden = !arc;
     if (!ready || !playing) { chordWas = null; return; }
     const j = undertoneGrid.arc();
     if (!j) return;

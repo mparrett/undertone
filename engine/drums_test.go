@@ -214,7 +214,7 @@ func TestGridOwnsDrums(t *testing.T) {
 		}
 		return any
 	}
-	if sounding("village", Grid{Bed: true}) {
+	if sounding("village", Grid{Generated: BedLayers}) {
 		t.Error("village's generated drums play under a grid with empty drum lanes")
 	}
 	if !sounding("aurora", Grid{Drums: [DrumLanes]string{"x...x...x...x..."}}) {
@@ -263,7 +263,7 @@ func TestSeedGridWritesTheGroove(t *testing.T) {
 func TestDrumStrikeIsFresh(t *testing.T) {
 	for d := range nDrums {
 		var v Voice
-		v.strike(drumKit[d], 1, 1)
+		v.strike(drumKit[d].patch, drumKit[d].note, 1, 1)
 		var l, r float64
 		var bus sends
 		for range SampleRate / 50 {
@@ -272,7 +272,7 @@ func TestDrumStrikeIsFresh(t *testing.T) {
 		if !v.active {
 			t.Fatalf("lane %d went quiet within 20 ms; the test needs it sounding", d)
 		}
-		v.strike(drumKit[d], 1, 2)
+		v.strike(drumKit[d].patch, drumKit[d].note, 1, 2)
 		for i, u := range v.units {
 			if u.env != 0 || u.phase != 0 {
 				t.Errorf("lane %d unit %d: re-hit kept env %.3g phase %.3g", d, i, u.env, u.phase)
@@ -281,11 +281,11 @@ func TestDrumStrikeIsFresh(t *testing.T) {
 	}
 }
 
-// SetParametersNow switches the drums at once, as it does swing,
+// An AtOnce change switches the drums at once, as it does swing,
 // rather than leaving the old groove playing out its pattern.
-func TestSetParametersNowSwitchesDrums(t *testing.T) {
-	village, _ := DeriveMood("village", 7, 5, 0)
-	aurora, _ := DeriveMood("aurora", 7, 1, 0)
+func TestAtOnceSwitchesDrums(t *testing.T) {
+	village, _ := bareMood("village", 7, 5, 0)
+	aurora, _ := bareMood("aurora", 7, 1, 0)
 	hits := func(s *Synth) bool {
 		for d := range s.drums {
 			for _, h := range s.drums[d] {
@@ -303,7 +303,7 @@ func TestSetParametersNowSwitchesDrums(t *testing.T) {
 	}{{"village -> aurora", village, aurora, false}, {"aurora -> village", aurora, village, true}} {
 		s := NewSynth(c.from)
 		s.Read(make([]byte, 4*s.samplesPerRow*3))
-		s.SetParametersNow(c.to)
+		s.SetParameters(c.to, AtOnce)
 		s.Read(make([]byte, 4*s.samplesPerRow))
 		if s.pat != 0 {
 			t.Fatalf("crossed into pattern %d; the test needs the switch mid-pattern", s.pat)
@@ -372,8 +372,8 @@ func TestRatchetStrikesThreeTimesInItsSixteenth(t *testing.T) {
 	half := s.samplesPerRow / 2
 	for f := 0; f <= half; f++ { // the hit's frame, then up to the off 16th
 		before := s.dvoices[1].gain
-		var l, r float64
-		s.runDrums(&l, &r)
+		s.tickDrums()
+		s.nframe++
 		if g := s.dvoices[1].gain; g != before {
 			gains = append(gains, g)
 			at = append(at, f)
@@ -661,7 +661,7 @@ func TestFlamGraceSurvivesATempoChange(t *testing.T) {
 		}
 		q := p
 		q.BPM, q.DrumGain = p.BPM*c.factor, 0.9 // the new gain tells its strikes apart
-		s.SetParametersNow(q)
+		s.SetParameters(q, AtOnce)
 		_, gain := strikes(s, 0, int(float64(s.rowLeft)/c.factor)+2)
 		if len(gain) != len(c.want) {
 			t.Errorf("%s: struck at gains %v, want %v", c.name, gain, c.want)
@@ -710,7 +710,7 @@ func TestThemeLeadInSurvivesATempoChange(t *testing.T) {
 	q := p
 	q.BPM *= 2
 	s.PlayTheme(&Theme{Grids: []Grid{{Drums: [DrumLanes]string{"g"}}}})
-	s.SetParametersNow(q)
+	s.SetParameters(q, AtOnce)
 	_, gain := strikes(s, 0, nowBlock+s.samplesPerRow)
 	if len(gain) < 2 || math.Abs(gain[0]-flamGrace*gain[1]) > 1e-12 || math.Abs(gain[1]-gridDrumGain*0.7) > 1e-12 {
 		t.Errorf("theme start under a tempo change struck at gains %v; want a grace, then the hit", gain)

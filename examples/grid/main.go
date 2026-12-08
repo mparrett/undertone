@@ -35,12 +35,14 @@
 //	                 lane is drawn
 //	levels()         [lead, bass, pulse, drums, echo]: each lane's level, dry, as of the last block
 //	                 rendered, then the echo's: what the shared delay returns, all lanes' at once
-//	onsets()         [lead, bass, pulse, drums, struck]: how many notes each lane started since the last call,
-//	                 and struck, the drum sixteenths that sounded, as lane, sixteenth pairs
+//	onsets()         [lead, bass, pulse, drums, struck, played]: how many notes each lane started since the last call,
+//	                 struck, the drum sixteenths that sounded, as lane, sixteenth pairs, and played, the notes
+//	                 struck on lead, bass and pulse, as lane, row, degree, octaves-off-the-rows fours
 //	queued()         milliseconds of audio rendered but not yet heard: how far levels and onsets lead the ear
 //	audition(json)   play a grid once, alone, without touching the pattern: a cell heard before it is placed
 //	key()            the current key and the notes of each lane's rows 1 and 8, as JSON
 //	moodBusy()       the mood's own chance for each ? drum step, which setParams' busy overrides
+//	moodBpm()        the tempo the mood, seed and tension give, which setParams' bpm overrides (0 leaves it)
 //	mutate(json, n)  with -tags lg only: lg's variation of a grid for seed n
 package main
 
@@ -55,6 +57,8 @@ import (
 	"github.com/mparrett/undertone/engine"
 	"github.com/mparrett/undertone/internal/debugoverlay"
 	"github.com/mparrett/undertone/internal/gridchain"
+	"github.com/mparrett/undertone/jsbind"
+	"github.com/mparrett/undertone/score"
 	"github.com/mparrett/undertone/webaudio"
 )
 
@@ -74,14 +78,6 @@ func (g *gate) Read(p []byte) (int, error) {
 	return g.src.Read(p)
 }
 
-type gridJSON struct {
-	Lead  []int    `json:"lead"`
-	Bass  []int    `json:"bass"`
-	Pulse []bool   `json:"pulse"`
-	Drums []string `json:"drums"`
-	Bed   bool     `json:"bed"`
-}
-
 type paramsJSON struct {
 	BPM   float64 `json:"bpm"`
 	Mood  string  `json:"mood"`
@@ -93,22 +89,50 @@ type paramsJSON struct {
 	Busy *float64 `json:"busy"`
 	// Tension is the game's tension, 0..1, as DeriveMood takes it: fills, the
 	// mood's busyness and the bed's colour follow it. The tempo it would add
-	// does not (the grid's tempo is BPM's), nor the drum gain: a grid's drums
-	// play at their own level.
+	// follows only while BPM is 0 and the tempo is left the mood's; a BPM
+	// set is the tempo, whatever the tension. The drum gain does not follow:
+	// a grid's drums play at their own level.
 	Tension float64 `json:"tension"`
 	// Feel is engine.Params.Feel, 0..1: how unevenly the lead and bass lanes
 	// are struck.
 	Feel float64 `json:"feel"`
+	// Arc turns on the motif spike for the bed: "phrasing", "memory" or
+	// "both", in the mood's temperament. Spike: to hear it under a grid.
+	Arc string `json:"arc"`
+	// ArcDepth, 0..1, is how much of the arc's sections is heard; absent is 1.
+	ArcDepth *float64 `json:"arcDepth"`
+	// The arc's dials, each absent for the mood's own: how often a line
+	// changes (memory), how often a phrase breaks, and a phrase's longest
+	// length in patterns (its shortest keeps the mood's proportion).
+	ArcRestless *float64 `json:"arcRestless"`
+	// memory's other knobs: the share of changes that redraw the whole line,
+	// how much a return's lines may change, and the chance a phrase brings a
+	// new chord cycle
+	ArcLeap   *float64 `json:"arcLeap"`
+	ArcDrift  *float64 `json:"arcDrift"`
+	ArcChurn  *float64 `json:"arcChurn"`
+	ArcBreak  *float64 `json:"arcBreak"`
+	ArcPhrase *int     `json:"arcPhrase"`
 }
 
-func (j gridJSON) grid() engine.Grid {
-	g := engine.Grid{Bed: j.Bed}
-	copy(g.Lead[:], j.Lead)
-	copy(g.Bass[:], j.Bass)
-	copy(g.Pulse[:], j.Pulse)
-	copy(g.Drums[:], j.Drums)
-	return g
+// temperaments holds each mood's temperament at one address, so that params
+// derived again point at the same phrasing and memory
+var temperaments = map[string]*engine.Temperament{}
+
+// gridOf reads a grid the page sends: an object in the shape lg's map has,
+// through the reader every host shares. One it refuses is logged and not
+// played: the page builds them itself, so a refusal is a bug in the page.
+func gridOf(v js.Value) (engine.Grid, bool) {
+	g, err := score.Grid(jsbind.Value(v))
+	if err != nil {
+		println("grid:", err.Error())
+	}
+	return g, err == nil
 }
+
+// gridJS is a grid as the page reads one: gridOf's shape, a lane left out
+// where it is empty.
+func gridJS(g engine.Grid) any { return jsbind.JS(score.GridValue(g)) }
 
 // auditioner plays a cell on a synth and an output of its own, so a note can
 // be heard in its lane's voice while the pattern is stopped, or over it. The
@@ -154,7 +178,7 @@ func (a *auditioner) rest(n int64) {
 }
 
 func (a *auditioner) play(g engine.Grid) {
-	g.Bed = false
+	g.Generated = 0
 	a.syn.PlayTheme(&engine.Theme{Grids: []engine.Grid{g}, Then: engine.ThenSilence})
 	n := a.gen.Add(1)
 	if p := a.player.Load(); p != nil {
@@ -213,6 +237,45 @@ func derive(c paramsJSON) engine.Params {
 		p.DrumBusy = min(max(*c.Busy, 0), 1)
 	}
 	p.Feel = c.Feel
+	// A mood's temperament plays by default; here the arc button says which
+	// parts do, and off is neither.
+	p.NoPhrasing, p.NoMemory = c.Arc == "" || c.Arc == "memory", c.Arc == "" || c.Arc == "phrasing"
+	if c.Arc != "" {
+		t := temperaments[mood]
+		if t == nil {
+			if got, ok := engine.TemperamentFor(mood); ok {
+				t = &got
+				temperaments[mood] = t
+			}
+		}
+		if t != nil && c.Arc != "memory" {
+			// a new Phrasing per change, so the engine never reads one being written
+			ph := t.Phrasing
+			if c.ArcDepth != nil {
+				ph.Ease = 1 - min(max(*c.ArcDepth, 0), 1)
+			}
+			if c.ArcBreak != nil {
+				ph.BreakChance = min(max(*c.ArcBreak, 0), 1)
+			}
+			if c.ArcPhrase != nil && ph.PhraseMax > 0 {
+				n := min(max(*c.ArcPhrase, 4), 32)
+				ph.PhraseMin, ph.PhraseMax = max(3, n*ph.PhraseMin/ph.PhraseMax), n
+			}
+			p.Phrasing = &ph
+		}
+		if t != nil && c.Arc != "phrasing" {
+			mem := t.Memory
+			for _, d := range []struct {
+				set *float64
+				to  *float64
+			}{{c.ArcRestless, &mem.Restlessness}, {c.ArcLeap, &mem.Leap}, {c.ArcDrift, &mem.ReturnDrift}, {c.ArcChurn, &mem.CycleChurn}} {
+				if d.set != nil {
+					*d.to = min(max(*d.set, 0), 1)
+				}
+			}
+			p.Memory = &mem
+		}
+	}
 	return p
 }
 
@@ -231,6 +294,21 @@ var modeNames = map[string]string{
 	"[0 3 5 7 10]":     "minor pentatonic",
 }
 
+// degreeOf is the row of a lane, whose first is base, that note sits on, and
+// how many octaves off it: a generated line is free of the lane's eight
+// rows, so it is drawn on the row of its pitch with the octave beside it.
+// The nearest octave wins, and the lane's own before any.
+func degreeOf(p engine.Params, base, note int) (deg, oct int, ok bool) {
+	for _, o := range []int{0, 1, -1, 2, -2, 3, -3} {
+		for d := 1; d <= engine.Degrees; d++ {
+			if engine.DegreeNote(p, base, d)+12*o == note {
+				return d, o, true
+			}
+		}
+	}
+	return 0, 0, false
+}
+
 // keyJSON describes where the grid's rows land: the key, and the note each
 // lane's rows 1 and 8 play (row 8 is row 1 an octave up in a seven-note
 // scale, and higher in a five-note one).
@@ -246,12 +324,6 @@ func keyJSON(p engine.Params) string {
 		"lead": name(lead), "lead8": name(engine.DegreeNote(p, lead, engine.Degrees)),
 		"bass": name(bass), "bass8": name(engine.DegreeNote(p, bass, engine.Degrees)),
 	})
-	return string(b)
-}
-
-func toJSON(g engine.Grid) string {
-	out := gridJSON{Lead: g.Lead[:], Bass: g.Bass[:], Pulse: g.Pulse[:], Drums: g.Drums[:], Bed: g.Bed}
-	b, _ := json.Marshal(out)
 	return string(b)
 }
 
@@ -292,18 +364,24 @@ func main() {
 	var chain gridchain.Names
 	api := map[string]any{
 		"setGrid": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			var j gridJSON
-			if json.Unmarshal([]byte(a[0].String()), &j) != nil {
-				return nil
+			if g, ok := gridOf(a[0]); ok {
+				syn.SetGrid(&g)
 			}
-			g := j.grid()
-			syn.SetGrid(&g)
 			return nil
 		}),
 		"setChain": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			var list []gridJSON
-			json.Unmarshal([]byte(a[0].String()), &list) // "" leaves it empty
-			if len(list) == 0 {
+			// the chain's grids, null for none, and the slot each came from
+			t := &engine.Theme{Then: engine.ThenLoop}
+			if a[0].Truthy() {
+				for i := 0; i < a[0].Length(); i++ {
+					g, ok := gridOf(a[0].Index(i))
+					if !ok {
+						return nil
+					}
+					t.Grids = append(t.Grids, g)
+				}
+			}
+			if len(t.Grids) == 0 {
 				if chain.Clear() {
 					syn.PlayTheme(nil)
 				}
@@ -311,11 +389,9 @@ func main() {
 			}
 			var ids []int
 			if len(a) > 1 {
-				json.Unmarshal([]byte(a[1].String()), &ids)
-			}
-			t := &engine.Theme{Then: engine.ThenLoop}
-			for _, j := range list {
-				t.Grids = append(t.Grids, j.grid())
+				for i := 0; i < a[1].Length(); i++ {
+					ids = append(ids, a[1].Index(i).Int())
+				}
 			}
 			pos, _ := syn.Position()
 			// gridchain says why each: the engine keeps its place by number,
@@ -332,15 +408,15 @@ func main() {
 		}),
 		"setParams": js.FuncOf(func(_ js.Value, a []js.Value) any {
 			if json.Unmarshal([]byte(a[0].String()), &cur) == nil {
-				syn.SetParametersNow(derive(cur))
-				aud.syn.SetParametersNow(derive(cur))
+				syn.SetParameters(derive(cur), engine.AtOnce)
+				aud.syn.SetParameters(derive(cur), engine.AtOnce)
 			}
 			return nil
 		}),
 		"seedGrid": js.FuncOf(func(_ js.Value, a []js.Value) any {
 			p := derive(cur)
 			p.Seed = uint64(a[0].Int())
-			return toJSON(engine.SeedGrid(p))
+			return gridJS(engine.SeedGrid(p))
 		}),
 		// grooves() lists the groove library; grooveDrums(name, seed) is that
 		// groove written out as SeedGrid writes a mood's, chances drawn from
@@ -384,6 +460,24 @@ func main() {
 			heard := syn.Frames() - int64(p.Queued().Seconds()*engine.SampleRate)
 			return syn.RowAt(heard)
 		}),
+		// Spike: where the arc is as of the last pattern rendered, as JSON,
+		// with that pattern's number and the slot of the chain it played
+		// (-1 outside one). "" while stopped.
+		"arc": js.FuncOf(func(js.Value, []js.Value) any {
+			pos, ok := syn.Position()
+			if !ok || !src.on.Load() {
+				return ""
+			}
+			slot := -1
+			if pos.Theme {
+				slot = chain.At(pos.Pattern, pos.Grid)
+			}
+			b, _ := json.Marshal(struct {
+				Pattern, Slot int
+				engine.MotifState
+			}{pos.Pattern, slot, syn.MotifTrace()})
+			return string(b)
+		}),
 		"at": js.FuncOf(func(js.Value, []js.Value) any {
 			p := player.Load()
 			if p == nil || !src.on.Load() {
@@ -408,7 +502,8 @@ func main() {
 			if cur.Bass == voiceNone {
 				l[7] = 0
 			}
-			return []any{l[3], l[7], l[5], l[engine.DrumsLayer], syn.EchoLevel()} // LayerNames order: lead 3, bass 7, pulse 5
+			// LayerNames order: lead 3, bass 7, pulse 5; then the bed's layers, for its strips: drone 0, fifth 1, pad 2, air 4
+			return []any{l[3], l[7], l[5], l[engine.DrumsLayer], syn.EchoLevel(), l[0], l[1], l[2], l[4]}
 		}),
 		"onsets": js.FuncOf(func(js.Value, []js.Value) any {
 			var evs []engine.NoteEvent
@@ -417,8 +512,27 @@ func main() {
 			// drum sixteenths struck, as lane and sixteenth of the pattern:
 			// the page lights a step that played
 			var struck []any
+			// notes struck on the lead, bass and pulse, as lane, row, degree and
+			// octaves off the lane's rows: the page draws what the generator plays
+			// on a lane handed to it. A note on no degree of the scale is left out.
+			var played []any
+			var p engine.Params
+			var lead, bass int
+			based := false
 			from := syn.RunStart()
 			for _, e := range evs {
+				if k, ok := lanes[e.Layer]; ok && k < 3 && e.Kind != engine.DrumOn && e.Kind != engine.DrumOff && e.Pattern*16+e.Row >= from {
+					if !based {
+						p = derive(cur)
+						lead, bass = engine.GridBases(p)
+						based = true
+					}
+					if k == 2 {
+						played = append(played, k, e.Row, 1, 0)
+					} else if d, oct, ok := degreeOf(p, []int{lead, bass}[k], e.Note); ok {
+						played = append(played, k, e.Row, d, oct)
+					}
+				}
 				// a hit from before the run began (a restart, or a new run, since the
 				// last poll) belongs to a run the page no longer draws: patterns only
 				// count up, so it is one that comes before RunStart
@@ -433,7 +547,7 @@ func main() {
 					out[k] = out[k].(int) + 1
 				}
 			}
-			return append(out, struck)
+			return append(out, struck, played)
 		}),
 		"queued": js.FuncOf(func(js.Value, []js.Value) any {
 			if p := player.Load(); p != nil {
@@ -442,9 +556,8 @@ func main() {
 			return 0
 		}),
 		"audition": js.FuncOf(func(_ js.Value, a []js.Value) any {
-			var j gridJSON
-			if json.Unmarshal([]byte(a[0].String()), &j) == nil {
-				aud.play(j.grid())
+			if g, ok := gridOf(a[0]); ok {
+				aud.play(g)
 			}
 			return nil
 		}),
@@ -478,8 +591,19 @@ func main() {
 			return string(b)
 		}),
 		// the mood's own busyness, what a busy left unset plays at
+		// the mood's own arc dials, as JSON, "" for a mood with no temperament
+		"moodArc": js.FuncOf(func(js.Value, []js.Value) any {
+			mood, _ := moodLevel(cur.Mood)
+			t, ok := engine.TemperamentFor(mood)
+			if !ok {
+				return ""
+			}
+			b, _ := json.Marshal(map[string]any{"restless": t.Memory.Restlessness, "leap": t.Memory.Leap, "drift": t.Memory.ReturnDrift, "churn": t.Memory.CycleChurn, "breaks": t.Phrasing.BreakChance, "phrase": t.Phrasing.PhraseMax})
+			return string(b)
+		}),
 		"moodBusy": js.FuncOf(func(js.Value, []js.Value) any { c := cur; c.Busy = nil; return derive(c).DrumBusy }),
-		"initial":  toJSON(g0),
+		"moodBpm":  js.FuncOf(func(js.Value, []js.Value) any { c := cur; c.BPM = 0; return derive(c).BPM }),
+		"initial":  gridJS(g0),
 	}
 	if extraAPI != nil {
 		extraAPI(api)

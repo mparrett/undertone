@@ -141,11 +141,11 @@ func TestPluckLineIsBoundedNotRetuned(t *testing.T) {
 // that leaves it alone must see it as the same note: comparing the voice's
 // bounded note with the pattern's unbounded one restarted it every time.
 func TestOutOfRangeHeldNoteIsNotRestarted(t *testing.T) {
-	p, _ := DeriveMood("dungeon", 7, 5, 0.5)
+	p, _ := bareMood("dungeon", 7, 5, 0.5)
 	p.FifthOffset = 300
 	s := NewSynth(p)
 	playedRMS(s, 1)
-	s.SetParametersNow(p)
+	s.SetParameters(p, AtOnce)
 	playedRMS(s, 2*nowBlock/float64(SampleRate))
 	if v := &s.voices[trackFifth]; v.pend.note != 0 || v.gainTo == 0 {
 		t.Errorf("the held fifth is being faded out for a restart (pending note %d, gain to %v)", v.pend.note, v.gainTo)

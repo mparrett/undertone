@@ -37,10 +37,10 @@ func TestThemeBass(t *testing.T) {
 	// A mood change mid-theme: the theme's reed holds, where ApplyBass's
 	// would go with the old palette.
 	themed := render(p, Theme{Grids: []Grid{g}, Then: ThenLoop, Bass: "reed"},
-		func(s *Synth) { s.SetParametersNow(DeriveDungeon(1, 2, 0)) })
+		func(s *Synth) { s.SetParameters(DeriveDungeon(1, 2, 0), AtOnce) })
 	d := DeriveDungeon(1, 2, 0)
 	ApplyBass(&d, "reed")
-	ref := render(applied, Theme{Grids: []Grid{g}, Then: ThenLoop}, func(s *Synth) { s.SetParametersNow(d) })
+	ref := render(applied, Theme{Grids: []Grid{g}, Then: ThenLoop}, func(s *Synth) { s.SetParameters(d, AtOnce) })
 	if !bytes.Equal(themed, ref) {
 		t.Error("a theme's Bass did not hold across a mood change")
 	}

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// A mood staged with SetParametersNow is heard within one block of the call,
+// A mood set AtOnce is heard within one block of the call,
 // mid-pattern or just after a pattern's last row has stepped, and the drone
 // has moved to the new mood's patch once the fades are done.
 func TestMoodChangeHeardWithinABlock(t *testing.T) {
@@ -22,7 +22,7 @@ func TestMoodChangeHeardWithinABlock(t *testing.T) {
 		lead := (c.rows-1)*a.samplesPerRow + 1 // just past the row's step
 		render(a, lead)
 		render(b, lead)
-		a.SetParametersNow(rust)
+		a.SetParameters(rust, AtOnce)
 		switched, kept := render(a, nowBlock), render(b, nowBlock)
 		if bytes.Equal(switched, kept) {
 			t.Errorf("%s: no change heard within %d frames", c.name, nowBlock)
@@ -42,7 +42,7 @@ func TestMoodChangeDoesNotClick(t *testing.T) {
 	steady := max(steadyStep(dungeon), steadyStep(rust))
 	s := NewSynth(dungeon)
 	render(s, 5*s.samplesPerRow)
-	s.SetParametersNow(rust)
+	s.SetParameters(rust, AtOnce)
 	if got := maxStep(render(s, nowBlock+4*fadeFrames)); got > 2*steady {
 		t.Errorf("largest step across the switch is %d, against %d steady", got, steady)
 	}
@@ -54,7 +54,7 @@ func TestRestagingSameParamsChangesNothing(t *testing.T) {
 	p, _ := DeriveMood("village", 3, 4, 0.5)
 	a, b := NewSynth(p), NewSynth(p)
 	for range 40 {
-		a.SetParametersNow(p)
+		a.SetParameters(p, AtOnce)
 		if !bytes.Equal(render(a, 3001), render(b, 3001)) {
 			t.Fatal("re-staging the same params changed the render")
 		}
@@ -106,7 +106,7 @@ func TestPendingNoteSurvivesTheOldNoteDying(t *testing.T) {
 		}
 	}
 	run(left - 5)
-	v.retrigger(trackRow{45, 0.6, 16, drone}, 16, 2)
+	v.retrigger(drone, 45, 16, 0.6, 2)
 	run(2 * fadeFrames)
 	if !v.active || !samePatch(v.patch, drone) || v.gain != 0.6 {
 		t.Errorf("the pending drone did not start: active %v, gain %v", v.active, v.gain)
@@ -116,13 +116,13 @@ func TestPendingNoteSurvivesTheOldNoteDying(t *testing.T) {
 // A switch whose fade straddles a row step keeps fading: the row's new note
 // joins the fade, where a plain trigger would step the voice's gain.
 func TestSwitchAcrossARowKeepsFading(t *testing.T) {
-	dungeon, _ := DeriveMood("dungeon", 7, 2, 0)
-	rust, _ := DeriveMood("rust", 7, 2, 0)
+	dungeon, _ := bareMood("dungeon", 7, 2, 0)
+	rust, _ := bareMood("rust", 7, 2, 0)
 	s := NewSynth(dungeon)
 	edge := rows * s.samplesPerRow // the next pattern's first row, with its drone
 	lead := (edge - 100) / nowBlock * nowBlock
 	render(s, lead)
-	s.SetParametersNow(rust)
+	s.SetParameters(rust, AtOnce)
 	var was [nTracks]float64
 	for i := range s.voices {
 		was[i] = s.voices[i].gain
@@ -167,7 +167,7 @@ func TestNewPatchAtAPatternFadesIn(t *testing.T) {
 	rust, _ := DeriveMood("rust", 7, 2, 0)
 	s := NewSynth(dungeon)
 	render(s, rows*s.samplesPerRow-100)
-	s.SetParameters(rust)
+	s.SetParameters(rust, AtNextPattern)
 	render(s, 101) // just past the next pattern's first row
 	v := &s.voices[0]
 	if s.row != 1 || !samePatch(v.pend.patch, rust.Palette.Drone) || !samePatch(v.patch, dungeon.Palette.Drone) {
@@ -189,23 +189,23 @@ func TestRetriggerOverASilentTailStartsAtOnce(t *testing.T) {
 	if !v.active {
 		t.Fatal("the tail ended before it went quiet; the test needs a voice still active")
 	}
-	v.retrigger(trackRow{45, 0.6, 16, drone}, 16, 2)
+	v.retrigger(drone, 45, 16, 0.6, 2)
 	if !samePatch(v.patch, drone) || v.pend.note != 0 {
 		t.Error("a new patch over a silent tail waited for a fade")
 	}
 }
 
 // A change staged for the boundary does not land after a newer
-// SetParametersNow and undo it: a game that eases tension down at the
+// AtOnce change and undo it: a game that eases tension down at the
 // boundary and jumps it up at once would otherwise hear the jump revert.
-func TestSetParametersNowDropsAStagedChange(t *testing.T) {
+func TestAtOnceDropsAStagedChange(t *testing.T) {
 	calm, _ := DeriveMood("dungeon", 7, 2, 0)
 	eased, _ := DeriveMood("dungeon", 7, 2, 0.2)
 	tense, _ := DeriveMood("dungeon", 7, 2, 1)
 	s := NewSynth(calm)
 	render(s, 5*s.samplesPerRow)
-	s.SetParameters(eased)
-	s.SetParametersNow(tense)
+	s.SetParameters(eased, AtNextPattern)
+	s.SetParameters(tense, AtOnce)
 	render(s, rows*s.samplesPerRow+nowBlock) // past the next boundary
 	if s.params.BPM != tense.sanitized().BPM || s.params.Grit != tense.sanitized().Grit {
 		t.Errorf("after the boundary: bpm %v grit %v, want the newer call's %v %v",

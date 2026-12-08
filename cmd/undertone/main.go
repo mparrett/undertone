@@ -27,7 +27,7 @@
 //	go run ./cmd/undertone -midi-file out.mid -mood forge -dur 60  # the notes, one channel per layer
 //	go run ./cmd/undertone -midi-live -mood village       # a virtual MIDI source "undertone" (macOS)
 //	go run ./cmd/undertone -midi-live -midi-split         # a source per layer: "undertone drone", ...
-//	go run ./cmd/undertone -midi-file out.mid -theme title.json  # an authored theme, as its notes
+//	go run ./cmd/undertone -midi-file out.mid -theme title.edn  # an authored theme, as its notes
 package main
 
 import (
@@ -51,12 +51,12 @@ func main() {
 	dur := flag.Float64("dur", 48, "WAV or MIDI file duration seconds")
 	seed := seedFlag(1)
 	flag.Var(&seed, "seed", "level seed; a negative one is read as a signed 64-bit seed's bits, as a game passes it")
-	themeFile := flag.String("theme", "", "play an authored theme from a JSON `file`: a vector of grids, or {grids, then}; without -dur, a render is the theme's length")
+	themeFile := flag.String("theme", "", "play an authored theme from an EDN `file`: the map undertone/play-theme takes, {:grids [...] :then ...}; without -dur, a render is the theme's length")
 	depth := flag.Int("depth", 0, "level within the mood (for dungeon, negative = overworld elevation)")
 	mood := flag.String("mood", "dungeon", strings.Join(engine.MoodNames(), " | ")+" (level = depth)")
 	lead := flag.String("lead", "", "lead instrument: bell|chime|clang|kalimba|reed|pluck (default: seed picks)")
 	tension := flag.Float64("tension", 0, "0..1: tempo up, pulse in, harmony sours")
-	feel := flag.Float64("feel", 0, "0..1: with -theme, how unevenly its notes are struck: accents on the strong beats, a harder note brighter, each a little different and a little late")
+	feel := flag.Float64("feel", 0, "0..1: how unevenly the lead and bass are struck: accents on the strong beats, a harder note brighter, each a little different and a little late")
 	vu := flag.String("vu", "bars", "meter style: bars | compact (one cell per band) | tall (two cells, 2x range)")
 	flag.Parse()
 

@@ -44,8 +44,10 @@ plays the theme's lead, bass and drums alone. A theme whose `:then` is
 
 `#theme=<JSON>` links a theme into that section, with the bed to play it over:
 `{name, grids: [{lead, bass, pulse, drums, bed}], then, mood, level, tension,
-seed, mute}`. `lead` and `bass` are 16 digits each, a scale degree per step
-with 0 a rest; `pulse` is 16 digits, 0 or 1; `mute` is a list of layer names,
+seed, mute}`. The grids are as `undertone/play-theme` takes them, with one
+shorthand to keep a link short: `lead` and `bass` may each be a string of
+digits, a scale degree per step with 0 a rest, and `pulse` a string of 0s and
+1s. `mute` is a list of layer names,
 and a seed past 2^53 must be a decimal string. Only `grids` is required, and a
 link with a bad value changes nothing. A theme link scrolls to the section.
 

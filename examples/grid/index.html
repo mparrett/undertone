@@ -7,7 +7,7 @@
 <style>
   :root {
     --bg: #0d0d10; --panel: #15151a; --line: #26262e; --fg: #d6d1c2; --mut: #8a8576;
-    --lead: #e0b84f; --bass: #5fa8c9; --pulse: #c96a5f; --drum: #9cc46a; --head: #ffffff14;
+    --lead: #e0b84f; --bass: #5fa8c9; --pulse: #c96a5f; --drum: #9cc46a; --back: #a08fd0; --arc: #58c4b3; --tense: #ec5a9d; --head: #ffffff14;
     /* as wide as the screen allows, up to a size that keeps the whole grid in view */
     --cell: clamp(17px, calc((100vw - 32px - 32px - 3 * 6px) / 16), 28px);
     /* a row's height; on a phone cells are square, on a wide screen rows take the height and cells the width */
@@ -31,16 +31,20 @@
   #play:disabled { border-color: var(--line); background: var(--panel); color: var(--mut); }
   #play.on { border-color: var(--lead); background: #2a2414; }
   .chip { padding: 2px 7px; font-size: 12px; border-radius: 6px; color: var(--mut); }
-  .toolbar button, .pair button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
+  .toolbar button, .away button, header > button, .pair button, .lanebar button, #bedbar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
   #transport button { padding: 5px 12px; font-size: 14px; }
+  #transport #helpbtn { margin-left: auto; } /* at the row's right end */
   /* compact at every width for a mouse; a touch screen gets controls a finger can hit */
   @media (pointer: coarse) {
     #transport button, #play { padding: 8px 12px; font-size: 16px; }
-    .chip, .toolbar button, .pair button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
+    .chip, .toolbar button, .away button, header > button, .pair button, .lanebar button, #bedbar button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
   }
   .chip.on { color: var(--fg); border-color: var(--mut); background: #22222a; }
   label.tempo { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; font-size: 13px; color: var(--mut); }
   label.tempo input { flex: 1; accent-color: var(--lead); }
+  label.tempo input:disabled { opacity: .5; }
+  label.tempo #moodtempo { padding: 2px 9px; font-size: 12px; border-radius: 6px; min-width: 0; }
+  @media (pointer: coarse) { label.tempo #moodtempo { padding: 5px 7px; } }
   /* the listening volume: at the backing row's far end, apart from the bed's controls, under VIEW */
   label.listen { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--mut); }
   label.listen input { width: 96px; height: 14px; margin: 0; accent-color: var(--mut); }
@@ -49,14 +53,18 @@
   label.tension input { width: 120px; accent-color: var(--mut); } /* the backing's grey, not a lane's colour */
   label.tension span { min-width: 3ch; font-size: 12px; letter-spacing: 0; color: var(--fg); }
   label.feel { color: var(--lead); } label.feel input { accent-color: var(--lead); } /* how the lead and bass are struck: the lead's colour, not the backing's grey */
+  .patrow #pattern { flex: 1; } .away { display: inline-flex; gap: 5px; } #pattern .away { margin-left: auto; } /* copy link, and the studio after it, at the right of a row the bar fills: one thing, so they wrap together */
+  #backing label.tension:first-child { margin-left: 0; } /* the row's first now, where the backing's switch was */
   #pattern { gap: 8px 6px; } /* four controls: at 8px the last wraps alone on a 390px phone */
   label.seed { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); }
   #seed { font: inherit; font-size: 12px; width: 40px; padding: 2px; text-align: center; color: var(--fg); background: var(--panel);
           border: 1px solid var(--line); border-radius: 6px; appearance: textfield; -moz-appearance: textfield; }
-  #seed::-webkit-inner-spin-button, #seed::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } /* no room for the arrows; random steps it */
+  .toolbar #reseed, .toolbar #unseed { padding-left: 6px; padding-right: 6px; } /* small: it shares the mood's row on a phone */
+  #seed::-webkit-inner-spin-button, #seed::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } /* no room for the arrows; the button beside it steps it */
   #bpmv { color: var(--fg); min-width: 3ch; text-align: right; }
 
-  /* the mood, the pattern's controls and the switches: one row under the transport, wrapping as it must */
+  /* the mood, its seed and the tempo, then the pattern's controls and the switches: rows under the transport, wrapping as they must */
+  .toolbar.moodrow { margin-bottom: 6px; } /* as close to the backing as it was to the pattern, when that wrapped under it in the one toolbar: the header is no taller */
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; } /* 10px: the longest key (C# mixolydian) still leaves it one row */
   .toolbar .bar { margin: 0; gap: 5px; }
   .toolbar .lab { flex-basis: auto; margin: 0 3px 0 0; }
@@ -94,7 +102,16 @@
   .busy { display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--drum); }
   .busy input { width: 120px; accent-color: var(--drum); }
   .busy span { min-width: 6.5em; font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--fg); } .pick.lead { --lane: var(--lead); } .pick.bass { --lane: var(--bass); } .pick.pulse { --lane: var(--pulse); } .pick.drums { --lane: var(--drum); }
-  .picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin-bottom: 10px; }
+  /* a lane's bar: under its name and strip, over its cells, in the cells' column; folded away with them */
+  .lanebar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 5px 32px; min-height: 24px; }
+  .lanegroup.shut > .lanebar { display: none; }
+  .lanebar .lab { flex-basis: auto; margin: 0; }
+  .lanebar > .lab { margin-right: -8px; } /* a heading sits close to what it heads: the bar's gap is the space between groups */
+  /* who plays the lane: two halves of one control, the half that holds lit in the lane's colour */
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; color: var(--mut); }
+  .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+  .seg button.on { color: var(--lane); border-color: var(--lane); position: relative; background: #22222a; }
   .pick { position: relative; display: flex; align-items: center; gap: 6px; }
   .pick .lab { flex-basis: auto; margin: 0; color: var(--lane); }
   /* a fixed width, so a longer name does not move what follows it */
@@ -108,7 +125,6 @@
             width: max-content; max-width: min(440px, 90vw); padding: 8px; background: var(--bg);
             border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 32px #000c; }
   .pick.open .drawer { display: flex; }
-  .pick.drums .drawer { left: auto; right: 0; } /* the last pick: open toward the column, not off its edge */
   .drawer .chip.on { color: var(--lane); border-color: var(--lane); }
   /* the pattern's slots: a chip per slot; an empty one is dim */
   .pick.slots { --lane: var(--fg); margin-left: 6px; } .pick.slots .pickbtn { width: auto; } .pick.slots .pickbtn::after { margin-left: 8px; }
@@ -159,6 +175,33 @@
   /* off until the mix button turns it on */
   #mixlane, #echolane { display: none; }
   :root.mix #mixlane, :root.echo #echolane { display: grid; }
+  /* the bed as it plays: a slim strip for each of its layers, level only, under a name of their
+     own that folds them away as a lane's folds its cells. With the backing none they stay, greyed:
+     the room they take does not come and go with the switch, and what is off can be seen to be.
+     What the arc takes out of the bed, and brings back, shows here and nowhere else on the page. */
+  #bedlanes { margin-bottom: 12px; } /* clear of the lead's name under it */
+  #bedhead { margin: 0 0 2px; height: 12px; line-height: 12px; }
+  #bedhead span { cursor: pointer; user-select: none; color: var(--back); } /* its strips' colour, as a lane's name has its lane's */
+  #bedhead span:hover, #bedhead span:focus-visible { color: var(--fg); outline: none; }
+  #bedhead span::after { content: "\00A0\25BE"; } /* as a lane's name: the caret to its left */
+  :root.bedshut #bedhead span::after { content: "\00A0\25B8"; }
+  #bedbar { display: flex; align-items: center; margin: 0 0 5px 32px; min-height: 24px; } /* a lane's bar in its measures; not one by class, having no voice or cells */
+  #bedbar .seg button:first-child { border-radius: 6px 0 0 6px; } #bedbar .seg button:last-child { border-radius: 0 6px 6px 0; } /* joined, as a switch is: the chip rule names the bar by id, and would round both */
+  :root.bedshut #bedlanes .lane, :root.bedshut #bedbar { display: none; }
+  /* folded, the four layers on one strip beside the name, as a folded lane keeps its strip; open, they have their own */
+  :root:not(.bedshut) #bedsum { display: none; }
+  #bedsum { transition: filter .3s; } :root:not(.bedon) #bedsum { filter: grayscale(1); opacity: .4; }
+  /* greyed: the strips at an idle strip's own dimness, not that again on top of it, which left
+     them all but unseen while stopped; and the name, which is still a control, less than they */
+  #bedlanes { transition: filter .3s; }
+  :root:not(.bedon) #bedlanes { filter: grayscale(1); }
+  :root:not(.bedon) #bedlanes .strip { opacity: .4; }
+  :root:not(.bedon) #bedlanes .lane span { opacity: .5; }
+  :root:not(.bedon) #bedhead span { opacity: .7; }
+  #bedlanes .lane { margin: 0; } /* not a lane's own 5px under it: --bedh counts 2px between */
+  #bedlanes .lane + .lane { margin-top: 2px; }
+  #bedlanes .lane span { font-size: 9px; line-height: 8px; }
+  .strip.back { height: 8px; }
   /* the echo: what the shared delay returns, every lane's at once; off until the echo button turns it on */
   .strip.echo { height: 18px; }
   /* the first step of each beat after the first is 6px wider, padded on the left: beat groups */
@@ -179,6 +222,10 @@
   #loopmenu { position: absolute; z-index: 20; display: flex; gap: 4px; align-items: center; padding: 6px 8px;
               background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #000c; font-size: 11px; }
   #loopmenu[hidden] { display: none; }
+  /* the page's own tooltip, in place of the browser's: a title's text, shown in the page's colours */
+  #tip { position: fixed; z-index: 60; max-width: min(300px, calc(100vw - 16px)); padding: 6px 9px; font-size: 12px; line-height: 1.45; color: var(--fg);
+         background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px #000c; pointer-events: none; }
+  #tip[hidden] { display: none; }
   #loopmenu .hint { color: var(--mut); margin-right: 4px; }
   #loopmenu .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
   .c::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--panel);
@@ -187,7 +234,24 @@
   /* next: a ghost of the four steps that play after this grid, to the right
      of every lane, so the join can be seen while its last notes are written.
      Not cells: it cannot be edited. Only where there is room beside the grid. */
-  .ghost, .here { display: none; }
+  .ghost, #slotstrip { display: none; }
+  /* the slot changing, wherever it is named: on a narrow screen that is the slot's own button */
+  @keyframes slotpulse { from { color: #fff; border-color: #fff; background: #3a3a46; } }
+  /* in a chain the button is put away and the slots' chips stand in the row: the chip of the slot flashes */
+  .pick.slots .pickbtn.flash, #slots .chip.flash { animation: slotpulse .7s ease-out; }
+  /* and the cells themselves come in from dim: the strip's own flash, a thin line at the page's
+     edge, went unseen. It is the cells that have changed, and where the eye already is. */
+  @keyframes cellsin { from { opacity: .2; } }
+  /* the grid's own children, and not the ghost among them: that shows at full strength as the slot changes */
+  section.flash .grid > :not(.ghost) { animation: cellsin .5s ease-out; }
+  @media (prefers-reduced-motion: reduce) { section.flash .grid > :not(.ghost) { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .pick.slots .pickbtn.flash, #slots .chip.flash { animation: none; } }
+  /* A chain's eight chips and follow, with the backing's switch now in the row, are more than a
+     narrow window's one line: closer buttons there keep it one, and the header the height the
+     rows are sized by. */
+  @media (min-width: 900px) and (max-width: 999px) {
+    .chained #pattern { gap: 3px; } .chained #pattern button { padding-left: 4px; padding-right: 4px; }
+  }
   @media (min-width: 900px) {
     html.next { --cell: calc((16 * var(--cell16) - 12px) / 20); }
     @supports (width: round(down, 1px, 1px)) { html.next { --cell: round(down, calc((16 * var(--cell16) - 12px) / 20), 2px); } }
@@ -198,7 +262,7 @@
     /* the grid and the ghost together sit in the middle, the header moving with them */
     /* the boxes laid over the grid cover its cells and the ghost, moved as the lanes are */
     html.next.edn #ednsec, html.next.help #helpsec { left: calc(32px - 2 * var(--cell) - 6px); right: calc(-2 * var(--cell) - 6px); }
-    html.next .lanegroup, html.next #mixlane, html.next #echolane { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
+    html.next .lanegroup, html.next #mixlane, html.next #echolane, html.next #bedgroup, html.next #archead, html.next section > .pair { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
     .ghost .g { padding: 1px; }
     .ghost .g::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--panel); border: 1px dashed var(--line); }
     .lead .ghost .g.on::after { background: var(--lead); border: 1px solid var(--lead); }
@@ -206,18 +270,27 @@
     .pulse .ghost .g.on::after { background: var(--pulse); border: 1px solid var(--pulse); }
     .drums .ghost .g.on::after { background: var(--drum); border: 1px solid var(--drum); }
     .drums .ghost .g.ch::after { border: 1px dashed var(--drum); }
-    /* the slot on screen, at the lane's left as the ghost's is at its right: (1) … (2) reads as from and to */
-    /* left of the lane's name: over the cells is the lane's strip */
-    html.next .here { display: block; position: absolute; right: calc(100% + 18px); bottom: calc(100% + 5px); z-index: 1; pointer-events: none;
-                      font-size: 10px; line-height: 14px; color: var(--fg); white-space: nowrap; }
-    /* the slot changing: its number swells and settles, and the ghost shows at full strength
+    /* The slot on screen, named down the left of the lanes: one name for all that is the slot's
+       own, the lanes and what is in their bars, where a (1) over each lane's name said it four
+       times and only with next on. The ghost's, at the right, is the slot that plays after. */
+    #slotstrip { display: block; position: absolute; left: -30px; top: 0; bottom: 0; width: 16px; pointer-events: none;
+                 border-left: 2px solid var(--line); }
+    html.next #slotstrip { left: calc(-30px - 2 * var(--cell) - 6px); } /* moved as the lanes are */
+    #slotstrip span { position: absolute; left: 3px; top: 0; writing-mode: vertical-rl; transform: rotate(180deg);
+                      font-size: 10px; line-height: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--mut); white-space: nowrap; }
+    /* -30px: left of a lane's name and its fold mark, and still on the page where the window
+       leaves only the body's 32px beside the lanes (10px in at 900 to 1000 wide, as measured 2026-12-07) */
+    /* the slot changing: the strip lights and settles, and the ghost shows at full strength
        for a moment, so that a change made by follow is not missed */
-    @keyframes slotflash { from { color: #fff; transform: scale(1.8); } }
+    @keyframes stripflash { from { border-left-color: #fff; box-shadow: inset 4px 0 0 #fff, -10px 0 18px -2px #fffc; } }
+    @keyframes slotflash { from { color: #fff; } } /* not swelling: grown, it lay over the lanes' names */
+    @keyframes tagflash { from { color: #fff; transform: scale(1.8); } }
     @keyframes ghostflash { from { opacity: 1; } }
-    .here { transform-origin: right bottom; } .ghost .tag { transform-origin: left bottom; }
-    .here.flash, .ghost .tag.flash { animation: slotflash .7s ease-out; }
+    .ghost .tag { transform-origin: left bottom; }
+    #slotstrip.flash { animation: stripflash 1.2s ease-out; } #slotstrip.flash span { animation: slotflash 1.2s ease-out; }
+    .ghost .tag.flash { animation: tagflash .7s ease-out; }
     .ghost.flash { animation: ghostflash .7s ease-out; }
-    @media (prefers-reduced-motion: reduce) { .here.flash, .ghost .tag.flash, .ghost.flash { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { #slotstrip.flash, #slotstrip.flash span, .ghost .tag.flash, .ghost.flash { animation: none; } }
     .ghost .tag { position: absolute; left: 2px; bottom: 100%; font-size: 10px; line-height: 14px; color: var(--mut); white-space: nowrap; }
   }
   .c.head::after { background: #23232b; }
@@ -239,6 +312,22 @@
   .drums .c.ch.fired::after { animation: struckch .6s ease-out; }
   @media (prefers-reduced-motion: reduce) { .drums .c.fired::after { animation-duration: .25s; animation-timing-function: steps(1, end); } }
   .c.on.head::after { filter: brightness(1.35); }
+  /* Filled is what sounds; a dim outline is there and rests. So a lane the generator plays keeps its
+     written notes as outlines, and what the generator plays is drawn filled, as a lane's own notes are. */
+  .grid.given .c.on::after { background: var(--panel); border-color: var(--mark); opacity: .45; }
+  .gens { display: inline-flex; align-items: center; gap: 4px; }
+  /* a note the generator played on a lane handed to it: the cell of its pitch and step filled, left
+     until the playhead comes round. A bar along its top or bottom: it sounded octaves above or below the row. */
+  .c.gen, .c.was { position: relative; }
+  .c.gen::before, .c.was::before { content: ""; position: absolute; inset: 1px; background: var(--mark); border-radius: 3px; pointer-events: none; }
+  /* over the cell's own resting outline, whose opacity would otherwise paint it on top of the fill */
+  .c.gen::before, .c.was::before { z-index: 1; }
+  .c.g4.gen::before, .c.g4.was::before { left: 7px; }
+  /* the pass before this one, dimmer: where the generator's line was, beside where it is */
+  .c.was:not(.gen)::before { opacity: .3; }
+  .c.gen.head::before { filter: brightness(1.35); } /* under the playhead, as a written note is */
+  .lead { --mark: var(--lead); } .bass { --mark: var(--bass); } .pulse { --mark: var(--pulse); } .drums { --mark: var(--drum); }
+  .c.up::before { box-shadow: inset 0 4px 0 var(--bg); border-top: 2px solid var(--mark); } .c.down::before { box-shadow: inset 0 -4px 0 var(--bg); border-bottom: 2px solid var(--mark); }
   .grid.silent .c.on::after { opacity: .35; } /* the lane's voice is none: its notes are there, and unheard */
   /* a lane's voice just changed: its lit cells flare in the lane's colour and settle, so the eye lands on what will sound different */
   @keyframes voiced { 0%, 20% { filter: brightness(1.6); box-shadow: 0 0 10px 1px var(--glow); } 100% { box-shadow: 0 0 10px 1px transparent; } }
@@ -262,9 +351,63 @@
   #helpsec ul { margin: 0; padding: 0; list-style: none; }
   #helpsec li { margin: 0 0 7px; padding-left: 12px; text-indent: -12px; }
   #helpsec li::before { content: "·"; display: inline-block; width: 12px; text-indent: 0; color: var(--mut); }
+  /* under the columns, and apart: it is not help, and it erases */
+  #helpsec .resetrow { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--mut); }
+  #reset { flex: none; padding: 2px 9px; font-size: 12px; border-radius: 6px; }
+  @media (max-width: 600px) { #helpsec .resetrow { flex-direction: column; align-items: flex-start; gap: 6px; } } /* beside the button the note is a tall thin column */
+  @media (pointer: coarse) { #reset { padding: 5px 10px; font-size: 13px; } }
   #helpsec b { font-weight: normal; color: var(--fg); border-bottom: 1px dotted var(--mut); }
+  /* a section's name in the help, in the colour it has on the page: found there by its colour */
+  #helpsec .n.lead { color: var(--lead); } #helpsec .n.bass { color: var(--bass); } #helpsec .n.pulse { color: var(--pulse); } #helpsec .n.drums { color: var(--drum); }
+  #helpsec .n.bed { color: var(--back); } #helpsec .n.arc { color: var(--arc); } #helpsec .n.tense { color: var(--tense); }
+  /* spike: the arc's strip */
+  #arcstrip { width: 0; min-width: 100%; margin: 0 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
+  /* the arc's name, as the bed's: it folds the panel away, and beside it the mode, which shows while the panel is shut */
+  #archead { margin: 0 0 6px; height: 14px; line-height: 14px; }
+  /* beside the name, the mode and then the arc's sections as they play: as a lane's strip is
+     beside its name, there with the panel shut */
+  #arcline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #arcbtn { cursor: pointer; user-select: none; color: var(--arc); } /* a colour of its own, as each lane's name has */
+  #archead.off #arcbtn { opacity: .6; } /* the marks it made before it was put off are kept, as the modes' are from one to the next */ /* the arc off: dimmer, as the bed's name is with the backing none */
+  #arcbtn:hover, #arcbtn:focus-visible { color: var(--fg); outline: none; }
+  #arcbtn::after { content: "\00A0\25B8"; } #arcbtn[aria-expanded="true"]::after { content: "\00A0\25BE"; }
+  #arcsay { flex: none; width: 8ch; /* its longest, phrasing: the marks after it do not move as the mode changes */ font-style: normal; font-size: 11px; color: var(--mut); opacity: .7; cursor: pointer; } #arcsay.on { color: var(--fg); opacity: 1; }
+  #arcstrip .bed { flex: none; white-space: nowrap; }
+  #arcdepthbox { font-size: 11px; color: var(--mut); } #arcdepthbox input { width: 90px; vertical-align: middle; }
+  #arcdials, .arcgroup { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 6px; } .arcgroup input { width: 90px; vertical-align: middle; }
+  #arcmode button, #arcstrip .bed { padding: 2px 9px; font-size: 12px; } /* a chip's size, as the view's are */
+  .arcgroup .lab { flex-basis: auto; min-width: 62px; margin: 0; } /* beside its controls, not over them: the panel is tall enough; and the two groups start in line */
+  .arcgroup { transition: opacity .2s; } .arcgroup.off { opacity: .4; } /* its mode is not on: nothing in it is heard */
+  #arcstrip.off #arcnow, #arcstrip.off #arckey { display: none; } /* nothing to report */
+  .arcgroup label.set { color: var(--fg); } #dial-reset { font: inherit; color: var(--mut); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+  #arcnow { color: var(--fg); margin-bottom: 4px; } #arcnow b { font-weight: 600; }
+  #arclog { flex: 1; min-width: 0; display: flex; gap: 2px; align-items: center; height: 14px; overflow: hidden;
+            --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
+  /* a mark is 19px with its gap: the script draws as many of the newest as the row holds */
+  #arclog .p { flex: none; width: 17px; height: 14px; line-height: 14px; position: relative; text-align: center; font-size: 9px; color: #0d0d10; border-left: 2px solid transparent; padding: 0 0 0 1px; direction: ltr; /* not a lane's name, whose span this would else be styled as */ }
+  #arclog .p.new { border-left-color: var(--fg); }
+  #arclog .p i { position: absolute; inset: 0 0 0 3px; z-index: -1; border-radius: 2px; border: 1px solid var(--line); }
+  #arclog .p.fill i { box-shadow: inset 0 -3px 0 var(--fg); }
+  #arclog .p.break { color: var(--mut); } /* the slot's number is drawn in the mark, dark on the others */
+  #arclog .p.edge { font-weight: 700; }
+  /* the pattern now playing: its mark is drawn as the pattern starts, and ringed until the next takes its place */
+  #arclog .p.now i { outline: 1px solid var(--fg); outline-offset: -1px; /* over its border: the row clips what is outside it */ animation: arcnow .7s ease-in-out infinite alternate; }
+  @keyframes arcnow { to { outline-color: transparent; } }
+  @media (prefers-reduced-motion: reduce) { #arclog .p.now i { animation: none; } } /* ringed, and still */
+  /* a pattern played with the arc off: an empty dashed box, so the row goes on and shows where the arc was out */
+  #arclog .p.off { color: var(--mut); } #arclog .p.off i { background: none; border: 1px dashed var(--mut); opacity: .55; }
+  #arclog { isolation: isolate; } /* the marks' own stacking, for the number over its block */
+  #arclog .build i { background: var(--build); } #arclog .hold i { background: var(--hold); } #arclog .thin i { background: var(--thin); }
+  #arclog .break i { background: var(--break); } #arclog .return i { background: var(--return); }
+  #arcstrip .build i, #arcstrip .k.build::before { background: var(--build); } #arcstrip .hold i, #arcstrip .k.hold::before { background: var(--hold); }
+  #arcstrip .thin i, #arcstrip .k.thin::before { background: var(--thin); } #arcstrip .break i, #arcstrip .k.break::before { background: var(--break); }
+  #arcstrip .return i, #arcstrip .k.return::before { background: var(--return); }
+  #arckey { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  #arckey .k::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; border: 1px solid var(--line); vertical-align: -1px; }
   kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); }
-  @media (max-width: 899px) { header { display: contents; } main { display: flex; flex-direction: column; } section { order: 5; } }
+  @media (max-width: 899px) { header { display: contents; } main { display: flex; flex-direction: column; } section { order: 5; }
+    /* the ghost is drawn from 900px up, so under it this button would switch nothing */
+    #nextbtn, #helpnext { display: none; } } /* and the help's line about it */
   /* a phone held upright: the controls in as few rows as they fit, so the grid starts higher up the screen */
   @media (max-width: 600px) {
     /* the title and the status share a line: the status is drawn over the title's line, its first
@@ -272,8 +415,10 @@
     h1 { margin: 0 0 -17px; font-size: 12px; line-height: 17px; align-self: flex-start; }
     #status { min-height: 17px; margin: 0 0 8px; font-size: 12px; line-height: 17px; text-align: right; }
     #status::before { content: ""; float: left; width: 14.5em; height: 17px; } /* the title's width and a gap */
-    /* tempo beside play, in what the buttons leave */
+    /* the tempo after the seed, in what the seed and its steps leave: 92px of slider at 390 wide and 76px at 360, as measured 2026-12-07 */
     label.tempo { min-width: 0; } label.tempo input { min-width: 0; }
+    label.tempo .word { display: none; } /* the slider needs the room; its number and the manual button say what it is */
+    .pair .bar { gap: 4px; } /* the view's buttons on one line, down to 360 wide; narrower, they wrap */
     /* the groups' headings go: they cost a wrap each, and the buttons say what they are */
     #pattern > .lab, #backing > .lab, .pair .lab, .pick.mood .lab { display: none; }
     .pick.slots { margin-left: 0; }
@@ -281,20 +426,22 @@
     #backing { display: contents; }
     .backrow { gap: 6px 12px; }
     label.tension, label.listen { margin-left: 0; flex: 1 1 40%; min-width: 0; }
-    label.tension:not(.feel) { flex-basis: 60%; } label.listen { flex-basis: 50%; } label.tension.feel { flex-basis: 30%; }
+    label.tension:not(.feel) { flex-basis: 45%; } label.listen { flex-basis: 50%; } label.tension.feel { flex-basis: 45%; } /* tension and feel share a row evenly, now the backing's switch is not on it */
+    #pattern .away { margin-left: 0; } /* on a row of their own here, at its start as every row is */
     label.tension input, label.listen input { flex: 1; width: auto; min-width: 0; }
     /* each readout keeps the width of its longest text ("100%", "-12 dB · game", "100% · mood's"):
        one that changed width would move the slider under the finger */
     label.tension span { min-width: 4ch; } label.listen span, label.busy span { min-width: 13ch; white-space: nowrap; }
-    /* the voices: lead and bass on one row, the drums and their busy on the next. The pulse's
-       chip goes: it offers no choice here, and a third on a row cuts the names short. */
-    .picks { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px 12px; }
-    .pick.lead, .pick.bass { grid-column: span 6; } .pick.drums { grid-column: span 5; } label.busy { grid-column: span 7; } /* the busy's slider needs the wider share */
-    .picks .pick { min-width: 0; } .picks .pickbtn { flex: 1; width: auto; min-width: 0; }
-    .pick.pulse { display: none; }
-    label.busy { min-width: 0; } label.busy input { flex: 1; width: auto; min-width: 0; }
-    /* the drums are first on their row here and the bass last on its: each drawer opens toward the column */
-    .pick.drums .drawer { left: 0; right: auto; } .pick.bass .drawer { left: auto; right: 0; }
+    /* a lane's bar: the voice and the switch share its first row, the voice taking what the switch
+       leaves; the octave or the busy's slider goes under them. The switch's heading goes, as the
+       groups' do: at the end of the row above its switch it headed nothing. */
+    .lanebar { gap: 6px 10px; } .lanebar .pick { flex: 1 1 4.5em; min-width: 0; } /* small enough to share the row at 360 wide */ .lanebar .pickbtn { flex: 1; width: auto; min-width: 0; }
+    .lanebar > .lab { display: none; } .lanebar .seg { flex: none; }
+    .lanebar .seg button, .lanebar .dice { padding-left: 7px; padding-right: 7px; } /* room for the lane's random on that row */
+    /* a drawer hangs from its voice, 32px into the column: no wider than what is left of the screen */
+    .lanebar .drawer { max-width: min(440px, calc(100vw - 80px)); }
+    .lanebar .pick.pulse { display: none; } /* it offers no choice */
+    label.busy { flex: 1 1 100%; min-width: 0; } label.busy input { flex: 1; width: auto; min-width: 0; }
     /* the chain's chip sits mid-row, where its drawer fits from neither edge: it hangs from the pattern's rows instead */
     #pattern { position: relative; } .pick.chain { position: static; }
   }
@@ -305,20 +452,23 @@
      stretched), and a row's height from what is left of its height: 17
      rows of notes and three drum rows (--rows and --drows: fewer while a
      lane is folded away), under --other, the body's padding,
-     the header (three rows: transport, mood and pattern, voices) and the four lane
-     headers (about 322px as measured 2026-11-24, 48px more while the MIX
-     strip shows, 44px while the ECHO strip does, 72px with both). A note cell is never taller than it is wide. Drum cells
+     the header (transport, mood and pattern, backing), the four lane headers and
+     the four lanes' bars (49px more than before the bars, as measured 2026-12-06: they
+     took the voices' row and the grid's out of the header; before that about 322px as measured 2026-11-24, 48px more while the MIX
+     strip shows, 44px while the ECHO strip does, 72px with both; --bedh more for the bed's name and strips). A note cell is never taller than it is wide. Drum cells
      are half a step wide and as tall, square, up to 32px: wider lanes are
      what give them room. */
   @media (min-width: 900px) {
-    :root { --other: 355px; /* 33px of it the backing row */
+    :root { --other: 457px; /* 33px of it the backing row, 20px the arc's name and the air under it */
+            --bedh: 93px; /* the bed's name, 12px and 2px under it, its bar, 24px and 5px under it, and its strips: four of 8px, 2px between, 12px under; 24px while they are folded away, the name and the 12px */
             /* --cell16 is a cell with the grid's 16 steps filling the column. The column keeps
                that width whatever is shown in it: with the ghost on, its four steps and their
                12px gap go inside, and every cell narrows to make the room. */
             --cell16: clamp(22px, calc((100vw - 64px - 32px - 18px) / 16), 56px);
             --cell: var(--cell16);
             --drow: min(calc(var(--cell) / 2), 32px);
-            --row: clamp(20px, min(calc((100dvh - var(--other) - var(--drows, 3) * var(--drow)) / var(--rows, 17)), var(--cell)), 44px); }
+            --row: clamp(20px, min(calc((100dvh - var(--other) - var(--bedh) - var(--drows, 3) * var(--drow)) / var(--rows, 17)), var(--cell)), 44px); }
+    :root.bedshut { --bedh: 24px; }
     body { padding: 0 32px 32px; }
     main { max-width: none; }
     /* the bar's background runs edge to edge; its contents line up with the grid's column under it */
@@ -327,14 +477,20 @@
              padding: 16px max(32px, calc((100% + 64px - var(--col)) / 2)) 0;
              display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; border-bottom: 1px solid var(--line); }
     header h1, header .bar, header #status { margin: 0; }
-    header h1 { flex: none; margin-right: 16px; }
-    header #transport { flex: none; flex-wrap: nowrap; margin-bottom: 10px; }
-    header h1, header #status { margin-bottom: 10px; }
-    header #status { order: 3; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* the title at the left; at the right what leaves the page, and the help. The transport ends
+       the pattern's row, beside the lanes it plays, what the page says of itself before it: the
+       status takes the room the row has left, its text against play, so the buttons hold still
+       as it changes length and a long one is cut short. The script moves the four here from
+       where the markup, and a phone, has them. */
+    header h1 { flex: none; margin: 0 auto 10px 0; }
+    header > .away, header > #helpbtn { margin: 0 0 10px; }
+    #pattern #status { flex: 1; min-width: 0; margin: 0; min-height: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #pattern #transport { flex: none; flex-wrap: nowrap; margin: 0; }
+    .patrow, .patrow #pattern { min-width: 0; } /* or a long status would widen the row, not be cut */
     header .toolbar { order: 5; flex-basis: 100%; }
-    header .picks { order: 6; flex-basis: 100%; }
-    /* the switches ride the transport's row, at its right end; the toolbar under it is then one row in the column */
-    header > .pair { order: 4; margin-bottom: 10px; gap: 18px; }
+    /* the view's switches head the lanes, a row of their own under the header's line: --other counts its 33px */
+    section > .pair { margin: 0 0 10px 32px; gap: 18px; } /* 32px: from the cells' left edge, past the lanes' names */
+    section > .pair .bar { margin: 0; }
     label.tempo { flex: none; width: auto; min-width: 0; }
     label.tempo input { flex: none; width: 96px; }
     section { width: max-content; margin: 0 auto; }
@@ -343,15 +499,15 @@
     .drums .c, .drums .lbl { height: var(--drow); }
     .drums .lbl { font-size: 10px; } /* the other labels' 12px does not fit a half row at the smallest cell */
     .lbl { font-size: 12px; }
-    :root.mix { --other: 403px; }
-    :root.echo { --other: 399px; } /* the ECHO strip, and the air over it */
-    :root.mix.echo { --other: 427px; }
+    :root.mix { --other: 505px; }
+    :root.echo { --other: 501px; } /* the ECHO strip, and the air over it */
+    :root.mix.echo { --other: 529px; }
     /* the EDN box and the help float over the top of the grid rather than
        opening under it, off the bottom of a grid that fits the window; the
        cells the EDN covers are the ones its text spells out. Esc or the
        box's button closes it, and one opens in place of the other. */
     section { position: relative; }
-    :root.edn #ednsec, :root.help #helpsec { position: absolute; top: 0; left: 32px; right: 0; z-index: 2; margin: 0; max-width: none;
+    :root.edn #ednsec, :root.help #helpsec { position: absolute; top: 33px; /* under the view's switches, one of which closes the EDN */ left: 32px; right: 0; z-index: 2; margin: 0; max-width: none;
                         padding: 14px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
                         box-shadow: 0 14px 40px #000c; }
   }
@@ -363,7 +519,7 @@
       :root { --cell16: clamp(22px, round(down, calc((100vw - 64px - 32px - 18px) / 16), 2px), 56px);
               --cell: var(--cell16);
               --drow: min(round(down, calc(var(--cell) / 2), 1px), 32px);
-              --row: clamp(20px, round(down, min(calc((100dvh - var(--other) - var(--drows, 3) * var(--drow)) / var(--rows, 17)), var(--cell)), 1px), 44px); }
+              --row: clamp(20px, round(down, min(calc((100dvh - var(--other) - var(--bedh) - var(--drows, 3) * var(--drow)) / var(--rows, 17)), var(--cell)), 1px), 44px); }
     }
   }
 </style>
@@ -376,71 +532,122 @@
   <div class="bar" id="transport">
     <button id="play" disabled>loading…</button>
     <button id="restart" title="restart: back to the first step (r); the pattern starts over, or will when you press play" aria-label="restart">&#9198;&#xFE0E;</button>
-    <label class="tempo">tempo <input id="bpm" type="range" min="60" max="160" step="1" value="110"><span id="bpmv">110</span></label>
+    <!-- the help with the transport, at the page's top right: it is about the page, not a view of the lanes -->
+    <button class="bed" id="helpbtn" title="how it works, over the grid (the ? key opens and closes it, Esc closes it)" aria-label="how it works">?</button>
   </div>
-  <!-- the mood and its backing, and the pattern's own controls -->
-  <div class="toolbar">
+  <!-- the mood and its seed -->
+  <div class="toolbar moodrow">
   <div class="pick mood"><span class="lab">mood</span><button class="pickbtn" title="the mood: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="moods"></div></div>
-  <label class="seed" title="the seed: each gives its own pattern, and may move the key. Type one to go to it.">seed
-      <input id="seed" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1"></label>
-  <div class="bar" id="pattern"><span class="lab">pattern</span>
-    <button id="dice" title="fill the grid with a new random pattern; it takes the next seed, so the key may move">&#8635; random</button>
-    <button id="clear" title="empty the grid">clear</button>
-    <button id="undo" disabled title="undo the last change (⌘Z or ctrl-Z)">&#8630; undo</button>
-    <button id="share" title="copy a link that opens this pattern">copy link</button>
-    <button id="tostudio" hidden title="open this pattern in the studio, in a new tab: one grid of a theme, or the chain's grids while a chain is on, over this mood, seed, tension and bed. The studio plays it in the mood's own voices and tempo; the lead and bass voices, tempo and busy here stay here.">studio &#8599;</button>
-    <div class="pick slots"><button class="pickbtn" title="eight slots kept in this browser: picking one loads it, and every change saves to the one picked">slot 1</button><div class="bar drawer slotchips" id="slots"></div></div>
-    <div class="pick chain"><button class="pickbtn" title="chain: play slots 1 to the number picked, one after another and round again, in place of the one slot. Empty slots are skipped, and a slot picked from past the chain's end plays alone. Every slot plays in the mood, voices, tempo and seed on screen; the notes, drums and bed are its own. The grid stays on the slot picked, and shows the playhead while that slot is the one playing.">chain off</button><div class="bar drawer" id="chain"></div></div>
-    <button class="bed" id="follow" hidden title="follow: the grid shows whichever slot of the chain is playing, and moves on with it. Off, it stays on the slot picked. Picking a slot turns it off. It waits a couple of seconds after an edit (dashed) before moving on.">follow</button>
-    <button id="mutate" hidden title="a variation of this pattern, computed by lg code">mutate (lg)</button>
+  <label class="seed" title="the seed, the engine's own dice: it picks the key, the bed's patterns and what a generated lane plays. Written notes stay as they are (but the mood's own groove, until drums are chosen, is drawn from it). Type one to go to it.">seed
+      <input id="seed" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1">
+      <button id="unseed" type="button" aria-label="the seed before" title="the seed before this one">&minus;</button>
+      <button id="reseed" type="button" title="the next seed: another key, bed and generated lines; written notes stay, but for the mood's own groove">+</button></label>
+  <!-- the tempo with the mood, whose own it is while manual is off -->
+  <label class="tempo"><span class="word">tempo</span> <input id="bpm" type="range" min="40" max="200" step="1" value="110"><span id="bpmv">110</span>
+      <button class="bed" id="moodtempo" type="button" aria-pressed="true" aria-label="manual tempo" title="manual: the tempo is the slider's. Off, it is the tempo as a game hears it, the mood's own, quickening with tension; the slider shows it, and starts from there when this is turned on again">manual</button></label>
   </div>
-  </div>
-  <!-- the backing: the bed and what colours it, a row of its own -->
+  <!-- what colours every grid, as the mood's row does: tension and feel. The backing's own switch is
+       with the pattern, whose it is: each slot of a chain keeps its own -->
   <div class="toolbar backrow">
-  <div class="bar" id="backing"><span class="lab">backing</span>
-    <button class="bed" id="bed" title="the generator's drone, pad and air, playing under the notes; saved in the link">bed</button>
-    <label class="tension" title="the game's tension: fills, the mood's busy and the bed's colour follow it; the grid's drum level and tempo stay as they are">tension <input id="tension" type="range" min="0" max="100" step="5" value="0"><span id="tensionv">0%</span></label>
+  <div class="bar" id="backing">
+    <label class="tension" title="the game's tension: fills, the mood's busy and the bed's colour follow it; the grid's drum level stays as it is, and its tempo too unless the tempo is the mood's">tension <input id="tension" type="range" min="0" max="100" step="5" value="0"><span id="tensionv">0%</span></label>
     <label class="tension feel" title="feel: how unevenly the lead and bass are struck. At 0 every note is alike; raised, strong beats are louder, a harder note is brighter and rings longer, each note differs a little in tone and tuning, and each starts a little after its step, by an amount that wanders.">feel <input id="feel" type="range" min="0" max="100" step="5" value="0"><span id="feelv">0%</span></label></div>
   <label class="listen" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">vol <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
     <datalist id="listenmarks"><option value="-12"></option></datalist>
   </div>
-  <!-- each lane's voice: a chip in the lane's colour that drops its choices over the page; a row of their own, to wrap as they need -->
-  <div class="picks">
-    <div class="pick lead"><span class="lab">lead</span><button class="pickbtn" title="the lead's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="voices"></div></div>
-    <div class="pick bass"><span class="lab">bass</span><button class="pickbtn" title="the bass's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="basses"></div></div>
-    <div class="pick pulse"><span class="lab">pulse</span><button class="pickbtn fixed" disabled title="the pulse plays the mood's own pulse sound; there is no choice of it here">mood's</button></div>
-    <div class="pick drums"><span class="lab">drums</span><button class="pickbtn" title="a groove from the library on the drum lanes, in the mood's kit: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="drumsec"></div></div>
-    <label class="busy" title="the chance each dashed drum step plays, each time it comes round; the mood's own unless moved (double-click goes back to it)">busy
-      <input id="busy" type="range" min="0" max="100" step="5"><span id="busyv"></span></label>
+  <!-- the pattern's own controls, under the backing: the mood, its seed and what colours it are the
+       setting, read first; these act on what is written in it -->
+  <div class="toolbar patrow">
+  <div class="bar" id="pattern"><span class="lab">pattern</span>
+    <button id="dice" title="write a new random pattern on every written lane; the seed, and so the key, stay">&#8635; random</button>
+    <button id="clear" title="empty the grid">clear</button>
+    <button id="undo" disabled title="undo the last change (⌘Z or ctrl-Z)">&#8630; undo</button>
+    <div class="pick slots"><button class="pickbtn" title="eight slots kept in this browser: picking one loads it, and every change saves to the one picked">slot 1</button><div class="bar drawer slotchips" id="slots"></div></div>
+    <div class="pick chain"><button class="pickbtn" title="chain: play slots 1 to the number picked, one after another and round again, in place of the one slot. Empty slots are skipped, and a slot picked from past the chain's end plays alone. Every slot plays in the mood, voices, tempo and seed on screen; the notes, drums and bed are its own. The grid stays on the slot picked, and shows the playhead while that slot is the one playing.">chain off</button><div class="bar drawer" id="chain"></div></div>
+    <button class="bed" id="follow" hidden title="follow: the grid shows whichever slot of the chain is playing, and moves on with it. Off, it stays on the slot picked. Picking a slot turns it off. It waits a couple of seconds after an edit (dashed) before moving on.">follow</button>
+    <button id="mutate" hidden title="a variation of this pattern, computed by lg code">mutate (lg)</button>
+    <!-- what leaves the page, apart at the row's end -->
+    <span class="away">
+    <button id="share" title="copy a link that opens this pattern">copy link</button>
+    <button id="tostudio" hidden title="open this pattern in the studio, in a new tab: one grid of a theme, or the chain's grids while a chain is on, over this mood, seed, tension and bed. The studio plays it in the mood's own voices and tempo; the lead and bass voices, tempo and busy here stay here.">studio &#8599;</button>
+    </span>
+  </div>
   </div>
   <!-- what is drawn above the notes -->
+ </header>
+ <section>
+  <div id="slotstrip" aria-hidden="true"><span></span></div>
+  <!-- what is shown of the lanes, over them and under the header's line: not a setting of the music, as the header's are -->
   <div class="pair">
     <div class="bar"><span class="lab">view</span>
       <button class="bed" id="mixbtn" title="show a strip of all four lanes over one another, their colours added; not saved in the link">mix</button>
       <button class="bed" id="echobtn" title="show a strip of the echo: what the shared delay returns, every lane's at once; not saved in the link">echo</button>
       <button class="bed" id="nextbtn" title="show, to the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or in a chain the next slot's. To look at: it is not edited there.">next</button>
       <button class="bed" id="ednbtn" title="show the pattern and the settings as EDN over the grid (Esc closes it); not saved in the link">edn</button>
-      <button class="bed" id="helpbtn" title="how it works, over the grid (Esc closes it)" aria-label="how it works">?</button></div>
+    </div>
   </div>
- </header>
- <section>
 
+  <!-- the arc under a name of its own, as the bed is: it is a part of the music, not a view of the lanes -->
+  <div class="lane" id="archead"><span id="arcbtn" role="button" tabindex="0" aria-expanded="false" title="the arc: open or close its panel, where its mode and dials are. Its sections as they play stay beside the name">ARC</span><div id="arcline"><em id="arcsay"></em><div id="arclog"></div></div></div>
+  <div id="arcstrip" hidden>
+    <div id="arcdials">
+      <span class="seg" id="arcmode" style="--lane: var(--fg)" title="spike: the bed's phrase arc and motif memory, in the mood's temperament. phrasing: sections that build, thin, break and return. memory: lines that come back, and change. both: the two together. Heard on the bed under the grid. Kept in this browser, not in the link"><button data-arc="">off</button><button data-arc="phrasing">phrasing</button><button data-arc="memory">memory</button><button data-arc="both">both</button></span>
+      <button id="dial-reset" title="put every dial back to the mood's own value">mood's own</button>
+    </div>
+    <!-- each mode's own controls together, and dim while the mode is not on: what a dial is for is read off where it sits -->
+    <div class="arcgroup" data-for="phrasing"><span class="lab">phrasing</span>
+      <button class="bed" id="arclanesbtn" title="let the arc's sections level this grid's own lanes, not only the bed: a lane comes down with its layer when a section drops it (a break can take your lead out) and the lead takes the section's lift. Heard with phrasing. Off, every lane plays at its own level. This grid's :arc, saved in the link.">arc on lanes</button>
+      <label id="arcdepthbox" title="spike: how much of the arc's sections is heard. At 0 every section plays as a hold; at 100 they play in full. Not saved in the link.">depth <input type="range" id="arcdepth" min="0" max="100" step="5" value="100"> <span id="arcdepthv">100</span></label>
+      <label title="phrasing: the chance a phrase drops to its anchor layers for a pattern or two before it returns">breaks <input type="range" id="dial-breaks" min="0" max="100" step="5"> <span></span></label>
+      <label title="phrasing: a phrase's longest length, in patterns. Takes effect from the next phrase.">phrase <input type="range" id="dial-phrase" min="4" max="32" step="1"> <span></span></label>
+    </div>
+    <div class="arcgroup" data-for="memory"><span class="lab">memory</span>
+      <button class="bed" id="variesbtn" title="let memory vary the lead written here: from pass to pass it changes by a note or two, and comes back as written when a phrase returns. The grid itself never changes. Heard with memory. This grid's :varies, saved in the link.">memory on lead</button>
+      <label title="memory: how often a line changes at a phrase boundary. At 0 the first lines repeat forever; tension raises it.">restless <input type="range" id="dial-restless" min="0" max="100" step="5"> <span></span></label>
+      <label title="memory: the share of a line's changes that redraw it whole; the rest change one thing (move, add or drop a note, turn the line). At 0 a line only ever changes a little.">leap <input type="range" id="dial-leap" min="0" max="100" step="5"> <span></span></label>
+      <label title="memory: how much a return's lines may change. At 0 a return brings the phrase's opening lines back exactly.">drift <input type="range" id="dial-drift" min="0" max="100" step="5"> <span></span></label>
+      <label title="memory: the chance a new phrase brings a new chord cycle; tension raises it">churn <input type="range" id="dial-churn" min="0" max="100" step="5"> <span></span></label>
+    </div>
+    <div id="arcnow"></div>
+    <div id="arckey"><span class="k build">build</span><span class="k hold">hold</span><span class="k thin">thin</span><span class="k break">break</span><span class="k return">return</span>
+      <span class="note">one mark per pattern, newest at the right: the arc's section, a bar where a phrase began, and in it the slot that played</span></div>
+  </div>
+  <div id="bedgroup">
+  <div class="lane" id="bedhead"><span>BED</span><canvas class="strip back idle" id="bedsum" title="the bed's four layers on one strip, while its own are folded away"></canvas></div>
+  <!-- the bed's own switch under its name, as a lane's controls are under the lane's -->
+  <div id="bedbar"><span class="seg" style="--lane: var(--back)" title="the backing under the notes. bed backing: the generator's drone, pad and air. no backing: the grid's lanes alone. This grid's own: each slot of a chain keeps its. Saved in the link"><button id="bed">bed backing</button><button id="nobed">no backing</button></span></div>
+  <div id="bedlanes" title="the bed's layers as they play: the arc takes them out and brings them back. The fifth, pad and air turn from purple to pink as tension rises. A thin pale line is a change you made landing; a block at the start of a pass, the chord moving">
+    <div class="lane"><span>DRONE</span><canvas class="strip back idle" data-bed="drone"></canvas></div>
+    <div class="lane"><span>FIFTH</span><canvas class="strip back idle" data-bed="fifth"></canvas></div>
+    <div class="lane"><span>PAD</span><canvas class="strip back idle" data-bed="pad"></canvas></div>
+    <div class="lane"><span>AIR</span><canvas class="strip back idle" data-bed="air"></canvas></div>
+  </div>
+  </div>
   <div class="lane" id="mixlane"><span>MIX</span><canvas class="strip mix idle" id="mixstrip"></canvas></div>
   <div class="lane" id="echolane"><span>ECHO</span><canvas class="strip echo idle" id="echostrip"></canvas></div>
   <div class="lanegroup">
     <div class="lane of-lead"><span>LEAD</span><canvas class="strip idle" data-lane="lead"></canvas></div>
+    <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
+    <div class="lanebar" style="--lane: var(--lead)"><div class="pick lead"><button class="pickbtn" title="the lead's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="voices"></div></div><span class="lab">play</span><span class="seg" data-gen="lead" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them. This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><button class="dice" data-dice="lead" title="write a new random pattern on this lane; the seed stays">&#8635;</button><span class="gens" title="the lead an octave down or up, for this grid alone; this grid's :octave, saved in the link"><span class="lab">octave</span><button class="bed" id="octdown">-1</button><button class="bed" id="octup">+1</button></span></div>
     <div class="grid lead" id="lead"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-bass"><span>BASS</span><canvas class="strip idle" data-lane="bass"></canvas></div>
+    <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
+    <div class="lanebar" style="--lane: var(--bass)"><div class="pick bass"><button class="pickbtn" title="the bass's voice: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="basses"></div></div><span class="lab">play</span><span class="seg" data-gen="bass" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (the generator has no bass of its own, so generated the bass only rests). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><button class="dice" data-dice="bass" title="write a new random pattern on this lane; the seed stays">&#8635;</button></div>
     <div class="grid bass" id="bass"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-pulse"><span>PULSE</span><canvas class="strip idle" data-lane="pulse"></canvas></div>
+    <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
+    <div class="lanebar" style="--lane: var(--pulse)"><div class="pick pulse"><button class="pickbtn fixed" disabled title="the pulse plays the mood's own pulse sound; there is no choice of it here">mood's</button></div><span class="lab">play</span><span class="seg" data-gen="pulse" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (its pulse follows tension, and is silent at none). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><button class="dice" data-dice="pulse" title="write a new random pattern on this lane; the seed stays">&#8635;</button></div>
     <div class="grid pulse" id="pulse"></div>
   </div>
   <div class="lanegroup">
     <div class="lane of-drums"><span>DRUMS</span><canvas class="strip idle" data-lane="drums"></canvas></div>
+    <!-- the lane's own controls, between its name and its cells: its voice, who plays it, and what else is the lane's alone -->
+    <div class="lanebar" style="--lane: var(--drum)"><div class="pick drums"><button class="pickbtn" title="a groove from the library on the drum lanes, in the mood's kit: choose it from the list this opens (arrows step through it)"></button><div class="bar drawer" id="drumsec"></div></div><span class="lab">play</span><span class="seg" data-gen="drums" title="who plays this lane. written: its cells. generated: the generator plays the layer in their place, the cells' own notes rest as dim outlines, and what it plays is lit on them (the mood's own groove, which may be empty at rest). This grid's :generated, saved in the link"><button data-who="written">written</button><button data-who="generated">generated</button></span><button class="dice" data-dice="drums" title="write a new random pattern on this lane; the seed stays">&#8635;</button><label class="busy" title="the chance each dashed drum step plays, each time it comes round; the mood's own unless moved (double-click goes back to it)">busy
+      <input id="busy" type="range" min="0" max="100" step="5"><span id="busyv"></span></label></div>
     <div class="grid drums" id="drums"></div>
   </div>
 
@@ -448,26 +655,32 @@
     <div><h3>editing</h3><ul>
       <li>Tap a cell to place a note, tap it again to clear; drag to paint. One note per step in each lane.</li>
       <li>Rows are scale degrees, so the pattern stays in key when the mood changes.</li>
-      <li>Drum cells are sixteenths: a tap cycles hit, accent, ghost, chance, rest.</li>
-      <li>Beside the bed, <b>tension</b> is the game's: as it rises, dotted fills come more often, the mood's busy rises, and the bed tightens. The grid's drums keep their level, and the tempo stays the slider's.</li>
+      <li><b>&#8635; random</b> writes a new pattern on every written lane, and the &#8635; in a lane's bar on that lane alone. The <b>seed</b> is something else: the engine's own dice, which picks the key, the bed's patterns and what a generated lane plays, and leaves written notes as they are (the mood's own groove, until you choose drums, is the mood's and follows it).</li>
+      <li><span class="n drums">DRUMS</span> cells are sixteenths: a tap cycles hit, accent, ghost, chance, rest.</li>
+      <li><b>Tension</b> is the game's: as it rises, dotted fills come more often, the mood's busy rises, and the bed tightens. The grid's drums keep their level, and the tempo stays the slider's while <b>manual</b> beside it is on: off, the tempo is the mood's own and quickens with tension, as in a game.</li>
       <li>A dashed drum cell is a chance step: each time round it plays, softly, at the <b>busy</b> chance, or rests. A drum cell that plays flashes and fades, so a chance step that played fills in for a moment. Dotted is a fill. Most moods' own busy is 0%.</li>
       <li>Click a drum lane's name to make it loop at its own length (&#x21bb;3 loops every 3 sixteenths). The loop runs on across patterns, so each pass starts it somewhere else: ticks mark where its figure starts again, and 2/3 counts the passes until it lines up with the pattern again. A tap in a looping lane edits the figure, every repeat at once; <b>grid</b> puts it back in step with the pattern, as it is playing.</li>
       <li><kbd>alt</kbd>- or <kbd>shift</kbd>-click a cell to hear it without placing it.</li></ul></div>
     <div><h3>playing</h3><ul>
-      <li><kbd>space</kbd> plays and stops; <kbd>r</kbd> goes back to the first step.</li>
+      <li><kbd>space</kbd> plays and stops; <kbd>r</kbd> goes back to the first step; <kbd>?</kbd> opens and closes this help.</li>
       <li>Edits are heard the next time the playhead passes them.</li>
       <li><b>slot</b> keeps eight patterns in this browser. <b>chain</b> plays slots 1 to the number picked one after another, round and round, in the settings on screen, which every slot of the chain then keeps; a slot past the chain's end plays alone, and an edit is heard the next time round without the chain starting over. With <b>follow</b> on the grid shows whichever slot is playing, waiting a moment after an edit; picking a slot turns it off, and the grid stays there. Each slot has its own undo. With <b>edn</b> open the chain shows as a theme. In a chain, <b>copy link</b> copies a link to the whole chain; opening one puts its patterns in slots 1 on, asking first if that would replace any.</li>
-      <li><b>next</b> shows, dimmed at the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or the next slot's in a chain, with the slot's number over them. It is not edited there.</li>
-      <li>A pick in the header opens its choices; <kbd>&larr;</kbd> <kbd>&rarr;</kbd> step through them while it is open, and <kbd>esc</kbd> closes it.</li>
-      <li>A bass voice plays at the level of the pluck it replaces.</li>
+      <li id="helpnext"><b>next</b> shows, dimmed at the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or the next slot's in a chain, with the slot's number over them. It is not edited there.</li>
+      <li>A pick (the mood, a voice, the slot, the chain) opens its choices; <kbd>&larr;</kbd> <kbd>&rarr;</kbd> step through them while it is open, and <kbd>esc</kbd> closes it.</li>
+      <li>A <span class="n bass">BASS</span> voice plays at the level of the pluck it replaces.</li>
       <li>Every note echoes 3 steps later, and again every 3, each fainter: an echo can sound like a note of its own.</li>
-      <li>With <b>bed</b> on, the mood's drone, fifth and pad play under the grid, and their chord moves each pass (tonic, then VI or iv) while the grid's rows stay on the key's root, so one loop can sound different from pass to pass.</li></ul></div>
+      <li><span class="n bed">BED</span>: with <b>bed backing</b> on, the mood's drone, fifth and pad play under the grid, and their chord moves each pass (tonic, then VI or iv) while the grid's rows stay on the key's root, so one loop can sound different from pass to pass. Its strips show what changes it: the fifth, the pad and the air, which tension reaches, are drawn <span class="n bed">purple</span> at rest through to <span class="n tense">pink</span> at tension's most; a thin pale line where a change of yours lands (the mood, the seed, the tempo, tension, the backing, the arc) on the layers it reaches, and a pale block at the start of a pass where the chord has moved.</li>
+      <li><span class="n arc">ARC</span> is the bed's phrasing (sections that build, thin, break and return) and memory (lines that come back, and change): off until a mode is picked in its panel, which its name opens. There, <b>arc on lanes</b> lets its sections level this grid's lanes and <b>memory on lead</b> lets memory vary the lead; both are the grid's own, shown in its EDN and kept by each slot of a chain. The modes and dials are kept in this browser.</li>
+      <li>Each lane has a bar of its own controls over its cells: its voice, and who plays it. <b>generated</b> in place of <b>written</b>: the lane's layer goes to the generator for this grid, its own notes turn to dim outlines and rest, and the mood's own lead, pulse or drums play there, lit on the cells as they sound, with the pass before left dimmer beside them (it has no bass, so a generated bass only rests; a bar along the top or bottom of a lit cell says the note was octaves above or below its row). <b>octave</b> moves this grid's <span class="n lead">LEAD</span> an octave down or up. Who plays a lane and the octave are the grid's own, so they show in its EDN and each slot of a chain keeps its own; a voice is every slot's.</li></ul></div>
     <div><h3>seeing</h3><ul>
-      <li>A lane's name (LEAD, BASS, …) folds its cells away and opens them again; its strip stays, and the lanes left open grow into the room.</li>
+      <li>A lane's name (<span class="n lead">LEAD</span>, <span class="n bass">BASS</span>, <span class="n pulse">PULSE</span>, <span class="n drums">DRUMS</span>) folds its cells away and opens them again; its strip stays, and the lanes left open grow into the room. <span class="n bed">BED</span> and <span class="n arc">ARC</span> fold the same way: folded, the bed's four layers show on one strip.</li>
+      <li><span class="n arc">ARC</span>'s row has a mark for each pattern, the newest at the right: coloured by the arc's section, an empty dashed box where the arc was off, and ringed while it plays. The colours are named in its panel.</li>
       <li>Each lane's strip follows the playhead: ticks are note starts, over the lane's level before the echo; the last pass stays dim.</li>
       <li><b>mix</b> shows all four lanes on one strip, their colours added.</li>
       <li><b>echo</b> shows what the echo returns, all lanes' at once, scaled to its loudest, with a tick where each echo arrives: a bump some steps after a hit is that hit coming back.</li>
       <li><b>edn</b> shows the pattern as EDN, a theme's grid, which can be edited or pasted over.</li></ul></div>
+    <div class="resetrow"><button id="reset" title="erase what this page keeps in this browser, and start it as new">reset this page</button>
+      <span>Back to how the page first opens: the eight slots, the chain and what is shown are erased, and cannot be brought back. The listening volume stays.</span></div>
   </footer>
   <div id="ednsec">
     <div class="ednbox"><label class="lab" for="patedn">pattern, as a theme's grid</label>
@@ -496,6 +709,8 @@
   // lane ending in | loops at its own length across patterns: its cells show
   // the loop spelled out over one pattern, and the lane keeps the loop as
   // .loop, which is what the engine gets until a cell is edited.
+  // a grid from the engine leaves out a lane that is empty: whole fills them in
+  const whole = (g) => ({ lead: Array(STEPS).fill(0), bass: Array(STEPS).fill(0), pulse: Array(STEPS).fill(false), drums: [], bed: false, ...g });
   const lanes = (ds) => DRUMS.map((_, d) => {
     const s = (ds && ds[d]) || "";
     if (s.length > 1 && s.endsWith("|")) {
@@ -511,15 +726,28 @@
   let MOODS = LINK_MOODS;
   const VOICES = ["kalimba", "bell", "chime", "pluck", "reed", "clang"];
   const NONE = "none"; // the voice that silences a lane: its notes stay on the grid, unheard
+  // (the drums' none is another thing under the same word: it empties the lanes, see pickGroove)
   const $ = (id) => document.getElementById(id);
   const status = $("status");
 
   // State lives here; the wasm side only hears about changes.
   // bassVoice "" is the mood's own bass; bass is the lane's notes
   // busy: the chance each ? drum step plays, 0..1, or null for the mood's own
-  let st = { bpm: 110, mood: "overworld", voice: "kalimba", bassVoice: "", seed: 1, bed: true, busy: null, tension: 0, feel: 0,
+  let st = { bpm: 110, mood: "overworld", voice: "kalimba", bassVoice: "", seed: 1, bed: true, octave: 0, generated: [], arc: [], varies: [], busy: null, moodTempo: false, tension: 0, feel: 0,
              lead: Array(STEPS).fill(0), bass: Array(STEPS).fill(0), pulse: Array(STEPS).fill(false), drums: lanes() };
   let playing = false, ready = false, linkHasDrums = false;
+  // Spike: the motif spike's arc for the bed, "" (off), "phrasing", "memory" or "both". Not in the link.
+  const ARCS = ["", "phrasing", "memory", "both"], ARCKEY = "undertone-grid-arc";
+  let arc = "", arcDepth = 1;
+  // each dial null for the mood's own value
+  const DIALS = ["restless", "leap", "drift", "churn", "breaks", "phrase"], noDials = () => Object.fromEntries(DIALS.map((k) => [k, null]));
+  let arcDials = noDials();
+  try { Object.assign(arcDials, JSON.parse(localStorage.getItem(ARCKEY + "-dials")) || {}); } catch {}
+  try { const d = parseFloat(localStorage.getItem(ARCKEY + "-depth")); if (d >= 0 && d <= 1) arcDepth = d; } catch {}
+  try { const a = localStorage.getItem(ARCKEY); if (ARCS.includes(a)) arc = a; } catch {}
+  // the arc's panel, open or closed: as it was left, and open the first time for an arc that is on
+  let arcOpen = !!arc;
+  try { const o = localStorage.getItem(ARCKEY + "-open"); if (o != null) arcOpen = o === "1"; } catch {}
   // The chain: slots 1..chain play in order, and 0 plays the picked slot
   // alone, as does picking a slot past the chain's end. chainSlots is the
   // slot each grid last sent came from, empty while no chain plays;
@@ -538,6 +766,7 @@
   // or a link that carries them. Until then a mood change brings its groove.
   let drumsChosen = false;
   // the groove chip that is on: "" is the mood's own, or drums edited since a pick
+  // (or none: with "" here and chosen drums that are empty, paint lights the none chip)
   let groove = "";
 
   // ---- share links: #v1;t=110;m=o;v=kalimba;s=1;bed=1;L=...;B=...;P=hex;D=kick,clap,shaker ----
@@ -557,13 +786,24 @@
   //             the engine is up. In a chain these are the chain's.
   //   lanes     lead, bass, pulse, the three drum strings (null where the
   //             link has none that can be played), the bed, and g and dc.
-  const SETKEYS = ["t", "m", "v", "bv", "s", "bz", "tn", "fl"];
+  // What else a grid says, beside its lanes and the bed: its lead's octave and
+  // three sets of layer names, as undertone/play-theme reads them. generated
+  // is the layers the generator plays past the bed's four, arc the lanes the
+  // arc may level, varies the lanes memory may vary. A link carries them as
+  // oc, gn, ar and vr, and only when they say something, so a link from before
+  // them reads and writes as it did.
+  const LAYERS = ["drone", "fifth", "pad", "lead", "air", "pulse", "drums", "bass"], BED = ["drone", "fifth", "pad", "air"], WRITTEN = ["lead", "bass", "pulse", "drums"];
+  const SETS = { generated: LAYERS, arc: WRITTEN, varies: WRITTEN };
+  const named = (a, among) => among.filter((n) => (a || []).includes(n)); // in one order, so two grids alike spell alike
+  const extras = (l) => ({ octave: l.octave === 1 || l.octave === -1 ? l.octave : 0,
+                           generated: named(l.generated, LAYERS.filter((n) => !l.bed || !BED.includes(n))), arc: named(l.arc, WRITTEN), varies: named(l.varies, WRITTEN) });
+  const SETKEYS = ["t", "m", "v", "bv", "s", "bz", "tm", "tn", "fl"];
   const SLOTS = 8; // the slots kept, and so the most a chain's link is read for
   const pct = (x) => String(Math.round(x * 100));
   const current = () => ({
     settings: { t: String(st.bpm), m: st.mood, v: st.voice, bv: st.bassVoice || null, s: String(st.seed),
-                bz: st.busy == null ? null : pct(st.busy), tn: st.tension ? pct(st.tension) : null, fl: st.feel ? pct(st.feel) : null },
-    lanes: { lead: [...st.lead], bass: [...st.bass], pulse: [...st.pulse], drums: drumStrings(), bed: st.bed, g: groove || null, dc: drumsChosen ? null : "0" },
+                bz: st.busy == null ? null : pct(st.busy), tm: st.moodTempo ? "1" : null, tn: st.tension ? pct(st.tension) : null, fl: st.feel ? pct(st.feel) : null },
+    lanes: { lead: [...st.lead], bass: [...st.bass], pulse: [...st.pulse], drums: drumStrings(), bed: st.bed, ...extras(st), g: groove || null, dc: drumsChosen ? null : "0" },
   });
   // null for what is not a link
   function readLink(h) {
@@ -578,20 +818,21 @@
     const drums = D.length === DRUMS.length && D.every((s) => /^[Xxo.?f]*$|^[Xxo.?f]+\|$/.test(s)) ? D : null;
     const settings = {};
     for (const k of SETKEYS) settings[k] = kv[k] ?? null;
-    return { settings, lanes: { lead: L, bass: B, pulse: [...Array(STEPS)].map((_, i) => !!(p & (1 << i))), drums, bed: kv.bed !== "0", g: kv.g ?? null, dc: kv.dc ?? null } };
+    return { settings, lanes: { lead: L, bass: B, pulse: [...Array(STEPS)].map((_, i) => !!(p & (1 << i))), drums, bed: kv.bed !== "0", ...extras({ bed: kv.bed !== "0", octave: +kv.oc, generated: kv.gn?.split(","), arc: kv.ar?.split(","), varies: kv.vr?.split(",") }), g: kv.g ?? null, dc: kv.dc ?? null } };
   }
   // in one order always, so that two patterns are the same when their links are
   const lanesKV = (l) => ({ bed: +l.bed, L: l.lead.join(""), B: l.bass.join(""), P: l.pulse.reduce((n, on, i) => n | (on ? 1 << i : 0), 0).toString(16),
-                            D: l.drums && l.drums.join(","), g: l.g, dc: l.dc });
+                            D: l.drums && l.drums.join(","), g: l.g, dc: l.dc,
+                            oc: l.octave || null, gn: l.generated?.join(",") || null, ar: l.arc?.join(",") || null, vr: l.varies?.join(",") || null });
   const spell = (kv, keys) => keys.filter((k) => kv[k] != null).map((k) => `${k}=${kv[k]}`).join(";");
   function writeLink({ settings: c, lanes: l }) {
-    return "#v1;" + spell({ ...c, ...lanesKV(l) }, ["t", "m", "v", "bv", "s", "bed", "L", "B", "P", "D", "g", "dc", "bz", "tn", "fl"]);
+    return "#v1;" + spell({ ...c, ...lanesKV(l) }, ["t", "m", "v", "bv", "s", "bed", "L", "B", "P", "D", "g", "dc", "oc", "gn", "ar", "vr", "bz", "tm", "tn", "fl"]);
   }
   // A chain's link: #v1;<the settings>/<a slot's lanes>/<the next slot's>...
   // The settings come once, as they are the chain's, and each / starts a
   // slot's lanes, in the keys a pattern's link gives them. Empty slots are
   // left out, so the link's slots are 1, 2, 3 wherever they came from.
-  const LANEKEYS = ["bed", "L", "B", "P", "D", "g", "dc"];
+  const LANEKEYS = ["bed", "L", "B", "P", "D", "g", "dc", "oc", "gn", "ar", "vr"];
   const writeChain = (c) => "#v1;" + spell(c.settings, SETKEYS) + c.slots.filter(Boolean).map((l) => "/" + spell(lanesKV(l), LANEKEYS)).join("");
   // readChain is the patterns of a chain's link, each under its settings;
   // null for what is not one. A slot that cannot be read is left out.
@@ -608,19 +849,20 @@
   // lanesGrid is a pattern's lanes as the engine takes a grid, for a slot
   // the chain plays without loading it. A link from before links carried
   // drums plays none here: its drums were the mood's, drawn when it was opened.
-  const lanesGrid = (l) => l && { lead: l.lead, bass: l.bass, pulse: l.pulse, drums: l.drums || DRUMS.map(() => ""), bed: l.bed };
+  const lanesGrid = (l) => l && { lead: l.lead, bass: l.bass, pulse: l.pulse, drums: l.drums || DRUMS.map(() => ""), bed: l.bed, ...extras(l) };
   // lanesOnly takes the notes, drums and bed and leaves the settings as they
   // are: in a chain they are the chain's, not each slot's.
   function applyPattern({ settings: kv, lanes: l }, lanesOnly) {
+    clearTraces(); // the generator's marks were another pattern's
     linkHasDrums = !!l.drums;
     drumsChosen = linkHasDrums && l.dc !== "0";
     groove = linkHasDrums && ready && JSON.parse(undertoneGrid.grooves()).includes(l.g) ? l.g : "";
-    st = { ...st, lead: [...l.lead], bass: [...l.bass], pulse: [...l.pulse], drums: lanes(l.drums), bed: l.bed };
+    st = { ...st, lead: [...l.lead], bass: [...l.bass], pulse: [...l.pulse], drums: lanes(l.drums), bed: l.bed, ...extras(l) };
     if (lanesOnly) return;
     st = { ...st,
-           bpm: Math.min(160, Math.max(60, +kv.t || 110)), mood: (kv.m?.length === 1 ? LINK_MOODS.find((m) => m[0] === kv.m) : MOODS.find((m) => m === kv.m)) || "overworld",
+           bpm: Math.min(200, Math.max(40, +kv.t || 110)), /* the slider's range, wide enough for the slowest mood's own tempo */ mood: (kv.m?.length === 1 ? LINK_MOODS.find((m) => m[0] === kv.m) : MOODS.find((m) => m === kv.m)) || "overworld",
            voice: VOICES.includes(kv.v) || kv.v === NONE ? kv.v : "kalimba", bassVoice: (VOICES.includes(kv.bv) && kv.bv !== "pluck") || kv.bv === NONE ? kv.bv : "", seed: Math.min(MAXSEED, Math.max(1, Math.round(+kv.s) || 1)),
-           busy: kv.bz != null && isFinite(+kv.bz) ? Math.min(1, Math.max(0, +kv.bz / 100)) : null,
+           busy: kv.bz != null && isFinite(+kv.bz) ? Math.min(1, Math.max(0, +kv.bz / 100)) : null, moodTempo: kv.tm === "1",
            tension: Math.min(1, Math.max(0, (+kv.tn || 0) / 100)), feel: Math.min(1, Math.max(0, (+kv.fl || 0) / 100)) };
   }
 
@@ -665,7 +907,6 @@
       const c = document.createElement("div"); c.className = "g"; c.dataset.r = r; c.dataset.i = i; g.appendChild(c);
     }
     $(id).appendChild(g);
-    const here = document.createElement("span"); here.className = "here"; here.setAttribute("aria-hidden", "true"); $(id).appendChild(here);
   }
   // A looping lane runs on across patterns, so each pass starts it somewhere
   // else in its loop. patRun is the sixteenth of the run the pattern heard
@@ -696,19 +937,27 @@
     const g = n >= 0 && n !== slot ? lanesGrid(slots[n]?.lanes) : null;
     return g ? { g, n } : { g: liveGrid(), n: slot };
   }
+  // a name that says so when it changes; not the first time, when there was nothing to change from
+  const name = (el, text, ...also) => {
+    if (el.textContent === text) return;
+    const first = !el.textContent; el.textContent = text;
+    if (first) return;
+    for (const e of [el, ...also]) {
+      e.classList.remove("flash"); void e.offsetWidth; e.classList.add("flash");
+      // taken off again: left on something hidden, it would play when that was next shown. After
+      // the longest of the flashes, the strip's 1.2 s, and not by an earlier flash's timer.
+      clearTimeout(e.flashOff); e.flashOff = setTimeout(() => e.classList.remove("flash"), 1400);
+    }
+  };
   function paintGhost() {
-    if (!document.documentElement.classList.contains("next") || !slotsUp) return;
+    if (!slotsUp) return;
+    // the slot on screen, whether or not the ghost shows: its strip, and its own button where there is no strip
+    name($("slotstrip").firstChild, `slot ${slot + 1}`, $("slotstrip"), document.querySelector("section"), document.querySelector(".pick.slots .pickbtn"), ...[...document.querySelectorAll("#slots .chip")].filter((c, i) => i === slot));
+    if (!document.documentElement.classList.contains("next")) return;
     const { g, n } = nextGrid();
-    // not the first time, when there was nothing to change from
-    const name = (el, text, ...also) => {
-      if (el.textContent === text) return;
-      const first = !el.textContent; el.textContent = text;
-      if (!first) for (const e of [el, ...also]) { e.classList.remove("flash"); void e.offsetWidth; e.classList.add("flash"); }
-    };
-    for (const el of document.querySelectorAll(".here")) name(el, `(${slot + 1})`);
     for (const el of document.querySelectorAll(".ghost")) {
       const lane = el.parentElement.id;
-      name(el.querySelector(".tag"), `(${n + 1})`, el);
+      name(el.querySelector(".tag"), `slot ${n + 1}`, el);
       for (const c of el.querySelectorAll(".g")) {
         const r = +c.dataset.r, i = +c.dataset.i;
         let on = false, ch = false;
@@ -750,12 +999,30 @@
     for (const b of document.querySelectorAll("#moods .chip")) b.classList.toggle("on", b.dataset.v === st.mood);
     for (const b of document.querySelectorAll("#voices .chip")) b.classList.toggle("on", b.dataset.v === st.voice);
     for (const b of document.querySelectorAll("#basses .chip")) b.classList.toggle("on", b.dataset.v === st.bassVoice);
-    for (const b of document.querySelectorAll("#drumsec .chip")) b.classList.toggle("on", b.dataset.v === groove);
+    // no drums is what the lanes hold, not a groove of its own: empty by a pick of none, by clear, or by hand
+    // A named groove keeps its name: one made of chance steps may draw no hits at some seed.
+    const picked = drumsChosen && !groove && drumStrings().every((d) => !/[^.|]/.test(d)) ? NONE : groove;
+    for (const b of document.querySelectorAll("#drumsec .chip")) b.classList.toggle("on", b.dataset.v === picked);
     const [mp, lp, bp, dp] = ["mood", "lead", "bass", "drums"].map((k) => document.querySelector(`.pick.${k} .pickbtn`));
-    mp.textContent = st.mood; lp.textContent = st.voice; bp.textContent = st.bassVoice || "pluck"; dp.textContent = groove || "mood's";
+    mp.textContent = st.mood; lp.textContent = st.voice; bp.textContent = st.bassVoice || "pluck"; dp.textContent = picked || "mood's";
     $("lead").classList.toggle("silent", st.voice === NONE); $("bass").classList.toggle("silent", st.bassVoice === NONE);
-    $("bed").classList.toggle("on", st.bed);
-    $("bpm").value = st.bpm; $("bpmv").textContent = st.bpm;
+    // a switch of two named halves, as a lane's written | generated: a lone button lit or unlit did not say what off was
+    for (const [id, on] of [["bed", !!st.bed], ["nobed", !st.bed]]) { $(id).classList.toggle("on", on); $(id).setAttribute("aria-pressed", on); }
+    // !!: a pattern from before the bed was kept has none, and toggle with undefined flips each time
+    // none greys its strips, which stay. Not while a layer of the bed plays without the rest, as a
+    // grid's :generated may have it: that strip is drawing, and is not off.
+    document.documentElement.classList.toggle("bedon", !!st.bed || BED.some((n) => st.generated.includes(n)));
+    for (const g of document.querySelectorAll("[data-gen]")) {
+      const gen = st.generated.includes(g.dataset.gen);
+      g.parentElement.querySelector("[data-dice]").disabled = gen; // nothing written sounds there to draw again
+      $("dice").disabled = ["lead", "bass", "pulse", "drums"].every((n) => st.generated.includes(n)); // nor anywhere
+      for (const b of g.children) { const on = (b.dataset.who === "generated") === gen; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
+      if (!gen) for (const c of $(g.dataset.gen).querySelectorAll(".c.gen, .c.was")) c.classList.remove("gen", "was", "up", "down"); // the lane is its own again
+    }
+    for (const k of WRITTEN) $(k).classList.toggle("given", st.generated.includes(k));
+    $("octdown").classList.toggle("on", st.octave === -1); $("octup").classList.toggle("on", st.octave === 1);
+    $("arclanesbtn").classList.toggle("on", st.arc.length > 0); $("variesbtn").classList.toggle("on", st.varies.includes("lead"));
+    showTempo();
     if (!seedDirty) $("seed").value = st.seed; // not over a seed half typed
     showEDN();
   }
@@ -765,13 +1032,16 @@
   // :grids, so it pastes into a theme or the studio's THEME box as it is. The
   // settings are not part of a grid, and get a map of their own to look at.
   const PAT_HINT = "Edit it, or paste a grid in; the cells follow after a pause.";
+  // a grid's octave and sets, each on a line of its own after nl, and only when it says something
+  const ednExtras = (g, nl) => (g.octave ? `${nl}:octave ${g.octave}` : "") +
+    Object.keys(SETS).map((k) => g[k]?.length ? `${nl}:${k} [${g[k].map((n) => ":" + n).join(" ")}]` : "").join("");
   const patternEDN = () => {
     const v = (a) => `[${a.join(" ")}]`;
     return `{:lead  ${v(st.lead)}\n :bass  ${v(st.bass)}\n :pulse ${v(st.pulse)}\n` +
-           ` :drums [${drumStrings().map((d) => JSON.stringify(d)).join("\n         ")}]\n :bed   ${st.bed}}`;
+           ` :drums [${drumStrings().map((d) => JSON.stringify(d)).join("\n         ")}]\n :bed   ${st.bed}${ednExtras(st, "\n ")}}`;
   };
   const settingsEDN = () =>
-    `{:mood       :${st.mood}\n :bpm        ${st.bpm}\n :seed       ${st.seed}\n :lead-voice :${st.voice}\n :bass-voice :${st.bassVoice || "pluck"}${st.busy == null ? "" : `\n :drum-busy  ${st.busy}`}${st.tension ? `\n :tension    ${st.tension}` : ""}${st.feel ? `\n :feel       ${st.feel}` : ""}}`;
+    `{:mood       :${st.mood}${st.moodTempo ? "" : `\n :bpm        ${st.bpm}`}\n :seed       ${st.seed}\n :lead-voice :${st.voice}\n :bass-voice :${st.bassVoice || "pluck"}${st.busy == null ? "" : `\n :drum-busy  ${st.busy}`}${st.tension ? `\n :tension    ${st.tension}` : ""}${st.feel ? `\n :feel       ${st.feel}` : ""}}`;
   function showEDN() {
     if (!document.documentElement.classList.contains("edn")) return;
     $("setedn").innerHTML = highlightEDN(settingsEDN());
@@ -786,7 +1056,7 @@
     if (!chainSlots.length || !document.documentElement.classList.contains("edn")) return;
     const v = (a) => `[${a.join(" ")}]`;
     const one = (g) => `{:lead  ${v(g.lead)}\n          :bass  ${v(g.bass)}\n          :pulse ${v(g.pulse)}` +
-      (g.drums.some(Boolean) ? `\n          :drums [${g.drums.map((d) => JSON.stringify(d)).join(" ")}]` : "") + `\n          :bed   ${g.bed}}`;
+      (g.drums.some(Boolean) ? `\n          :drums [${g.drums.map((d) => JSON.stringify(d)).join(" ")}]` : "") + `\n          :bed   ${g.bed}${ednExtras(g, "\n          ")}}`;
     $("chainedn").innerHTML = highlightEDN(`{:grids [${chainGrids().grids.map(one).join("\n         ")}]\n :then :loop}`);
   }
   function patHint(err) {
@@ -832,9 +1102,20 @@
       else break;
     }
     if (!isMap(m)) throw new Error("no grid here: it should be a map like {:lead [...] :bass [...]}");
-    const known = [":lead", ":bass", ":pulse", ":drums", ":bed"];
+    const known = [":lead", ":bass", ":pulse", ":drums", ":bed", ":octave", ":generated", ":arc", ":varies"];
     for (const k of Object.keys(m)) if (!known.includes(k)) throw new Error(`${k} is not part of a grid; the keys are ${known.join(" ")}`);
-    const g = { bed: m[":bed"] === true };
+    const g = { bed: m[":bed"] === true, octave: m[":octave"] ?? 0 };
+    if (![-1, 0, 1].includes(g.octave)) throw new Error(":octave should be -1, 0 or 1: the lead an octave down, as written, or up");
+    for (const [k, among] of Object.entries(SETS)) {
+      const a = m[":" + k] ?? [];
+      if (!Array.isArray(a)) throw new Error(`:${k} should be a vector of layer names, like [:lead]`);
+      const names = a.map((n) => String(n).replace(/^:/, ""));
+      const bad = names.find((n) => !among.includes(n));
+      if (bad != null) throw new Error(`:${k} cannot name ${bad}; it takes ${among.map((n) => ":" + n).join(" ")}`);
+      g[k] = names;
+    }
+    if (BED.every((n) => g.generated.includes(n))) g.bed = true; // the bed's four layers spelled out are the bed
+    Object.assign(g, extras(g));
     for (const lane of ["lead", "bass"]) {
       const a = m[":" + lane] ?? [];
       if (!Array.isArray(a) || a.length > STEPS) throw new Error(`:${lane} should be a vector of at most ${STEPS} degrees`);
@@ -865,7 +1146,7 @@
     const drums = lanes(g.drums);
     // an edit to the drum lanes is a choice of them; one to the notes leaves a mood free to bring its groove
     if (drums.map(laneString).join() !== drumStrings().join()) { drumsChosen = true; groove = ""; }
-    st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = drums; st.bed = g.bed;
+    st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = drums; st.bed = g.bed; Object.assign(st, extras(g));
     ednApplying = true; // the text stays as typed while the cursor is in it
     try { paint(); pushGrid(); } finally { ednApplying = false; }
   }
@@ -944,6 +1225,25 @@
     // on a narrow window it opens under the grid, maybe off screen
     if (on && !matchMedia("(min-width: 900px)").matches) $("helpsec").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
+  // The page as a private window first shows it: everything it keeps in this
+  // browser goes, and the link's pattern with it. The listening volume stays:
+  // it is about this device, not the music. Asked first, since eight slots go
+  // at once and no undo reaches them.
+  $("reset").onclick = () => {
+    if (!confirm("Erase all eight slots and this page's settings, and start as new? This cannot be undone.")) return;
+    // This page runs on until the new one loads, a chain still turning in it: it keeps nothing more,
+    // or it would write the slots back.
+    resetting = true;
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith("undertone-grid-") && k !== "undertone-grid-vol-db") localStorage.removeItem(k);
+      // Slots erased, not slots unread: another tab with this page open takes storage as it is,
+      // and finding none there would keep its own and save them all again at its next edit.
+      localStorage.setItem(SLOTKEY, "[]");
+    } catch {} // storage may be blocked: then nothing was kept
+    // Without the link's pattern. A load of that address, not a reload of this one, which the
+    // page may yet write a pattern to on its way out.
+    location.replace(location.pathname + location.search);
+  };
   $("helpbtn").onclick = () => showHelp(!document.documentElement.classList.contains("help"));
   // Where they float over the grid, a tap outside the EDN box or the help
   // closes it; their own buttons toggle them instead. On a narrow window
@@ -962,19 +1262,64 @@
   // lighting them on the new one would light the wrong cells, so they go
   // unlit. Counted per change sent.
   let gridGen = 0;
+  // A mark on the bed's strips where a change to it lands: set by the strips, which draw it.
+  // Told from what is sent to the engine and what was sent before, not from each control, so
+  // undo, a slot picked and a pattern pasted mark as a slider does, and nothing marks twice.
+  let bedMark = () => {};
+  const sent = {};
+  // The layers of the bed that play: all of them with the backing on, and without it those a
+  // grid's :generated names. A mark on a strip nothing plays on would say a change reached it.
+  const bedPlaying = () => (st.bed ? BED : BED.filter((n) => st.generated.includes(n)));
+  // names: the layers a change to this reaches. No mark for the first of anything: that is the page opening.
+  // A slider dragged sends a change every fifth of a second, and a mark for each was a row of
+  // them arriving one after another behind the hand. A run of changes to the one thing marks
+  // where it began and where it came to rest; between, the strips' own colour shows the sweep.
+  const MARK_RUN = 250; // changes closer than this are one run: a drag's come 200 ms apart
+  const markedAt = {}, resting = {};
+  function bedSent(what, value, names) {
+    const v = String(value);
+    if (what in sent && sent[what] !== v) {
+      const now = performance.now();
+      clearTimeout(resting[what]);
+      if (now - (markedAt[what] || 0) > MARK_RUN) bedMark(names, 2, now);
+      // the last of a run, if no other follows: found out late, and marked as of when it was sent
+      else resting[what] = setTimeout(() => bedMark(names, 2, now), MARK_RUN);
+      markedAt[what] = now;
+    }
+    sent[what] = v;
+  }
   const pushGrid = () => {
     gridGen++;
-    if (ready) undertoneGrid.setGrid(JSON.stringify(liveGrid()));
+    bedSent("bed", [!!st.bed, ...BED.filter((n) => st.generated.includes(n))], BED);
+    if (ready) undertoneGrid.setGrid(liveGrid());
     history.replaceState(null, "", encode());
     remember();
     pushChain(); // after remember: the picked slot is kept by then, should it have been empty
   };
-  const liveGrid = () => ({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed });
+  const liveGrid = () => ({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed, ...extras(st) });
   const pushParams = () => {
-    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel })); showKey(); showBusy(); showTension(); showFeel(); }
+    // The mood's tempo: the engine is sent none and keeps its own, and the page takes that for
+    // the tempo it shows, draws the playhead by and writes in the link, a whole number of it.
+    if (ready) { undertoneGrid.setParams(JSON.stringify({ bpm: st.moodTempo ? 0 : st.bpm, mood: st.mood, voice: st.voice, bass: st.bassVoice, seed: st.seed, busy: st.busy, tension: st.tension, feel: st.feel, arc, arcDepth, arcRestless: arcDials.restless, arcLeap: arcDials.leap, arcDrift: arcDials.drift, arcChurn: arcDials.churn, arcBreak: arcDials.breaks, arcPhrase: arcDials.phrase })); showArcDials(); showKey(); showBusy(); showTension(); showFeel(); }
+    if (ready && st.moodTempo) st.bpm = Math.round(undertoneGrid.moodBpm());
+    showTempo();
+    if (ready) {
+      // the mood, the seed (the key, and the bed's patterns) and the tempo reach all four layers;
+      // tension the fifth, the pad and the air, and the rest only by the tempo, where it is the mood's
+      // (the backing itself, in pushGrid, marks all four whether it went on or off)
+      const on = bedPlaying();
+      bedSent("all", [st.mood, st.seed, st.bpm, arc, arcDepth, ...Object.values(arcDials)], on);
+      bedSent("tension", st.tension, ["fifth", "pad", "air"].filter((n) => on.includes(n)));
+    }
     history.replaceState(null, "", encode());
     remember();
   };
+  function showTempo() {
+    $("bpm").value = st.bpm; $("bpmv").textContent = st.bpm;
+    $("bpm").disabled = st.moodTempo; // it shows the mood's tempo, and is not a way to set one
+    // lit for the slider's tempo, which is how the page opens: the button names what is on, as the others do
+    $("moodtempo").classList.toggle("on", !st.moodTempo); $("moodtempo").setAttribute("aria-pressed", !st.moodTempo);
+  }
 
   // One handler for every cell (pointerdown: no 300 ms click delay, and
   // dragging across a lane paints notes).
@@ -1013,7 +1358,7 @@
       g.drums[c.dataset.drum] = now === "." ? "x" : CHANCE[now] ? "o" : now; // a placed cell at its own level; chance as the soft hit it may be
     } else if (lane === "pulse") g.pulse[0] = true;
     else g[lane][0] = +c.dataset.deg;
-    undertoneGrid.audition(JSON.stringify(g));
+    undertoneGrid.audition(g);
   }
   document.addEventListener("pointerdown", (e) => {
     const c = cellAt(e); if (!c) return;
@@ -1035,6 +1380,55 @@
   // cells on screen; grid makes the lane the pass that is playing, looping with the pattern.
   // lengths that run across the pattern, then (after a divider) ones that divide it and so repeat in step
   const LOOPS = [3, 5, 6, 7, 12, 14], STEPLOOPS = [4, 8, 16];
+  // Tooltips. Every control says what it is in its title, and the browser's
+  // own box for one is the system's, not the page's. So while the mouse is
+  // over a titled element its title is taken off, which keeps the browser's
+  // box away, and shown here; it is put back as the mouse leaves, so the
+  // markup, the scripts that set titles and a screen reader all still find it.
+  // Mouse only, as the browser's is: a finger has no hover.
+  (() => {
+    const tip = document.createElement("div"); tip.id = "tip"; tip.hidden = true; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
+    let on = null, text = "", timer = 0;
+    const shut = () => { clearTimeout(timer); tip.hidden = true; };
+    // The page writes some titles again as it plays (a looping lane's pass, a slot's chip): one
+    // written while its element is hovered is taken as the first was, or the browser would show
+    // it beside this box, which would go on saying the old one. And a control hidden meanwhile
+    // has no place to show a box by.
+    const watch = new MutationObserver(() => {
+      if (!on) return;
+      if (on.hidden) return shut();
+      if (!on.hasAttribute("title")) return; // this script's own taking of it
+      text = on.title; on.removeAttribute("title");
+      if (!tip.hidden) tip.textContent = text;
+    });
+    const leave = () => { watch.disconnect(); shut(); if (on) on.setAttribute("title", text); on = null; };
+    const show = () => {
+      if (!on.getClientRects().length) return; // gone from the page, or hidden, while it waited
+      tip.textContent = text; tip.hidden = false;
+      // under the control, or over it where there is no room under; and within the window
+      const r = on.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      const y = r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6;
+      tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + "px"; tip.style.top = Math.max(8, y) + "px";
+    };
+    addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse" || !(e.target instanceof Element)) return;
+      const el = e.target.closest("[title]");
+      if (!el && on?.contains(e.target)) return; // still within the one showing
+      leave();
+      if (!el?.title) return;
+      on = el; text = el.title; el.removeAttribute("title");
+      watch.observe(el, { attributes: true, attributeFilter: ["title", "hidden"] });
+      timer = setTimeout(show, 1100); // about a browser's own wait: at half a second they opened under a pointer only passing
+    });
+    // Off the element and onto nothing that says so: a disabled button gives no pointerover in
+    // some browsers, and the box would stay up over it.
+    addEventListener("pointerout", (e) => { if (on && e.target instanceof Node && on.contains(e.target) && !(e.relatedTarget instanceof Node && on.contains(e.relatedTarget))) leave(); });
+    // a press or a key is the control being used, not asked about; the title stays off till the mouse goes
+    for (const ev of ["pointerdown", "keydown", "wheel"]) addEventListener(ev, shut, true);
+    addEventListener("scroll", shut, true);
+    document.documentElement.addEventListener("pointerleave", leave);
+    addEventListener("blur", leave);
+  })();
   const loopMenu = document.createElement("div"); loopMenu.id = "loopmenu"; loopMenu.hidden = true; document.body.appendChild(loopMenu);
   let loopFor = null;
   function setLoop(d, n) {
@@ -1091,7 +1485,7 @@
         st[key] = v; pushParams();
         if (was !== v && key !== "mood" && v !== NONE) flare($(key === "voice" ? "lead" : "bass"));
         if (key === "mood" && ready && !drumsChosen) {
-          st.drums = lanes(JSON.parse(undertoneGrid.seedGrid(st.seed)).drums); pushGrid();
+          st.drums = lanes(whole(undertoneGrid.seedGrid(st.seed)).drums); pushGrid();
         }
         paint();
       };
@@ -1136,6 +1530,8 @@
     if (wait <= 0) sendTempo(); else if (!tempoTimer) tempoTimer = setTimeout(sendTempo, wait);
   };
   $("bpm").onchange = sendTempo;
+  // Off, the slider stays where the mood's tempo left it: the tempo heard does not jump.
+  $("moodtempo").onclick = () => { st.moodTempo = !st.moodTempo; sendTempo(); };
   // Busyness: the slider shows the mood's own until moved; the engine hears
   // it as the tempo is heard, at most every TEMPO_MS.
   function showBusy() {
@@ -1172,7 +1568,17 @@
     if (wait <= 0) sendFeel(); else if (!feelTimer) feelTimer = setTimeout(sendFeel, wait);
   };
   $("feel").onchange = sendFeel;
-  $("bed").onclick = () => { st.bed = !st.bed; paint(); pushGrid(); };
+  const setBed = (on) => { if (!!st.bed === on) return; st.bed = on; Object.assign(st, extras(st)); paint(); pushGrid(); };
+  $("bed").onclick = () => setBed(true); $("nobed").onclick = () => setBed(false);
+  for (const b of document.querySelectorAll("[data-gen] button")) {
+    b.onclick = () => {
+      const n = b.parentElement.dataset.gen, gen = b.dataset.who === "generated";
+      if (gen === st.generated.includes(n)) return;
+      st.generated = gen ? named([...st.generated, n], LAYERS) : st.generated.filter((x) => x !== n); paint(); pushGrid();
+    };
+  }
+  $("octdown").onclick = () => { st.octave = st.octave === -1 ? 0 : -1; paint(); pushGrid(); };
+  $("octup").onclick = () => { st.octave = st.octave === 1 ? 0 : 1; paint(); pushGrid(); };
   // The MIX strip is a way of looking, not part of the pattern: it stays out
   // of the link and is remembered by this browser, where storage allows.
   function showMix(on) {
@@ -1191,22 +1597,54 @@
   }
   $("echobtn").onclick = () => showEcho(!document.documentElement.classList.contains("echo"));
   $("clear").onclick = () => { st.lead.fill(0); st.bass.fill(0); st.pulse.fill(false); st.drums = lanes(); drumsChosen = true; groove = ""; paint(); pushGrid(); };
-  // Go to a seed: its pattern replaces the grid's, as random's does.
+  // Go to a seed. The seed is the engine's own dice: the key, the bed's
+  // patterns and what a generated lane plays. What is written stays, but
+  // for the mood's own groove while no drums were chosen, which is the
+  // mood's to draw and follows the seed as it follows the mood.
   function takeSeed(n) {
     if (!ready) return;
     st.seed = n; seedDirty = false; // whatever was half typed in the field, this is the seed now
-    pushParams(); // the seed also picks the bed's patterns
-    const g = JSON.parse(undertoneGrid.seedGrid(st.seed));
-    st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = lanes(g.drums);
-    drumsChosen = false; // a fresh start: the next mood brings its groove
-    groove = "";
+    pushParams();
+    if (!drumsChosen) st.drums = lanes(whole(undertoneGrid.seedGrid(st.seed)).drums);
     paint(); pushGrid();
   }
-  $("dice").onclick = () => takeSeed((st.seed % MAXSEED) + 1);
-  // on change, not on input: each digit typed would otherwise replace the pattern on the way
+  $("reseed").onclick = () => takeSeed((st.seed % MAXSEED) + 1);
+  $("unseed").onclick = () => takeSeed(st.seed > 1 ? st.seed - 1 : MAXSEED); // round, as + goes
+  // A random pattern is a written thing: drawn once onto a lane's cells, in
+  // the generator's manner, from a number of its own that is kept nowhere
+  // (the link carries the cells). It does not move the seed, so the key, the
+  // bed and the generated lanes stay where they are; and it leaves a lane
+  // the generator plays alone, whose written notes are resting.
+  const draw = () => whole(undertoneGrid.seedGrid(1 + Math.floor(Math.random() * MAXSEED)));
+  function writeRandom(names) {
+    if (!ready) return;
+    for (const n of names) {
+      if (st.generated.includes(n)) continue;
+      if (n === "lead" || n === "bass") {
+        // a press that drew the pattern already there would look like nothing happened
+        for (let i = 0, was = st[n].join(); i < 8 && st[n].join() === was; i++) st[n] = draw()[n];
+      } else if (n === "pulse") {
+        // the engine's starting pulse has two shapes; here, the downbeat and some of the other eighths
+        for (let i = 0, was = st.pulse.join(); i < 8 && st.pulse.join() === was; i++) st.pulse = st.pulse.map((_, k) => k === 0 || (k % 2 === 0 && Math.random() < 0.3));
+      } else {
+        // the mood's groove drawn again is the same groove: another from the library
+        // and not one that draws the cells already there, as the mood's own would while it is the one playing
+        const was = drumStrings().join();
+        const gs = JSON.parse(undertoneGrid.grooves()).map((g) => [g, lanes(JSON.parse(undertoneGrid.grooveDrums(g, st.seed)))])
+          .filter(([g, d]) => g !== groove && d.map(laneString).join() !== was);
+        if (!gs.length) continue;
+        [groove, st.drums] = gs[Math.floor(Math.random() * gs.length)];
+        drumsChosen = true;
+      }
+    }
+    paint(); pushGrid();
+  }
+  $("dice").onclick = () => writeRandom(["lead", "bass", "pulse", "drums"]);
+  for (const b of document.querySelectorAll("[data-dice]")) b.onclick = () => writeRandom([b.dataset.dice]);
+  // on change, not on input: each digit typed would otherwise be a seed gone to on the way
   $("seed").oninput = () => { seedDirty = true; };
   $("seed").onchange = () => {
-    // Only typing not yet taken: a field that kept focus through a tap on random (as iOS leaves
+    // Only typing not yet taken: a field that kept focus through a tap on its step button (as iOS leaves
     // it) holds an old number by now, and must not bring that seed back.
     const n = seedDirty ? Math.round(+$("seed").value) : 0;
     seedDirty = false;
@@ -1216,9 +1654,9 @@
   $("seed").onkeydown = (e) => { if (e.key === "Enter") $("seed").blur(); };
   let mutations = 0;
   $("mutate").onclick = () => {
-    const out = undertoneGrid.mutate(JSON.stringify({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed }), ++mutations);
+    const out = undertoneGrid.mutate({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed }, ++mutations);
     if (!out) { status.textContent = "lg is still starting; try again in a moment"; return; }
-    const g = JSON.parse(out);
+    const g = whole(out);
     if (g.drums.join() !== drumStrings().join()) { drumsChosen = true; groove = ""; }
     st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = lanes(g.drums);
     paint(); pushGrid();
@@ -1243,7 +1681,8 @@
     const mute = [...(st.voice === NONE ? ["lead"] : []), ...(st.bassVoice === NONE ? ["bass"] : [])];
     const theme = {
       name: `grid: ${st.mood}, seed ${st.seed}`,
-      grids: (chainSlots.length ? chainGrids().grids : [liveGrid()]).map((g) => ({ lead: g.lead.join(""), bass: g.bass.join(""), pulse: g.pulse.map((p) => (p ? "1" : "0")).join(""), drums: g.drums, bed: g.bed })),
+      grids: (chainSlots.length ? chainGrids().grids : [liveGrid()]).map((g) => ({ lead: g.lead.join(""), bass: g.bass.join(""), pulse: g.pulse.map((p) => (p ? "1" : "0")).join(""), drums: g.drums, bed: g.bed, ...(g.octave ? { octave: g.octave } : {}),
+                                                                                    ...Object.fromEntries(Object.keys(SETS).filter((k) => g[k]?.length).map((k) => [k, g[k]])) })),
       mood, level, tension: st.tension, seed: st.seed, mute,
     };
     return new URL(`../studio/#theme=${encodeURIComponent(JSON.stringify(theme))}`, location.href).href;
@@ -1253,6 +1692,7 @@
 
   function setPlaying(on) {
     playing = on;
+    if (on) clearTraces(); // what stood since the stop may be of a mood or seed since changed
     // Called straight from the tap: iOS resumes audio only inside a gesture.
     on ? undertoneGrid.play() : undertoneGrid.stop();
     $("play").classList.toggle("on", on);
@@ -1265,10 +1705,15 @@
     if (!ready) return;
     undertoneGrid.restart();
     stripRestart();
+    clearTraces();
     if (!playing && patRun) { patRun = 0; paint(); } // the next play starts the run over; playing, at() says so
   }
   $("restart").onclick = restart;
   addEventListener("keydown", (e) => {
+    // ? first, and from more places than the rest: a slider keeps the focus after a drag, and ? is
+    // no key of its; only where text is typed is it a character. Not on repeat: held, it would flicker.
+    if (e.key === "?" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && e.target.tagName !== "TEXTAREA" &&
+        !(e.target.tagName === "INPUT" && !["range", "checkbox"].includes(e.target.type))) { $("helpbtn").click(); return; }
     if (!ready || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
     if (e.key === "r") restart();
@@ -1320,9 +1765,39 @@
     name.tabIndex = 0; name.setAttribute("role", "button"); name.title = "fold this lane's cells away, or open them again; the strip stays";
     const flip = () => fold(g.classList.contains("shut") ? folded().filter((x) => x !== id) : [...folded(), id]);
     name.onclick = flip;
-    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(); } }; // stopped: space is play and stop on the window
   }
   { let saved = ""; try { saved = localStorage.getItem(FOLD_KEY) || ""; } catch {} fold(saved.split(",").filter(Boolean)); }
+  // From 900px up the links out of the page and the help stand at its top right, and the status
+  // and the transport end the pattern's row. Narrower, each is where the markup has it. Moved,
+  // not drawn twice: they are in two rows of the header, which no ordering in one row reaches.
+  {
+    const wide = matchMedia("(min-width: 900px)"), header = document.querySelector("header"), away = document.querySelector(".away");
+    const place = () => {
+      if (wide.matches) { header.insertBefore(away, $("transport")); away.after($("helpbtn")); $("pattern").append($("status"), $("transport")); }
+      else { header.querySelector("h1").after($("status")); $("status").after($("transport")); $("transport").append($("helpbtn")); $("pattern").append(away); }
+    };
+    wide.addEventListener("change", place); place();
+    // at the row's end the status has only the room the row leaves, and may be cut: its whole text on hover
+    new MutationObserver(() => { $("status").title = $("status").textContent; }).observe($("status"), { childList: true, characterData: true, subtree: true });
+  }
+  // The bed's strips fold away under its name as a lane's cells do, and the cells take the room.
+  // Kept in this browser, apart from the lanes': it is no lane, and has no cells to count.
+  {
+    const BEDFOLD = "undertone-grid-bedfold", name = document.querySelector("#bedhead span");
+    const foldBed = (shut) => {
+      document.documentElement.classList.toggle("bedshut", shut);
+      name.setAttribute("aria-expanded", String(!shut));
+      try { localStorage.setItem(BEDFOLD, shut ? "1" : ""); } catch {}
+      dispatchEvent(new Event("resize"));
+    };
+    name.tabIndex = 0; name.setAttribute("role", "button"); name.title = "fold the bed's strips and its backing switch away, or open them again";
+    const flip = () => foldBed(!document.documentElement.classList.contains("bedshut"));
+    name.onclick = flip;
+    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(); } }; // stopped: space is play and stop on the window
+    let saved = ""; try { saved = localStorage.getItem(BEDFOLD) || ""; } catch {}
+    foldBed(!!saved);
+  }
 
   // ---- playhead ----
   let lastRow = -2;
@@ -1338,6 +1813,32 @@
   };
   function strike(lane, six) {
     if (six >> 1 === lastRow) light(lane, six); else early.push([lane, six]);
+    if (st.generated.includes("drums")) trace($("drums").querySelector(`.c[data-drum="${lane}"][data-i="${six}"]`), 0);
+  }
+  // What the generator plays on a lane handed to it, drawn where it sounded.
+  // A mark stays until the playhead next reaches its step, so a pattern of
+  // them stands on the lane; the reading and the playhead keep slightly
+  // different clocks, so a mark is spared by the pass that set it.
+  // The playhead does not take a mark off at once: it dims it (was), and
+  // takes it off the pass after, so the line that was shows beside the
+  // line that is.
+  const TRACE_KEEP = 400; // ms
+  function clearTraces() { for (const c of document.querySelectorAll(".c.gen, .c.was")) c.classList.remove("gen", "was", "up", "down"); }
+  const fade = (c) => { c.classList.remove("gen"); c.classList.add("was"); c.faded = performance.now(); };
+  function trace(c, oct) {
+    if (!c || (chainSlots.length && heardSlot !== slot)) return; // the grid shown is not the one heard
+    // one note to a step on a lane of notes: the playhead's sweep can miss a row on a long frame
+    // the other is the last pass's, which dims; or this pass's own, a second note in the step, which only goes
+    if (c.dataset.deg) for (const o of c.parentElement.querySelectorAll(`.c.gen[data-step="${c.dataset.step}"]`)) {
+      if (o === c) continue;
+      if (performance.now() - o.traced > TRACE_KEEP) fade(o); else o.classList.remove("gen", "up", "down");
+    }
+    c.classList.add("gen"); c.classList.toggle("up", oct > 0); c.classList.toggle("down", oct < 0);
+    c.traced = performance.now();
+  }
+  function played(k, row, deg, oct) {
+    const lane = ["lead", "bass", "pulse"][k];
+    if (st.generated.includes(lane)) trace($(lane).querySelector(`.c[data-deg="${deg}"][data-step="${row}"]`), oct);
   }
   (function head() {
     let [r, heard, run] = ready && playing ? undertoneGrid.at() : [-1, -1, 0];
@@ -1353,12 +1854,19 @@
     const held = behind && (!!painting || ednDirty || document.activeElement === $("patedn") || Date.now() - editedAt < FOLLOW_HOLD);
     if (held !== followHeld) { followHeld = held; $("follow").classList.toggle("held", held); }
     if (behind && !held) pickSlot(heard, true);
-    if (chainSlots.length && heard !== slot) { r = -1; early = []; }
+    if (chainSlots.length && heard !== slot) { if (r >= 0) clearTraces(); r = -1; early = []; }
     if (r !== lastRow) {
       for (const c of document.querySelectorAll(".c.head")) c.classList.remove("head");
       for (const [lane, six] of early) if (six >> 1 === r) light(lane, six);
       early = [];
       if (r >= 0) for (const c of document.querySelectorAll(`.c[data-step="${r}"]`)) c.classList.add("head");
+      // every row passed since the last frame, not this one alone: a long frame skips rows
+      if (r >= 0) for (let k = lastRow >= 0 && lastRow !== r ? (lastRow + 1) % STEPS : r; ; k = (k + 1) % STEPS) {
+        const now = performance.now();
+        for (const c of document.querySelectorAll(`.c.was[data-step="${k}"]`)) if (now - c.faded > TRACE_KEEP) { c.classList.remove("was"); if (!c.classList.contains("gen")) c.classList.remove("up", "down"); }
+        for (const c of document.querySelectorAll(`.c.gen[data-step="${k}"]`)) if (now - c.traced > TRACE_KEEP) fade(c);
+        if (k === r) break;
+      }
       lastRow = r;
     }
     requestAnimationFrame(head);
@@ -1375,6 +1883,25 @@
       const cv = document.querySelector(`.strip[data-lane=${lane}]`);
       return { cv, g: cv.getContext("2d"), color: css.getPropertyValue(lane === "drums" ? "--drum" : "--" + lane).trim() };
     });
+    // the bed's layers, in the order levels() gives them after the echo
+    const B = ["drone", "fifth", "pad", "air"].map((name) => {
+      const cv = document.querySelector(`.strip[data-bed=${name}]`);
+      // tense: the layers tension reaches, which the drone is not one of
+      return { cv, g: cv.getContext("2d"), color: css.getPropertyValue("--back").trim(), bed: true, tense: name !== "drone" };
+    });
+    // The bed's colour at rest, through to --tense at tension's most: each column of a strip
+    // tension reaches is drawn in the colour of the tension it was heard at, so a pass shows
+    // where tension rose and fell. One way only, as tension goes, and within the bed's own
+    // family: green, yellow, blue and red are lanes'.
+    const TENSE = (() => {
+      const rgb = (v) => [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
+      const a = rgb(css.getPropertyValue("--back").trim()), b = rgb(css.getPropertyValue("--tense").trim());
+      return Array.from({ length: 33 }, (_, k) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k / 32)).join(",")})`);
+    })();
+    let HB = 0;
+    // What a bed strip's hit says, past a lane's 1 for a note: a change made on the page, or the chord moving.
+    const MARK_SET = 2, MARK_CHORD = 3;
+    const BED_FLOOR = 0.0005; // under this a layer is its own tail dying away, and the scale stops growing
     const mix = $("mixstrip"), mg = mix.getContext("2d");
     const echoCv = $("echostrip"), eg = echoCv.getContext("2d");
     const E = { color: css.getPropertyValue("--fg").trim() }; // the echo's readings, as a lane's
@@ -1396,20 +1923,20 @@
       xs.push((row[STEPS - 1].getBoundingClientRect().right - box.left) * dpr);
       const was = W;
       W = Math.round(box.width * dpr); H = Math.round(box.height * dpr);
-      HM = -1; HE = -1; // the mix and echo strips take their size when next drawn
-      for (const l of [...L, E]) {
-        if (l.cv) { l.cv.width = W; l.cv.height = H; }
-        if (l === E) { // raw readings, scaled when drawn
-          const raw = new Float32Array(W);
-          if (was && E.raw) for (let c = 0; c < W; c++) raw[c] = E.raw[Math.min(was - 1, Math.floor(c * was / W))];
-          E.raw = raw;
+      HM = -1; HE = -1; HB = -1; // the mix, echo and bed strips take their size when next drawn
+      for (const l of [...L, ...B, E]) {
+        if (l.cv && !l.bed) { l.cv.width = W; l.cv.height = H; }
+        if (l === E || l.bed) { // raw readings, scaled when drawn
+          const raw = new Float32Array(W), tn = new Uint8Array(W); // tn: tension as heard, in steps of TENSE
+          if (was && l.raw) for (let c = 0; c < W; c++) { const o = Math.min(was - 1, Math.floor(c * was / W)); raw[c] = l.raw[o]; tn[c] = l.tn[o]; }
+          l.raw = raw; l.tn = tn;
         }
         const lv = new Float32Array(W), hit = new Uint8Array(W), pass = new Uint32Array(W); // pass 0: never written
         // What was drawn comes along, stretched to the new width: the mix
         // button changes the cells' size, and should not wipe the strips.
         if (was && l.lv) {
           for (let c = 0; c < W; c++) { const o = Math.min(was - 1, Math.floor(c * was / W)); lv[c] = l.lv[o]; pass[c] = l.pass[o]; }
-          for (let o = 0; o < was; o++) if (l.hit[o]) hit[Math.min(W - 1, Math.round(o * W / was))] = 1;
+          for (let o = 0; o < was; o++) if (l.hit[o]) hit[Math.min(W - 1, Math.round(o * W / was))] = l.hit[o];
         }
         l.lv = lv; l.hit = hit; l.pass = pass;
       }
@@ -1417,17 +1944,32 @@
     }
     // One lane's passes onto g, h tall: the last pass dim, this one over it.
     function paint(g, l, x, h, dim, bright, tickW) {
-      const gap = GAP * dpr;
+      const gap = GAP * dpr, fg = css.getPropertyValue("--fg").trim();
       g.fillStyle = l.color;
       for (const [fresh, a, tick] of [[false, dim, 0.3], [true, bright, 1]]) {
+        let shade = -1; // the step of TENSE the fill is set to, -1 for the lane's own colour
         for (let c = 0; c < W; c++) {
           if (!l.pass[c] || (l.pass[c] === pass) !== fresh) continue;
           if (!fresh && x >= 0 && c > x && c <= x + gap) continue; // the cursor clears a little way ahead
-          const bh = l.hit[c] ? h : l.lv[c] > 0.01 ? Math.max(1, l.lv[c] * h) : 0;
-          if (!bh) continue;
-          g.globalAlpha = l.hit[c] ? tick : a;
-          g.fillRect(c, (h - bh) / 2, l.hit[c] ? tickW : 1, bh);
+          const bh = l.hit[c] === 1 ? h : l.lv[c] > 0.01 ? Math.max(1, l.lv[c] * h) : 0;
+          if (bh) {
+            if (l.tense && l.tn[c] !== shade) g.fillStyle = TENSE[shade = l.tn[c]]; // set when it changes: a strip is mostly one tension
+            g.globalAlpha = l.hit[c] === 1 ? tick : a;
+            g.fillRect(c, (h - bh) / 2, l.hit[c] === 1 ? tickW : 1, bh);
+          }
         }
+        // The bed's marks, after its level so that they lie over it, and not in its colour, which
+        // the loudest layer fills the strip with: a change made on the page a line, the chord
+        // moving a block four times as wide. (Caps at the strip's top and bottom were tried for
+        // the chord, and could not be seen at the strip's rounded end.)
+        if (!l.bed) continue;
+        g.globalAlpha = tick; g.fillStyle = fg;
+        for (let c = 0; c < W; c++) {
+          if (l.hit[c] < 2 || !l.pass[c] || (l.pass[c] === pass) !== fresh) continue;
+          if (!fresh && x >= 0 && c + 4 * tickW > x && c <= x + gap) continue; // cleared ahead of the cursor, as the level is, and a block not left across it
+          g.fillRect(c, 0, l.hit[c] === MARK_SET ? tickW : 4 * tickW, h);
+        }
+        g.fillStyle = l.color;
       }
       g.globalAlpha = 1;
     }
@@ -1455,6 +1997,28 @@
       mg.globalCompositeOperation = "source-over";
       cursor(mg, x, HM);
     }
+    // The bed's layers, each on its own strip: a level and no ticks, as they
+    // hold more than they strike. The bed sits far under the lanes, so its
+    // strips scale to the loudest reading on any of the four: one scale for
+    // all, so a layer the arc has taken out reads as empty beside the rest.
+    const sum = $("bedsum"), sg = sum.getContext("2d");
+    let bedShut = null;
+    function drawBed(x) {
+      // folded, the four are drawn over one another on the one strip beside the name
+      const shut = document.documentElement.classList.contains("bedshut");
+      const h = Math.round((shut ? sum : B[0].cv).getBoundingClientRect().height * dpr);
+      if (h !== HB || shut !== bedShut) { HB = h; bedShut = shut; for (const cv of shut ? [sum] : B.map((l) => l.cv)) { cv.width = W; cv.height = h; } }
+      if (!HB) return;
+      if (shut) sg.clearRect(0, 0, W, HB);
+      let ref = BED_FLOOR;
+      for (const l of B) for (let c = 0; c < W; c++) if (l.pass[c] && l.raw[c] > ref) ref = l.raw[c];
+      for (const l of B) {
+        for (let c = 0; c < W; c++) l.lv[c] = Math.sqrt(l.raw[c] / ref); // the root, as the lanes': air is a small part of the drone
+        if (shut) { paint(sg, l, x, HB, 0.2, 0.55, Math.max(1, dpr)); continue; } // fainter: four lie over one another
+        l.g.clearRect(0, 0, W, HB); paint(l.g, l, x, HB, 0.25, 0.65, Math.max(1, dpr)); cursor(l.g, x, HB);
+      }
+      if (shut) cursor(sg, x, HB);
+    }
     // The echo on a strip of its own, drawn as a lane's level is: a bump
     // some steps after a hit is that hit coming back. Echoes are far quieter
     // than the notes they repeat, so the strip scales itself to the loudest
@@ -1476,6 +2040,14 @@
     // later: readings wait here that long, so a tick lands under the
     // playhead and not ahead of it.
     let q = [], cur = null, hits = [0, 0, 0, 0];
+    // Marks wait as readings do, to land where the change is heard. Nothing is marked while
+    // stopped: there is no playhead to mark under.
+    let marks = [];
+    // at: when the change was sent, where that is not now
+    bedMark = (names, kind, at) => { if (was && names.length) marks.push({ due: (at || performance.now()) + undertoneGrid.queued(), names, kind }); };
+    // A mark this long overdue is let go: frames stop in a hidden tab while the chord is still
+    // asked after, and what gathered would all land where the cursor is on coming back.
+    const MARK_LATE = 500;
     let row = -1, rowAt = 0, at = -1, pass = 1, was = null;
     let frac = 0, stoppedAt = 0; // where in its step the cursor stopped, and when
     // A restart is heard once the queue ahead of it has played, and cannot be
@@ -1487,12 +2059,13 @@
     (function tick(t) {
       const on = ready && playing;
       if (on !== was) {
-        for (const cv of [mix, echoCv, ...L.map((l) => l.cv)]) cv.classList.toggle("idle", !on);
+        for (const cv of [mix, echoCv, ...L.map((l) => l.cv), ...B.map((l) => l.cv)]) cv.classList.toggle("idle", !on);
         if (on && was !== null) {
           // Stop froze the output with its queue, so everything resumes late
           // by the pause: the readings still waiting, and the step under way.
           const paused = t - stoppedAt;
           for (const e of q) e.due += paused;
+          for (const m of marks) m.due += paused;
           rowAt = t - frac * (30000 / st.bpm);
           if (jumpAt === Infinity) jumpAt = t + undertoneGrid.queued();
         } else if (!on) stoppedAt = t;
@@ -1502,12 +2075,14 @@
       if (r >= 0) {
         if (stale()) measure();
         // due by the queue as it stood when read: it is still filling just after play
-        q.push({ due: t + undertoneGrid.queued(), lv: undertoneGrid.levels(), hit: undertoneGrid.onsets(), gen: gridGen });
+        q.push({ due: t + undertoneGrid.queued(), lv: undertoneGrid.levels(), hit: undertoneGrid.onsets(), gen: gridGen, tn: Math.round((+sent.tension || 0) * 32) }); // tension as last sent, which a slider being dragged is ahead of
         while (q.length && q[0].due <= t) {
           cur = q.shift();
           for (let k = 0; k < 4; k++) hits[k] += cur.hit[k];
           const s = cur.gen === gridGen ? cur.hit[4] || [] : [];
           for (let i = 0; i < s.length; i += 2) strike(s[i], s[i + 1]);
+          const n = cur.gen === gridGen ? cur.hit[5] || [] : [];
+          for (let i = 0; i < n.length; i += 4) played(n[i], n[i + 1], n[i + 2], n[i + 3]);
         }
         // a restart lands with a row change near its time, or with none: on the first step already
         const restarting = jumpAt && t >= jumpAt - 50 && (r !== row || t >= jumpAt + 50);
@@ -1526,6 +2101,19 @@
           if (hits[k]) { l.hit[x] = 1; hits[k] = 0; }
           draw(l, x);
         });
+        B.forEach((l, k) => {
+          const v = cur ? cur.lv[5 + k] : 0; // read while hidden too, so the strips are full when shown
+          const tn = cur ? cur.tn : 0;
+          for (const [a, b, p] of spans) for (let c = a; c <= b; c++) { l.raw[c] = v; l.tn[c] = tn; l.hit[c] = 0; l.pass[c] = p || pass; }
+        });
+        for (const m of marks) {
+          if (m.due > t || t - m.due > MARK_LATE) continue;
+          // The chord moves where a pattern starts, and is asked after a few times a second: a
+          // mark found within the first two steps belongs at the first.
+          const c = m.kind === MARK_CHORD && r <= 1 ? Math.max(0, Math.round(xs[0])) : x;
+          B.forEach((l, k) => { if (m.names.includes(BED[k]) && l.hit[c] !== MARK_SET) l.hit[c] = m.kind; });
+        }
+        marks = marks.filter((m) => m.due > t);
         { const v = cur ? cur.lv[4] : 0;
           for (const [a, b, p] of spans) for (let c = a; c <= b; c++) { E.raw[c] = v; E.hit[c] = 0; E.pass[c] = p || pass; }
           // An arrival: the meter holds a peak and lets it fall, so it rises
@@ -1539,14 +2127,14 @@
             if (v - echoTrough > ECHO_RISE * echoRef && v > ECHO_FLOOR) { E.hit[x] = 1; echoRising = true; echoTrough = v; }
           }
           echoWas = v; }
-        drawMix(x); drawEcho(x);
+        drawMix(x); drawEcho(x); drawBed(x);
         at = x;
       }
       requestAnimationFrame(tick);
     })(0);
     // a new width or zoom moves the columns, and what was drawn no longer lies over them
     const stale = () => Math.round(L[0].cv.getBoundingClientRect().width * (devicePixelRatio || 1)) !== W;
-    addEventListener("resize", () => { if (stale()) { measure(); for (const l of L) draw(l, at); } drawMix(at); drawEcho(at); });
+    addEventListener("resize", () => { if (stale()) { measure(); for (const l of L) draw(l, at); } drawMix(at); drawEcho(at); drawBed(at); });
     // A click on the MIX or ECHO strip wipes what it has drawn, to watch it
     // fill again from the cursor on. The mix is drawn from the lanes' own
     // readings, so its click clears their strips too.
@@ -1580,12 +2168,12 @@
     const first = !opened && got?.length === 1 ? got[0] : kept;
     if (first) applyPattern(first);
     else {
-      const g = JSON.parse(undertoneGrid.initial);
+      const g = whole(undertoneGrid.initial);
       st.lead = g.lead; st.bass = g.bass; st.pulse = g.pulse; st.drums = lanes(g.drums);
       linkHasDrums = true;
     }
     pushParams(); // before seeding: seedGrid derives from the current params
-    if (!linkHasDrums) st.drums = lanes(JSON.parse(undertoneGrid.seedGrid(st.seed)).drums);
+    if (!linkHasDrums) st.drums = lanes(whole(undertoneGrid.seedGrid(st.seed)).drums);
     paint(); pushGrid();
     if (slot < chain) keep(snap()); // a chain from before its slots shared their settings
     if (opened) paintChain();
@@ -1593,9 +2181,10 @@
     $("play").innerHTML = "&#9654; play";
     document.querySelector("main").classList.remove("loading");
     $("mutate").hidden = !undertoneGrid.mutate;
-    for (const g of ["", ...JSON.parse(undertoneGrid.grooves())]) {
+    for (const g of ["", NONE, ...JSON.parse(undertoneGrid.grooves())]) {
       const b = document.createElement("span"); b.className = "chip"; b.textContent = g || "mood's"; b.dataset.v = g;
-      b.title = g ? "put this groove on the drum lanes, in the mood's kit; the seed draws its chance steps" : "the mood's own groove, which a mood change brings";
+      b.title = g === NONE ? "no drums: empty the drum lanes, and keep them empty through a mood change; undo brings them back"
+        : g ? "put this groove on the drum lanes, in the mood's kit; the seed draws its chance steps" : "the mood's own groove, which a mood change brings";
       b.onclick = () => pickGroove(g);
       $("drumsec").appendChild(b);
     }
@@ -1609,7 +2198,8 @@
   // steps; a burst of them (a drag across cells, a slide of the tempo) is
   // one step.
   const SLOTKEY = "undertone-grid-slots", CURKEY = "undertone-grid-slot";
-  const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} }; // storage may be blocked
+  let resetting = false; // reset has erased storage and the page is on its way out
+  const store = (k, v) => { if (resetting) return; try { localStorage.setItem(k, v); } catch {} }; // storage may be blocked
   let slots = [], slot = 0;
   // Storage holds each slot as { link }. An entry this page cannot read (a
   // newer build's, in another tab) is carried as { raw } and written back
@@ -1662,7 +2252,7 @@
     restoring = true;
     applyPattern(p, lanesOnly);
     pushParams();
-    if (!linkHasDrums) st.drums = lanes(JSON.parse(undertoneGrid.seedGrid(st.seed)).drums);
+    if (!linkHasDrums) st.drums = lanes(whole(undertoneGrid.seedGrid(st.seed)).drums);
     paint(); pushGrid();
     restoring = false;
   }
@@ -1741,7 +2331,7 @@
   }
   function pushChain() {
     const { grids, from } = chainGrids();
-    if (ready && (grids.length || chainSlots.length)) undertoneGrid.setChain(grids.length ? JSON.stringify(grids) : "", JSON.stringify(from));
+    if (ready && (grids.length || chainSlots.length)) undertoneGrid.setChain(grids.length ? grids : null, from);
     chainSlots = from;
     showChainEDN(); paintChain(); paintGhost();
   }
@@ -1790,6 +2380,92 @@
     return true;
   }
   slotsUp = true;
+  // whether a mode's controls are heard as the arc now stands
+  const heard = (mode) => arc === "both" || arc === mode;
+  // A dial left alone shows the mood's own value, and follows the mood; one that was moved is lit.
+  function showArcDials() {
+    if (!ready) return;
+    const j = undertoneGrid.moodArc(), own = j ? JSON.parse(j) : null;
+    for (const k of DIALS) {
+      const input = $("dial-" + k), label = input.parentElement, v = arcDials[k] ?? (own ? own[k] : 0);
+      label.hidden = !own;
+      input.disabled = !heard(label.closest(".arcgroup").dataset.for);
+      label.classList.toggle("set", arcDials[k] != null);
+      input.value = k === "phrase" ? v : Math.round(v * 100);
+      label.querySelector("span").textContent = k === "phrase" ? `${v}` : `${Math.round(v * 100)}`;
+    }
+    $("dial-reset").hidden = !Object.values(arcDials).some((v) => v != null);
+  }
+  const showArc = () => {
+    // the name opens and closes the panel; beside it the mode, which shows while it is closed
+    $("arcsay").textContent = arc || "off"; $("arcsay").classList.toggle("on", !!arc);
+    $("archead").classList.toggle("off", !arc);
+
+    $("arcbtn").setAttribute("aria-expanded", arcOpen);
+    $("arcstrip").hidden = !arcOpen; $("arcstrip").classList.toggle("off", !arc);
+    for (const b of document.querySelectorAll("#arcmode button")) { b.classList.toggle("on", b.dataset.arc === arc); b.setAttribute("aria-pressed", b.dataset.arc === arc); }
+    for (const g of document.querySelectorAll(".arcgroup")) g.classList.toggle("off", !heard(g.dataset.for));
+    // depth scales the sections, which memory alone doesn't have: it is phrasing's. The two
+    // buttons stay live in a dim group: they are this grid's own, saved in its link, and a
+    // link's must be able to be taken off whatever mode this browser's arc is in.
+    $("arcdepth").disabled = !heard("phrasing");
+    // the dials too, here and not only once the engine is up: the panel may be open before it is
+    for (const k of DIALS) $("dial-" + k).disabled = !heard($("dial-" + k).closest(".arcgroup").dataset.for);
+    $("arcdepth").value = Math.round(arcDepth * 100); $("arcdepthv").textContent = Math.round(arcDepth * 100);
+    showArcDials();
+  };
+  for (const k of DIALS) {
+    $("dial-" + k).oninput = (e) => { arcDials[k] = k === "phrase" ? +e.target.value : e.target.value / 100; store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
+  }
+  $("dial-reset").onclick = () => { arcDials = noDials(); store(ARCKEY + "-dials", JSON.stringify(arcDials)); pushParams(); };
+  // the arc levels all four lanes or none; memory varies the lead, the one lane it keeps lines for
+  $("arclanesbtn").onclick = () => { st.arc = st.arc.length ? [] : [...WRITTEN]; paint(); pushGrid(); };
+  $("variesbtn").onclick = () => { st.varies = st.varies.length ? [] : ["lead"]; paint(); pushGrid(); };
+  $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
+  $("arcbtn").onclick = $("arcsay").onclick = () => { arcOpen = !arcOpen; store(ARCKEY + "-open", String(+arcOpen)); showArc(); dispatchEvent(new Event("resize")); };
+  $("arcbtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); $("arcbtn").click(); } }; // stopped: space is play and stop on the window
+  for (const b of document.querySelectorAll("#arcmode button")) b.onclick = () => { if (arc === b.dataset.arc) return; arc = b.dataset.arc; store(ARCKEY, arc); showArc(); pushParams(); }; // the marks stay through a change of mode, and through off: they are what has played
+  showArc();
+  // Spike: the arc as it goes, asked for a few times a second and logged a
+  // pattern at a time, with the slot of the chain each pattern played: to
+  // see whether its sections fall where the chain turns.
+  const arcLog = [];
+  function paintArc(a) {
+    const pc = (x) => `${Math.round(x * 100)}%`;
+    $("arcnow").innerHTML = `arc: phrase <b>${a.Phrase + 1}</b>, <b>${a.Section}</b>` + (a.Cycle ? `, chords <b>${a.Cycle}</b>` : `, chord <b>${a.Chord}</b>`) +
+      `, lead <b>${a.Lead}</b>, pad <b>${a.Pad}</b>, tension ${pc(a.Tension)}` + (a.Fill ? ", a fill ends this pattern" : "") + (a.Held ? ", tension is holding off the break" : "");
+    paintLog();
+  }
+  // Apart from the readout: the row is drawn again when its width changes, stopped too.
+  function paintLog() {
+    const fit = Math.max(1, Math.floor(($("arclog").clientWidth + 2) / 19)); // the newest that the row holds
+    const html = arcLog.map((e, k) => {
+      const prev = arcLog[k - 1], now = playing && k === arcLog.length - 1 ? " now" : "";
+      if (e.Off) return `<span class="p off${now}${prev && prev.Slot !== e.Slot ? " edge" : ""}" title="pattern ${e.Pattern}: the arc was off"><i></i>${e.Slot < 0 ? "" : e.Slot + 1}</span>`;
+      const cls = ["p" + now, e.Section, prev && !prev.Off && prev.Phrase !== e.Phrase ? "new" : "", e.Fill ? "fill" : "", prev && prev.Slot !== e.Slot ? "edge" : ""].join(" ");
+      return `<span class="${cls}" title="pattern ${e.Pattern}: ${e.Section}, phrase ${e.Phrase + 1}, chord ${e.Chord}, lead ${e.Lead}, pad ${e.Pad}"><i></i>${e.Slot < 0 ? "" : e.Slot + 1}</span>`;
+    }).slice(-fit).join("");
+    // only when it differs: this is asked five times a second, and writing it again would start the ring's pulse over
+    if (html !== paintLog.was) $("arclog").innerHTML = paintLog.was = html;
+  }
+  addEventListener("resize", paintLog);
+  let chordWas = null; // the chord of the pattern last asked after, null while stopped
+  setInterval(() => {
+    if (!ready || !playing) { chordWas = null; if (paintLog.was && paintLog.was.includes(" now")) paintLog(); return; } // stopped: nothing is in progress
+    const j = undertoneGrid.arc();
+    if (!j) return;
+    const a = JSON.parse(j), last = arcLog[arcLog.length - 1];
+    // The bed's chord moves with the arc off too. The air is noise, and has none.
+    if (chordWas !== null && a.Chord !== chordWas) bedMark(["drone", "fifth", "pad"].filter((n) => bedPlaying().includes(n)), 3);
+    chordWas = a.Chord;
+    // With the arc off a pattern is still logged, as one it had no part in: only where it fell.
+    const e = arc ? a : { Pattern: a.Pattern, Slot: a.Slot, Off: true };
+    if (last && e.Pattern < last.Pattern) arcLog.length = 0; // started over
+    if (!last || e.Pattern !== last.Pattern) { arcLog.push(e); if (arcLog.length > 56) arcLog.shift(); }
+    // a pattern keeps the kind it began as: the arc put off or on partway does not remake its mark
+    else if (!!last.Off === !!e.Off) arcLog[arcLog.length - 1] = e;
+    arc ? paintArc(a) : paintLog();
+  }, 200);
   const NEXTKEY = "undertone-grid-next";
   function showNext(on) {
     document.documentElement.classList.toggle("next", on); $("nextbtn").classList.toggle("on", on);
@@ -1811,15 +2487,16 @@
     else if (openChain(got)) { lastAt = 0; applyPattern(slots[slot]); } // its own step back, not part of the last edit
     else { history.replaceState(null, "", encode()); return; } // the address goes back to what is on screen
     pushParams();
-    if (!linkHasDrums) st.drums = lanes(JSON.parse(undertoneGrid.seedGrid(st.seed)).drums);
+    if (!linkHasDrums) st.drums = lanes(whole(undertoneGrid.seedGrid(st.seed)).drums);
     paint(); pushGrid();
   });
   // A groove picked here is a choice of drums, as an edit is; "the mood's"
   // goes back to the mood's own and lets a mood change bring its groove again.
+  // None is a choice too, of empty lanes.
   function pickGroove(g) {
     if (!ready) return;
-    groove = g;
-    st.drums = lanes(g ? JSON.parse(undertoneGrid.grooveDrums(g, st.seed)) : JSON.parse(undertoneGrid.seedGrid(st.seed)).drums);
+    groove = g === NONE ? "" : g;
+    st.drums = g === NONE ? lanes() : lanes(g ? JSON.parse(undertoneGrid.grooveDrums(g, st.seed)) : whole(undertoneGrid.seedGrid(st.seed)).drums);
     drumsChosen = !!g;
     paint(); pushGrid(); // the chip shows the pick; a status line for it moved the header
   }

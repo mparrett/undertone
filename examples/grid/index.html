@@ -52,6 +52,8 @@
   label.tension input { width: 120px; accent-color: var(--mut); } /* the backing's grey, not a lane's colour */
   label.tension span { min-width: 3ch; font-size: 12px; letter-spacing: 0; color: var(--fg); }
   label.feel { color: var(--lead); } label.feel input { accent-color: var(--lead); } /* how the lead and bass are struck: the lead's colour, not the backing's grey */
+  .patrow #pattern { flex: 1; } #pattern .away { margin-left: auto; display: inline-flex; gap: 5px; } /* copy link, and the studio after it, at the right of a row the bar fills: one thing, so they wrap together */
+  #backing label.tension:first-child { margin-left: 0; } /* the row's first now, where the backing's switch was */
   #pattern { gap: 8px 6px; } /* four controls: at 8px the last wraps alone on a 390px phone */
   label.seed { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); }
   #seed { font: inherit; font-size: 12px; width: 40px; padding: 2px; text-align: center; color: var(--fg); background: var(--panel);
@@ -137,7 +139,7 @@
   /* with a chain on, the slots are always in view: a click picks one */
   .chained .pick.slots .pickbtn { display: none; }
   #follow.held { border-style: dashed; } /* waiting on an edit before it moves on */
-  .chained #pattern .lab { display: none; } /* room for the slots and follow on the one line */
+  .chained #pattern .lab:not(.keep) { display: none; } /* room for the slots and follow on the one line */
   .chained .pick.slots .drawer { display: flex; position: static; width: auto; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; }
   .lane.of-lead span { color: var(--lead); } .lane.of-bass span { color: var(--bass); }
   .lane.of-pulse span { color: var(--pulse); } .lane.of-drums span { color: var(--drum); }
@@ -226,7 +228,11 @@
   /* next: a ghost of the four steps that play after this grid, to the right
      of every lane, so the join can be seen while its last notes are written.
      Not cells: it cannot be edited. Only where there is room beside the grid. */
-  .ghost, .here { display: none; }
+  .ghost, #slotstrip { display: none; }
+  /* the slot changing, wherever it is named: on a narrow screen that is the slot's own button */
+  @keyframes slotpulse { from { color: #fff; border-color: #fff; background: #3a3a46; } }
+  .pick.slots .pickbtn.flash { animation: slotpulse .7s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .pick.slots .pickbtn.flash { animation: none; } }
   @media (min-width: 900px) {
     html.next { --cell: calc((16 * var(--cell16) - 12px) / 20); }
     @supports (width: round(down, 1px, 1px)) { html.next { --cell: round(down, calc((16 * var(--cell16) - 12px) / 20), 2px); } }
@@ -245,18 +251,25 @@
     .pulse .ghost .g.on::after { background: var(--pulse); border: 1px solid var(--pulse); }
     .drums .ghost .g.on::after { background: var(--drum); border: 1px solid var(--drum); }
     .drums .ghost .g.ch::after { border: 1px dashed var(--drum); }
-    /* the slot on screen, at the lane's left as the ghost's is at its right: (1) … (2) reads as from and to */
-    /* left of the lane's name: over the cells is the lane's strip */
-    html.next .here { display: block; position: absolute; right: calc(100% + 18px); bottom: calc(100% + 5px); z-index: 1; pointer-events: none;
-                      font-size: 10px; line-height: 14px; color: var(--fg); white-space: nowrap; }
-    /* the slot changing: its number swells and settles, and the ghost shows at full strength
+    /* The slot on screen, named down the left of the lanes: one name for all that is the slot's
+       own, the lanes and what is in their bars, where a (1) over each lane's name said it four
+       times and only with next on. The ghost's, at the right, is the slot that plays after. */
+    #slotstrip { display: block; position: absolute; left: -40px; top: 0; bottom: 0; width: 16px; pointer-events: none;
+                 border-left: 2px solid var(--line); }
+    html.next #slotstrip { left: calc(-40px - 2 * var(--cell) - 6px); } /* moved as the lanes are */
+    #slotstrip span { position: absolute; left: 3px; top: 0; writing-mode: vertical-rl; transform: rotate(180deg);
+                      font-size: 10px; line-height: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--mut); white-space: nowrap; }
+    /* the slot changing: the strip lights and settles, and the ghost shows at full strength
        for a moment, so that a change made by follow is not missed */
-    @keyframes slotflash { from { color: #fff; transform: scale(1.8); } }
+    @keyframes stripflash { from { border-left-color: #fff; box-shadow: -6px 0 12px -4px #fff8; } }
+    @keyframes slotflash { from { color: #fff; } }
+    @keyframes tagflash { from { color: #fff; transform: scale(1.8); } }
     @keyframes ghostflash { from { opacity: 1; } }
-    .here { transform-origin: right bottom; } .ghost .tag { transform-origin: left bottom; }
-    .here.flash, .ghost .tag.flash { animation: slotflash .7s ease-out; }
+    .ghost .tag { transform-origin: left bottom; }
+    #slotstrip.flash { animation: stripflash .9s ease-out; } #slotstrip.flash span { animation: slotflash .9s ease-out; }
+    .ghost .tag.flash { animation: tagflash .7s ease-out; }
     .ghost.flash { animation: ghostflash .7s ease-out; }
-    @media (prefers-reduced-motion: reduce) { .here.flash, .ghost .tag.flash, .ghost.flash { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { #slotstrip.flash, #slotstrip.flash span, .ghost .tag.flash, .ghost.flash { animation: none; } }
     .ghost .tag { position: absolute; left: 2px; bottom: 100%; font-size: 10px; line-height: 14px; color: var(--mut); white-space: nowrap; }
   }
   .c.head::after { background: #23232b; }
@@ -365,7 +378,8 @@
     #backing { display: contents; }
     .backrow { gap: 6px 12px; }
     label.tension, label.listen { margin-left: 0; flex: 1 1 40%; min-width: 0; }
-    label.tension:not(.feel) { flex-basis: 60%; } label.listen { flex-basis: 50%; } label.tension.feel { flex-basis: 30%; }
+    label.tension:not(.feel) { flex-basis: 45%; } label.listen { flex-basis: 50%; } label.tension.feel { flex-basis: 45%; } /* tension and feel share a row evenly, now the backing's switch is not on it */
+    #pattern .away { margin-left: 0; } /* on a row of their own here, at its start as every row is */
     label.tension input, label.listen input { flex: 1; width: auto; min-width: 0; }
     /* each readout keeps the width of its longest text ("100%", "-12 dB · game", "100% · mood's"):
        one that changed width would move the slider under the finger */
@@ -475,10 +489,10 @@
   <label class="tempo"><span class="word">tempo</span> <input id="bpm" type="range" min="40" max="200" step="1" value="110"><span id="bpmv">110</span>
       <button class="bed" id="moodtempo" type="button" aria-pressed="true" aria-label="manual tempo" title="manual: the tempo is the slider's. Off, it is the tempo as a game hears it, the mood's own, quickening with tension; the slider shows it, and starts from there when this is turned on again">manual</button></label>
   </div>
-  <!-- the backing: the bed and what colours it, a row of its own -->
+  <!-- what colours every grid, as the mood's row does: tension and feel. The backing's own switch is
+       with the pattern, whose it is: each slot of a chain keeps its own -->
   <div class="toolbar backrow">
-  <div class="bar" id="backing"><span class="lab">backing</span>
-    <span class="seg" style="--lane: var(--fg)" title="the backing under the notes. bed: the generator's drone, pad and air. none: the grid's lanes alone. Saved in the link"><button id="bed">bed</button><button id="nobed">none</button></span>
+  <div class="bar" id="backing">
     <label class="tension" title="the game's tension: fills, the mood's busy and the bed's colour follow it; the grid's drum level stays as it is, and its tempo too unless the tempo is the mood's">tension <input id="tension" type="range" min="0" max="100" step="5" value="0"><span id="tensionv">0%</span></label>
     <label class="tension feel" title="feel: how unevenly the lead and bass are struck. At 0 every note is alike; raised, strong beats are louder, a harder note is brighter and rings longer, each note differs a little in tone and tuning, and each starts a little after its step, by an amount that wanders.">feel <input id="feel" type="range" min="0" max="100" step="5" value="0"><span id="feelv">0%</span></label></div>
   <label class="listen" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">vol <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
@@ -486,17 +500,22 @@
   </div>
   <!-- the pattern's own controls, under the backing: the mood, its seed and what colours it are the
        setting, read first; these act on what is written in it -->
-  <div class="toolbar">
+  <div class="toolbar patrow">
   <div class="bar" id="pattern"><span class="lab">pattern</span>
     <button id="dice" title="write a new random pattern on every written lane; the seed, and so the key, stay">&#8635; random</button>
     <button id="clear" title="empty the grid">clear</button>
     <button id="undo" disabled title="undo the last change (⌘Z or ctrl-Z)">&#8630; undo</button>
-    <button id="share" title="copy a link that opens this pattern">copy link</button>
-    <button id="tostudio" hidden title="open this pattern in the studio, in a new tab: one grid of a theme, or the chain's grids while a chain is on, over this mood, seed, tension and bed. The studio plays it in the mood's own voices and tempo; the lead and bass voices, tempo and busy here stay here.">studio &#8599;</button>
     <div class="pick slots"><button class="pickbtn" title="eight slots kept in this browser: picking one loads it, and every change saves to the one picked">slot 1</button><div class="bar drawer slotchips" id="slots"></div></div>
     <div class="pick chain"><button class="pickbtn" title="chain: play slots 1 to the number picked, one after another and round again, in place of the one slot. Empty slots are skipped, and a slot picked from past the chain's end plays alone. Every slot plays in the mood, voices, tempo and seed on screen; the notes, drums and bed are its own. The grid stays on the slot picked, and shows the playhead while that slot is the one playing.">chain off</button><div class="bar drawer" id="chain"></div></div>
     <button class="bed" id="follow" hidden title="follow: the grid shows whichever slot of the chain is playing, and moves on with it. Off, it stays on the slot picked. Picking a slot turns it off. It waits a couple of seconds after an edit (dashed) before moving on.">follow</button>
+    <span class="lab keep">backing</span>
+    <span class="seg" style="--lane: var(--fg)" title="the backing under the notes. bed: the generator's drone, pad and air. none: the grid's lanes alone. This grid's own: each slot of a chain keeps its. Saved in the link"><button id="bed">bed</button><button id="nobed">none</button></span>
     <button id="mutate" hidden title="a variation of this pattern, computed by lg code">mutate (lg)</button>
+    <!-- what leaves the page, apart at the row's end -->
+    <span class="away">
+    <button id="share" title="copy a link that opens this pattern">copy link</button>
+    <button id="tostudio" hidden title="open this pattern in the studio, in a new tab: one grid of a theme, or the chain's grids while a chain is on, over this mood, seed, tension and bed. The studio plays it in the mood's own voices and tempo; the lead and bass voices, tempo and busy here stay here.">studio &#8599;</button>
+    </span>
   </div>
   </div>
   <!-- what is drawn above the notes -->
@@ -511,6 +530,7 @@
   </div>
  </header>
  <section>
+  <div id="slotstrip" aria-hidden="true"><span></span></div>
 
   <div id="arcstrip" hidden>
     <div id="arcdials">
@@ -573,7 +593,7 @@
       <li>Rows are scale degrees, so the pattern stays in key when the mood changes.</li>
       <li><b>&#8635; random</b> writes a new pattern on every written lane, and the &#8635; in a lane's bar on that lane alone. The <b>seed</b> is something else: the engine's own dice, which picks the key, the bed's patterns and what a generated lane plays, and leaves written notes as they are (the mood's own groove, until you choose drums, is the mood's and follows it).</li>
       <li>Drum cells are sixteenths: a tap cycles hit, accent, ghost, chance, rest.</li>
-      <li>Beside the bed, <b>tension</b> is the game's: as it rises, dotted fills come more often, the mood's busy rises, and the bed tightens. The grid's drums keep their level, and the tempo stays the slider's while <b>manual</b> beside it is on: off, the tempo is the mood's own and quickens with tension, as in a game.</li>
+      <li><b>Tension</b> is the game's: as it rises, dotted fills come more often, the mood's busy rises, and the bed tightens. The grid's drums keep their level, and the tempo stays the slider's while <b>manual</b> beside it is on: off, the tempo is the mood's own and quickens with tension, as in a game.</li>
       <li>A dashed drum cell is a chance step: each time round it plays, softly, at the <b>busy</b> chance, or rests. A drum cell that plays flashes and fades, so a chance step that played fills in for a moment. Dotted is a fill. Most moods' own busy is 0%.</li>
       <li>Click a drum lane's name to make it loop at its own length (&#x21bb;3 loops every 3 sixteenths). The loop runs on across patterns, so each pass starts it somewhere else: ticks mark where its figure starts again, and 2/3 counts the passes until it lines up with the pattern again. A tap in a looping lane edits the figure, every repeat at once; <b>grid</b> puts it back in step with the pattern, as it is playing.</li>
       <li><kbd>alt</kbd>- or <kbd>shift</kbd>-click a cell to hear it without placing it.</li></ul></div>
@@ -818,7 +838,6 @@
       const c = document.createElement("div"); c.className = "g"; c.dataset.r = r; c.dataset.i = i; g.appendChild(c);
     }
     $(id).appendChild(g);
-    const here = document.createElement("span"); here.className = "here"; here.setAttribute("aria-hidden", "true"); $(id).appendChild(here);
   }
   // A looping lane runs on across patterns, so each pass starts it somewhere
   // else in its loop. patRun is the sixteenth of the run the pattern heard
@@ -849,19 +868,21 @@
     const g = n >= 0 && n !== slot ? lanesGrid(slots[n]?.lanes) : null;
     return g ? { g, n } : { g: liveGrid(), n: slot };
   }
+  // a name that says so when it changes; not the first time, when there was nothing to change from
+  const name = (el, text, ...also) => {
+    if (el.textContent === text) return;
+    const first = !el.textContent; el.textContent = text;
+    if (!first) for (const e of [el, ...also]) { e.classList.remove("flash"); void e.offsetWidth; e.classList.add("flash"); }
+  };
   function paintGhost() {
-    if (!document.documentElement.classList.contains("next") || !slotsUp) return;
+    if (!slotsUp) return;
+    // the slot on screen, whether or not the ghost shows: its strip, and its own button where there is no strip
+    name($("slotstrip").firstChild, `slot ${slot + 1}`, $("slotstrip"), document.querySelector(".pick.slots .pickbtn"));
+    if (!document.documentElement.classList.contains("next")) return;
     const { g, n } = nextGrid();
-    // not the first time, when there was nothing to change from
-    const name = (el, text, ...also) => {
-      if (el.textContent === text) return;
-      const first = !el.textContent; el.textContent = text;
-      if (!first) for (const e of [el, ...also]) { e.classList.remove("flash"); void e.offsetWidth; e.classList.add("flash"); }
-    };
-    for (const el of document.querySelectorAll(".here")) name(el, `(${slot + 1})`);
     for (const el of document.querySelectorAll(".ghost")) {
       const lane = el.parentElement.id;
-      name(el.querySelector(".tag"), `(${n + 1})`, el);
+      name(el.querySelector(".tag"), `slot ${n + 1}`, el);
       for (const c of el.querySelectorAll(".g")) {
         const r = +c.dataset.r, i = +c.dataset.i;
         let on = false, ch = false;

@@ -716,6 +716,25 @@ def bed_ticks(browser, url):
         check("no page errors (bed ticks)", not p.errors, p.errors)
 
 
+def slot_frame(browser, url):
+    """What is a slot's own is with the pattern, and the slot on screen is named beside the lanes and says so when it changes."""
+    a, b = link(FAST, "1000000000000000"), link(FAST, "0000000010000000")
+    strip = "[document.querySelector('#slotstrip span').textContent, document.getElementById('slotstrip').classList.contains('flash'), getComputedStyle(document.getElementById('slotstrip')).display]"
+    with Page(browser, url, [a, b], chain=2) as p:
+        check("the backing's switch is with the pattern", p.js("!!document.querySelector('#pattern #bed') && !document.querySelector('#backing #bed')"))
+        check("copy link sits at the pattern row's right end", p.js("(() => { const r = (e) => e.getBoundingClientRect(); return r(document.querySelector('#pattern')).right - r(document.querySelector('#pattern .away')).right < 2 && r(document.getElementById('share')).left > r(document.getElementById('nobed')).right; })()"))
+        check("the slot on screen is named down the left of the lanes", p.js(strip) == ["slot 1", False, "block"], p.js(strip))
+        left = p.js("(() => { const r = (e) => e.getBoundingClientRect(); return [r(document.getElementById('slotstrip')).right, r(document.querySelector('.lanegroup .lane span')).left, r(document.getElementById('slotstrip')).left]; })()")
+        check("clear of the lanes' names, and on the page", left[0] <= left[1] and left[2] >= 0, left)
+        p.js("pickSlot(1)")
+        check("another slot picked, it names that one and flashes", p.reaches("document.querySelector('#slotstrip span').textContent === 'slot 2'", 3) and p.js(strip)[1], p.js(strip))
+        check("and the slot's own button flashes with it", p.js("document.querySelector('.pick.slots .pickbtn').classList.contains('flash')"))
+        p.pg.click("#nextbtn")
+        p.js("pickSlot(0)")
+        check("with next off too", p.reaches("document.querySelector('#slotstrip span').textContent === 'slot 1'", 3), p.js(strip))
+        check("no page errors (slot frame)", not p.errors, p.errors)
+
+
 def no_drums(browser, url):
     """The drums picker offers none: empty lanes, kept through a mood change, and named for what they are."""
     label = "document.querySelector('.pick.drums .pickbtn').textContent"
@@ -797,7 +816,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, slot_frame, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

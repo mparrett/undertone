@@ -484,6 +484,7 @@ def bed_strips(browser, url):
         high = p.js("document.documentElement.scrollHeight")
         p.pg.click("#bedhead span")
         check("the bed's name folds its strips away", p.js("getComputedStyle(document.querySelector('#bedlanes .lane')).display") == "none")
+        check("and its switch with them", p.js("getComputedStyle(document.getElementById('bedbar')).display") == "none")
         check("and the rows are given the room", p.js(took)[0] == p.js(took)[1] and p.js(row) >= tall, [p.js(took), tall, p.js(row)])
         # the cells take up what the strips gave, so the page is as tall either way, to a rounding of a row
         check("the page is no taller either way", abs(p.js("document.documentElement.scrollHeight") - high) <= 17, [high, p.js("document.documentElement.scrollHeight")])
@@ -730,8 +731,8 @@ def slot_frame(browser, url):
     a, b = link(FAST, "1000000000000000"), link(FAST, "0000000010000000")
     strip = "[document.querySelector('#slotstrip span').textContent, document.getElementById('slotstrip').classList.contains('flash'), getComputedStyle(document.getElementById('slotstrip')).display]"
     with Page(browser, url, [a, b], chain=2) as p:
-        check("the backing's switch is with the pattern", p.js("!!document.querySelector('#pattern #bed') && !document.querySelector('#backing #bed')"))
-        check("play and restart end the pattern's row", p.js("(() => { const r = (e) => e.getBoundingClientRect(); return r(document.querySelector('#pattern')).right - r(document.getElementById('restart')).right < 2 && r(document.getElementById('play')).left > r(document.getElementById('nobed')).right; })()"))
+        check("the backing's switch is under the bed's name, over its strips", p.js("(() => { const t = (q) => document.querySelector(q).getBoundingClientRect().top; return !!document.querySelector('#bedgroup #bed') && t('#bedhead') < t('#bed') && t('#bed') < t('#bedlanes'); })()"))
+        check("play and restart end the pattern's row", p.js("(() => { const r = (e) => e.getBoundingClientRect(); return r(document.querySelector('#pattern')).right - r(document.getElementById('restart')).right < 2 && r(document.getElementById('play')).left > r(document.getElementById('clear')).right; })()"))
         check("the slot on screen is named down the left of the lanes", p.js(strip) == ["slot 1", False, "block"], p.js(strip))
         left = p.js("(() => { const r = (e) => e.getBoundingClientRect(); return [r(document.getElementById('slotstrip')).right, r(document.querySelector('.lanegroup .lane span')).left, r(document.getElementById('slotstrip')).left]; })()")
         check("clear of the lanes' names, and on the page", left[0] <= left[1] and left[2] >= 0, left)
@@ -756,6 +757,12 @@ def arc_row(browser, url):
         p.play()
         marks = "document.querySelectorAll('#arclog .p').length"
         check("the arc's marks are drawn as it plays", p.reaches(f"{marks} >= 2", 40), p.js(marks))
+        ring = "(() => { const ps = [...document.querySelectorAll('#arclog .p')], n = ps.filter((e) => e.classList.contains('now')); return [n.length, n[0] === ps[ps.length - 1], n[0] ? getComputedStyle(n[0].querySelector('i')).outlineStyle : '']; })()"
+        check("the pattern playing is ringed, the newest and only it", p.js(ring) == [1, True, "solid"], p.js(ring))
+        p.pg.click("#play")
+        check("stopped, nothing is ringed", p.reaches("document.querySelectorAll('#arclog .p.now').length === 0", 5))
+        p.play()
+        p.wait(f"{marks} >= 2", 40)
         at = "(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), m = document.querySelector('#arclog .p:last-child').getBoundingClientRect(); return [document.getElementById('arcstrip').hidden, m.width > 0 && m.height > 0, Math.abs((m.top + m.bottom) / 2 - (r('arcbtn').top + r('arcbtn').bottom) / 2) < 4, m.left > r('arcsay').right, r('archead').height]; })()"
         got = p.js(at)
         check("with the panel shut, on the name's row and after the mode", got[:4] == [True, True, True, True], got)
@@ -781,7 +788,16 @@ def arc_row(browser, url):
         p.pg.click("#arcmode [data-arc=phrasing]")
         check("a longer mode's name does not move the marks", p.js(left) == was, [was, p.js(left)])
         p.pg.click("#arcmode [data-arc='']")
-        check("the arc off, the marks stay, dimmed", p.js(marks) > 10 and p.js("getComputedStyle(document.getElementById('arclog')).opacity") == "0.4" and p.js(left) == was, p.js(marks))
+        check("the arc off, the marks stay where they were", p.js(marks) > 10 and p.js(left) == was, p.js(marks))
+        # played with the arc off, a pattern gets an empty dashed box after them
+        if not p.js("playing"):
+            p.pg.click("#play")
+        offs = "document.querySelectorAll('#arclog .p.off').length"
+        check("a pattern played with the arc off is marked", p.reaches(f"{offs} >= 2", 40), p.js(offs))
+        box = p.js("(() => { const ps = [...document.querySelectorAll('#arclog .p')], o = ps.findIndex((e) => e.classList.contains('off')), s = getComputedStyle(ps[ps.length - 1].querySelector('i')); return [o >= 0 && ps.slice(o).every((e) => e.classList.contains('off')), s.borderTopStyle, s.backgroundColor, ps[ps.length - 1].title.includes('arc was off')]; })()")
+        check("as an empty dashed box, after any marks the arc made", box == [True, "dashed", "rgba(0, 0, 0, 0)", True], box)
+        p.pg.click("#arcmode [data-arc=memory]")
+        check("and the arc on again, its marks follow those", p.reaches("(() => { const ps = [...document.querySelectorAll('#arclog .p')]; return !ps[ps.length - 1].classList.contains('off') && ps.some((e) => e.classList.contains('off')); })()", 40))
         cols = p.js("['#arcbtn', '#bedhead span', '.lanegroup .lane span'].map((q) => getComputedStyle(document.querySelector(q)).color)")
         check("the arc's name and the bed's each have a colour of their own, as a lane's has", len(set(cols)) == 3 and p.js("getComputedStyle(document.documentElement).getPropertyValue('--mut')") and all(c != "rgb(138, 133, 118)" for c in cols), cols)
         check("no page errors (arc row)", not p.errors, p.errors)

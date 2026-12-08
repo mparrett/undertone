@@ -31,13 +31,13 @@
   #play:disabled { border-color: var(--line); background: var(--panel); color: var(--mut); }
   #play.on { border-color: var(--lead); background: #2a2414; }
   .chip { padding: 2px 7px; font-size: 12px; border-radius: 6px; color: var(--mut); }
-  .toolbar button, .away button, header > button, .pair button, .lanebar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
+  .toolbar button, .away button, header > button, .pair button, .lanebar button, #bedbar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
   #transport button { padding: 5px 12px; font-size: 14px; }
   #transport #helpbtn { margin-left: auto; } /* at the row's right end */
   /* compact at every width for a mouse; a touch screen gets controls a finger can hit */
   @media (pointer: coarse) {
     #transport button, #play { padding: 8px 12px; font-size: 16px; }
-    .chip, .toolbar button, .away button, header > button, .pair button, .lanebar button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
+    .chip, .toolbar button, .away button, header > button, .pair button, .lanebar button, #bedbar button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
   }
   .chip.on { color: var(--fg); border-color: var(--mut); background: #22222a; }
   label.tempo { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; font-size: 13px; color: var(--mut); }
@@ -185,7 +185,9 @@
   #bedhead span:hover, #bedhead span:focus-visible { color: var(--fg); outline: none; }
   #bedhead span::after { content: "\00A0\25BE"; } /* as a lane's name: the caret to its left */
   :root.bedshut #bedhead span::after { content: "\00A0\25B8"; }
-  :root.bedshut #bedlanes .lane { display: none; }
+  #bedbar { display: flex; align-items: center; margin: 0 0 5px 32px; min-height: 24px; } /* a lane's bar in its measures; not one by class, having no voice or cells */
+  #bedbar .seg button:first-child { border-radius: 6px 0 0 6px; } #bedbar .seg button:last-child { border-radius: 0 6px 6px 0; } /* joined, as a switch is: the chip rule names the bar by id, and would round both */
+  :root.bedshut #bedlanes .lane, :root.bedshut #bedbar { display: none; }
   /* greyed: the strips at an idle strip's own dimness, not that again on top of it, which left
      them all but unseen while stopped; and the name, which is still a control, less than they */
   #bedlanes { transition: filter .3s; }
@@ -360,7 +362,7 @@
      beside its name, there with the panel shut */
   #arcline { display: flex; align-items: center; gap: 8px; min-width: 0; }
   #arcbtn { cursor: pointer; user-select: none; color: var(--arc); } /* a colour of its own, as each lane's name has */
-  #archead.off #arcbtn { opacity: .6; } #archead.off #arclog { opacity: .4; } /* what it did before it was put off: kept, as the modes' marks are from one to the next */ /* the arc off: dimmer, as the bed's name is with the backing none */
+  #archead.off #arcbtn { opacity: .6; } /* the marks it made before it was put off are kept, as the modes' are from one to the next */ /* the arc off: dimmer, as the bed's name is with the backing none */
   #arcbtn:hover, #arcbtn:focus-visible { color: var(--fg); outline: none; }
   #arcbtn::after { content: "\00A0\25B8"; } #arcbtn[aria-expanded="true"]::after { content: "\00A0\25BE"; }
   #arcsay { flex: none; width: 8ch; /* its longest, phrasing: the marks after it do not move as the mode changes */ font-style: normal; font-size: 11px; color: var(--mut); opacity: .7; cursor: pointer; } #arcsay.on { color: var(--fg); opacity: 1; }
@@ -382,6 +384,12 @@
   #arclog .p.fill i { box-shadow: inset 0 -3px 0 var(--fg); }
   #arclog .p.break { color: var(--mut); } /* the slot's number is drawn in the mark, dark on the others */
   #arclog .p.edge { font-weight: 700; }
+  /* the pattern now playing: its mark is drawn as the pattern starts, and ringed until the next takes its place */
+  #arclog .p.now i { outline: 1px solid var(--fg); outline-offset: -1px; /* over its border: the row clips what is outside it */ animation: arcnow .7s ease-in-out infinite alternate; }
+  @keyframes arcnow { to { outline-color: transparent; } }
+  @media (prefers-reduced-motion: reduce) { #arclog .p.now i { animation: none; } } /* ringed, and still */
+  /* a pattern played with the arc off: an empty dashed box, so the row goes on and shows where the arc was out */
+  #arclog .p.off { color: var(--mut); } #arclog .p.off i { background: none; border: 1px dashed var(--mut); opacity: .55; }
   #arclog { isolation: isolate; } /* the marks' own stacking, for the number over its block */
   #arclog .build i { background: var(--build); } #arclog .hold i { background: var(--hold); } #arclog .thin i { background: var(--thin); }
   #arclog .break i { background: var(--break); } #arclog .return i { background: var(--return); }
@@ -446,7 +454,7 @@
      what give them room. */
   @media (min-width: 900px) {
     :root { --other: 457px; /* 33px of it the backing row, 20px the arc's name and the air under it */
-            --bedh: 64px; /* the bed's name, 12px and 2px under it, and its strips: four of 8px, 2px between, 12px under; 24px while they are folded away, the name and the 12px */
+            --bedh: 93px; /* the bed's name, 12px and 2px under it, its bar, 24px and 5px under it, and its strips: four of 8px, 2px between, 12px under; 24px while they are folded away, the name and the 12px */
             /* --cell16 is a cell with the grid's 16 steps filling the column. The column keeps
                that width whatever is shown in it: with the ghost on, its four steps and their
                12px gap go inside, and every cell narrows to make the room. */
@@ -551,8 +559,6 @@
     <div class="pick slots"><button class="pickbtn" title="eight slots kept in this browser: picking one loads it, and every change saves to the one picked">slot 1</button><div class="bar drawer slotchips" id="slots"></div></div>
     <div class="pick chain"><button class="pickbtn" title="chain: play slots 1 to the number picked, one after another and round again, in place of the one slot. Empty slots are skipped, and a slot picked from past the chain's end plays alone. Every slot plays in the mood, voices, tempo and seed on screen; the notes, drums and bed are its own. The grid stays on the slot picked, and shows the playhead while that slot is the one playing.">chain off</button><div class="bar drawer" id="chain"></div></div>
     <button class="bed" id="follow" hidden title="follow: the grid shows whichever slot of the chain is playing, and moves on with it. Off, it stays on the slot picked. Picking a slot turns it off. It waits a couple of seconds after an edit (dashed) before moving on.">follow</button>
-    <span class="lab">backing</span>
-    <span class="seg" style="--lane: var(--fg)" title="the backing under the notes. bed: the generator's drone, pad and air. none: the grid's lanes alone. This grid's own: each slot of a chain keeps its. Saved in the link"><button id="bed">bed</button><button id="nobed">none</button></span>
     <button id="mutate" hidden title="a variation of this pattern, computed by lg code">mutate (lg)</button>
     <!-- what leaves the page, apart at the row's end -->
     <span class="away">
@@ -602,6 +608,8 @@
   </div>
   <div id="bedgroup">
   <div class="lane" id="bedhead"><span>BED</span></div>
+  <!-- the bed's own switch under its name, as a lane's controls are under the lane's -->
+  <div id="bedbar"><span class="seg" style="--lane: var(--back)" title="the backing under the notes. bed backing: the generator's drone, pad and air. no backing: the grid's lanes alone. This grid's own: each slot of a chain keeps its. Saved in the link"><button id="bed">bed backing</button><button id="nobed">no backing</button></span></div>
   <div id="bedlanes" title="the bed's layers as they play: the arc takes them out and brings them back. The fifth, pad and air turn from purple to pink as tension rises. A thin pale line is a change you made landing; a block at the start of a pass, the chord moving">
     <div class="lane"><span>DRONE</span><canvas class="strip back idle" data-bed="drone"></canvas></div>
     <div class="lane"><span>FIFTH</span><canvas class="strip back idle" data-bed="fifth"></canvas></div>
@@ -2416,27 +2424,31 @@
   // Apart from the readout: the row is drawn again when its width changes, stopped too.
   function paintLog() {
     const fit = Math.max(1, Math.floor(($("arclog").clientWidth + 2) / 19)); // the newest that the row holds
-    $("arclog").innerHTML = arcLog.map((e, k) => {
-      const prev = arcLog[k - 1];
-      const cls = ["p", e.Section, prev && prev.Phrase !== e.Phrase ? "new" : "", e.Fill ? "fill" : "", prev && prev.Slot !== e.Slot ? "edge" : ""].join(" ");
+    const html = arcLog.map((e, k) => {
+      const prev = arcLog[k - 1], now = playing && k === arcLog.length - 1 ? " now" : "";
+      if (e.Off) return `<span class="p off${now}${prev && prev.Slot !== e.Slot ? " edge" : ""}" title="pattern ${e.Pattern}: the arc was off"><i></i>${e.Slot < 0 ? "" : e.Slot + 1}</span>`;
+      const cls = ["p" + now, e.Section, prev && !prev.Off && prev.Phrase !== e.Phrase ? "new" : "", e.Fill ? "fill" : "", prev && prev.Slot !== e.Slot ? "edge" : ""].join(" ");
       return `<span class="${cls}" title="pattern ${e.Pattern}: ${e.Section}, phrase ${e.Phrase + 1}, chord ${e.Chord}, lead ${e.Lead}, pad ${e.Pad}"><i></i>${e.Slot < 0 ? "" : e.Slot + 1}</span>`;
     }).slice(-fit).join("");
+    // only when it differs: this is asked five times a second, and writing it again would start the ring's pulse over
+    if (html !== paintLog.was) $("arclog").innerHTML = paintLog.was = html;
   }
   addEventListener("resize", paintLog);
   let chordWas = null; // the chord of the pattern last asked after, null while stopped
   setInterval(() => {
-    if (!ready || !playing) { chordWas = null; return; }
+    if (!ready || !playing) { chordWas = null; if (paintLog.was && paintLog.was.includes(" now")) paintLog(); return; } // stopped: nothing is in progress
     const j = undertoneGrid.arc();
     if (!j) return;
     const a = JSON.parse(j), last = arcLog[arcLog.length - 1];
     // The bed's chord moves with the arc off too. The air is noise, and has none.
     if (chordWas !== null && a.Chord !== chordWas) bedMark(["drone", "fifth", "pad"].filter((n) => bedPlaying().includes(n)), 3);
     chordWas = a.Chord;
-    if (!arc) return;
-    if (last && a.Pattern < last.Pattern) arcLog.length = 0; // started over
-    if (!last || a.Pattern !== last.Pattern) { arcLog.push(a); if (arcLog.length > 56) arcLog.shift(); }
-    else arcLog[arcLog.length - 1] = a;
-    paintArc(a);
+    // With the arc off a pattern is still logged, as one it had no part in: only where it fell.
+    const e = arc ? a : { Pattern: a.Pattern, Slot: a.Slot, Off: true };
+    if (last && e.Pattern < last.Pattern) arcLog.length = 0; // started over
+    if (!last || e.Pattern !== last.Pattern) { arcLog.push(e); if (arcLog.length > 56) arcLog.shift(); }
+    else arcLog[arcLog.length - 1] = e;
+    arc ? paintArc(a) : paintLog();
   }, 200);
   const NEXTKEY = "undertone-grid-next";
   function showNext(on) {

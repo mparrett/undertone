@@ -664,6 +664,18 @@ def tooltips(browser, url):
         check("no page errors (tooltips)", not p.errors, p.errors)
 
 
+def help_names(browser, url):
+    """In the help a section's name has the colour it has on the page."""
+    with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
+        p.pg.click("#helpbtn")
+        col = "(q) => getComputedStyle(document.querySelector(q)).color"
+        pairs = p.js(f"[['#helpsec .n.lead', '.lane.of-lead span'], ['#helpsec .n.bass', '.lane.of-bass span'], ['#helpsec .n.pulse', '.lane.of-pulse span'], ['#helpsec .n.drums', '.lane.of-drums span'], ['#helpsec .n.bed', '#bedhead span'], ['#helpsec .n.arc', '#arcbtn']].map(([a, b]) => [({col})(a), ({col})(b)])")
+        check("the help's names of the lanes, the bed and the arc are in their colours", all(a == b for a, b in pairs) and len({a for a, _ in pairs}) == 6, pairs)
+        tense = p.js("(() => { const e = document.createElement('i'); e.style.color = 'var(--tense)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return [getComputedStyle(document.querySelector('#helpsec .n.tense')).color, c]; })()")
+        check("and tension's pink is drawn in it", tense[0] == tense[1] and tense[0] not in {a for a, _ in pairs}, tense)
+        check("no page errors (help names)", not p.errors, p.errors)
+
+
 def help_key(browser, url):
     """The ? key opens and closes the help, but not while it is being typed into a field."""
     open_ = "document.documentElement.classList.contains('help')"
@@ -943,7 +955,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, slot_frame, arc_row, top_row, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, slot_frame, arc_row, top_row, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_names, help_key):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

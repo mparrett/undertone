@@ -731,7 +731,7 @@ def slot_frame(browser, url):
     strip = "[document.querySelector('#slotstrip span').textContent, document.getElementById('slotstrip').classList.contains('flash'), getComputedStyle(document.getElementById('slotstrip')).display]"
     with Page(browser, url, [a, b], chain=2) as p:
         check("the backing's switch is with the pattern", p.js("!!document.querySelector('#pattern #bed') && !document.querySelector('#backing #bed')"))
-        check("copy link sits at the pattern row's right end", p.js("(() => { const r = (e) => e.getBoundingClientRect(); return r(document.querySelector('#pattern')).right - r(document.querySelector('#pattern .away')).right < 2 && r(document.getElementById('share')).left > r(document.getElementById('nobed')).right; })()"))
+        check("play and restart end the pattern's row", p.js("(() => { const r = (e) => e.getBoundingClientRect(); return r(document.querySelector('#pattern')).right - r(document.getElementById('restart')).right < 2 && r(document.getElementById('play')).left > r(document.getElementById('nobed')).right; })()"))
         check("the slot on screen is named down the left of the lanes", p.js(strip) == ["slot 1", False, "block"], p.js(strip))
         left = p.js("(() => { const r = (e) => e.getBoundingClientRect(); return [r(document.getElementById('slotstrip')).right, r(document.querySelector('.lanegroup .lane span')).left, r(document.getElementById('slotstrip')).left]; })()")
         check("clear of the lanes' names, and on the page", left[0] <= left[1] and left[2] >= 0, left)
@@ -748,20 +748,27 @@ def slot_frame(browser, url):
 
 
 def top_row(browser, url):
-    """The header's first row: the title at the left; the status, play, restart and the help at the right."""
-    at = "(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect(), col = document.getElementById('pattern').getBoundingClientRect(); return { order: ['status', 'play', 'restart', 'helpbtn'].map((id) => Math.round(r(id).left)), row: ['play', 'restart', 'helpbtn'].map((id) => Math.round(r(id).top + r(id).height / 2)), end: Math.round(col.right - r('helpbtn').right), title: Math.round(document.querySelector('h1').getBoundingClientRect().left - col.left) }; })()"
+    """The title at the top left, the links and the help at the top right; the status, play and restart end the pattern's row."""
+    at = "(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect(), col = document.getElementById('pattern').getBoundingClientRect(); return { order: ['share', 'helpbtn'].map((id) => Math.round(r(id).left)), row: [document.querySelector('h1').getBoundingClientRect(), r('share'), r('helpbtn')].map((b) => Math.round(b.top + b.height / 2)), low: ['dice', 'status', 'play', 'restart'].map((id) => Math.round(r(id).left)), lowrow: ['dice', 'play', 'restart'].map((id) => Math.round(r(id).top + r(id).height / 2)), lowend: Math.round(col.right - r('restart').right), end: Math.round(col.right - r('helpbtn').right), title: Math.round(document.querySelector('h1').getBoundingClientRect().left - col.left) }; })()"
     with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
         got = p.js(at)
-        check("the status, play, restart and the help run left to right", got["order"] == sorted(got["order"]), got)
-        check("on one row", max(got["row"]) - min(got["row"]) <= 2, got)
+        check("copy link and then the help, on the title's row", got["order"] == sorted(got["order"]) and max(got["row"]) - min(got["row"]) <= 3, got)
         check("ending at the column's right edge, the title at its left", abs(got["end"]) <= 2 and abs(got["title"]) <= 2, got)
+        check("the status, play and restart end the pattern's row", got["low"] == sorted(got["low"]) and max(got["lowrow"]) - min(got["lowrow"]) <= 2 and abs(got["lowend"]) <= 2, got)
         # what the page says changes length, and may be long: the buttons stay where they are
         for words in ("", "x" * 400):
             p.js(f"document.getElementById('status').textContent = '{words}'")
             now = p.js(at)
-            check(f"a status of {len(words)} characters leaves the buttons in place, on the one row", now["order"][1:] == got["order"][1:] and now["row"] == got["row"] and now["end"] == got["end"], now)
+            check(f"a status of {len(words)} characters leaves the buttons in place, on the one row", now["low"][2:] == got["low"][2:] and now["lowrow"] == got["lowrow"] and now["row"] == got["row"] and now["end"] == got["end"], now)
         p.pg.click("#helpbtn")
         check("the help opens from there", p.js("document.documentElement.classList.contains('help')"))
+        # narrowed to a phone's width and back: each goes where that width has it, and returns
+        p.pg.set_viewport_size({"width": 600, "height": 900})
+        p.pg.wait_for_function("document.getElementById('helpbtn').parentElement.id === 'transport'")
+        check("narrow, the help is back in play's bar and the links in the pattern's", p.js("helpbtn.parentElement.id === 'transport' && share.closest('#pattern') !== null && document.getElementById('status').parentElement.tagName === 'HEADER'"))
+        p.pg.set_viewport_size({"width": 1440, "height": 900})
+        p.pg.wait_for_function("document.getElementById('helpbtn').parentElement.tagName === 'HEADER'")
+        check("and wide again, as it was", p.js(at) == got, p.js(at))
         check("no page errors (top row)", not p.errors, p.errors)
     with Page(browser, url, [link(FAST, "1000000000000000")], width=390, height=700, touch=True) as p:
         got = p.js("(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); return [Math.abs(r('helpbtn').top - r('play').top) < 12, innerWidth - r('helpbtn').right, r('helpbtn').left > r('restart').right]; })()")

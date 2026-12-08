@@ -31,13 +31,13 @@
   #play:disabled { border-color: var(--line); background: var(--panel); color: var(--mut); }
   #play.on { border-color: var(--lead); background: #2a2414; }
   .chip { padding: 2px 7px; font-size: 12px; border-radius: 6px; color: var(--mut); }
-  .toolbar button, .pair button, .lanebar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
+  .toolbar button, .away button, .pair button, .lanebar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
   #transport button { padding: 5px 12px; font-size: 14px; }
   #transport #helpbtn { margin-left: auto; } /* at the row's right end */
   /* compact at every width for a mouse; a touch screen gets controls a finger can hit */
   @media (pointer: coarse) {
     #transport button, #play { padding: 8px 12px; font-size: 16px; }
-    .chip, .toolbar button, .pair button, .lanebar button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
+    .chip, .toolbar button, .away button, .pair button, .lanebar button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
   }
   .chip.on { color: var(--fg); border-color: var(--mut); background: #22222a; }
   label.tempo { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; font-size: 13px; color: var(--mut); }
@@ -53,7 +53,7 @@
   label.tension input { width: 120px; accent-color: var(--mut); } /* the backing's grey, not a lane's colour */
   label.tension span { min-width: 3ch; font-size: 12px; letter-spacing: 0; color: var(--fg); }
   label.feel { color: var(--lead); } label.feel input { accent-color: var(--lead); } /* how the lead and bass are struck: the lead's colour, not the backing's grey */
-  .patrow #pattern { flex: 1; } #pattern .away { margin-left: auto; display: inline-flex; gap: 5px; } /* copy link, and the studio after it, at the right of a row the bar fills: one thing, so they wrap together */
+  .patrow #pattern { flex: 1; } .away { display: inline-flex; gap: 5px; } #pattern .away { margin-left: auto; } /* copy link, and the studio after it, at the right of a row the bar fills: one thing, so they wrap together */
   #backing label.tension:first-child { margin-left: 0; } /* the row's first now, where the backing's switch was */
   #pattern { gap: 8px 6px; } /* four controls: at 8px the last wraps alone on a 390px phone */
   label.seed { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); }
@@ -453,17 +453,17 @@
              padding: 16px max(32px, calc((100% + 64px - var(--col)) / 2)) 0;
              display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; border-bottom: 1px solid var(--line); }
     header h1, header .bar, header #status { margin: 0; }
-    /* the title at the left, and the rest of the row at the right: what the page says of itself,
-       then play, restart and the help. The status takes the room between the title and play, its
-       text against play: were it after the buttons, they would move each time it changed length,
-       and a long one would take the help to a second row. The transport's buttons are laid in
-       the header's own row, so that the status can stand before them. */
-    header h1 { flex: none; margin-right: 16px; }
-    header #transport { display: contents; }
-    header #transport > * { order: 2; margin: 0 0 10px; } header #restart { margin-left: -8px; } /* the pair as close as they were in their bar */
-    header h1, header #status { margin-bottom: 10px; }
-    header #status { order: 1; flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    header #transport #helpbtn { margin-left: 0; }
+    /* the title at the left; at the right what leaves the page, and the help. The transport ends
+       the pattern's row, beside the lanes it plays, what the page says of itself before it: the
+       status takes the room the row has left, its text against play, so the buttons hold still
+       as it changes length and a long one is cut short. The script moves the four here from
+       where the markup, and a phone, has them. */
+    header h1 { flex: none; margin: 0 auto 10px 0; }
+    header > .away, header > #helpbtn { margin: 0 0 10px; }
+    header > #helpbtn { padding: 2px 9px; font-size: 12px; } /* a chip, as the links beside it: the row is no taller for it */
+    #pattern #status { flex: 1; min-width: 0; margin: 0; min-height: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #pattern #transport { flex: none; flex-wrap: nowrap; margin: 0; }
+    .patrow, .patrow #pattern { min-width: 0; } /* or a long status would widen the row, not be cut */
     header .toolbar { order: 5; flex-basis: 100%; }
     /* the view's switches head the lanes, a row of their own under the header's line: --other counts its 33px */
     section > .pair { margin: 0 0 10px 32px; gap: 18px; } /* 32px: from the cells' left edge, past the lanes' names */
@@ -1744,6 +1744,17 @@
     name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
   }
   { let saved = ""; try { saved = localStorage.getItem(FOLD_KEY) || ""; } catch {} fold(saved.split(",").filter(Boolean)); }
+  // From 900px up the links out of the page and the help stand at its top right, and the status
+  // and the transport end the pattern's row. Narrower, each is where the markup has it. Moved,
+  // not drawn twice: they are in two rows of the header, which no ordering in one row reaches.
+  {
+    const wide = matchMedia("(min-width: 900px)"), header = document.querySelector("header"), away = document.querySelector(".away");
+    const place = () => {
+      if (wide.matches) { header.insertBefore(away, $("transport")); away.after($("helpbtn")); $("pattern").append($("status"), $("transport")); }
+      else { header.querySelector("h1").after($("status")); $("status").after($("transport")); $("transport").append($("helpbtn")); $("pattern").append(away); }
+    };
+    wide.addEventListener("change", place); place();
+  }
   // The bed's strips fold away under its name as a lane's cells do, and the cells take the room.
   // Kept in this browser, apart from the lanes': it is no lane, and has no cells to count.
   {

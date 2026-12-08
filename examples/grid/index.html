@@ -188,6 +188,9 @@
   #bedbar { display: flex; align-items: center; margin: 0 0 5px 32px; min-height: 24px; } /* a lane's bar in its measures; not one by class, having no voice or cells */
   #bedbar .seg button:first-child { border-radius: 6px 0 0 6px; } #bedbar .seg button:last-child { border-radius: 0 6px 6px 0; } /* joined, as a switch is: the chip rule names the bar by id, and would round both */
   :root.bedshut #bedlanes .lane, :root.bedshut #bedbar { display: none; }
+  /* folded, the four layers on one strip beside the name, as a folded lane keeps its strip; open, they have their own */
+  :root:not(.bedshut) #bedsum { display: none; }
+  #bedsum { transition: filter .3s; } :root:not(.bedon) #bedsum { filter: grayscale(1); opacity: .4; }
   /* greyed: the strips at an idle strip's own dimness, not that again on top of it, which left
      them all but unseen while stopped; and the name, which is still a control, less than they */
   #bedlanes { transition: filter .3s; }
@@ -607,7 +610,7 @@
       <span class="note">one mark per pattern, newest at the right: the arc's section, a bar where a phrase began, and in it the slot that played</span></div>
   </div>
   <div id="bedgroup">
-  <div class="lane" id="bedhead"><span>BED</span></div>
+  <div class="lane" id="bedhead"><span>BED</span><canvas class="strip back idle" id="bedsum" title="the bed's four layers on one strip, while its own are folded away"></canvas></div>
   <!-- the bed's own switch under its name, as a lane's controls are under the lane's -->
   <div id="bedbar"><span class="seg" style="--lane: var(--back)" title="the backing under the notes. bed backing: the generator's drone, pad and air. no backing: the grid's lanes alone. This grid's own: each slot of a chain keeps its. Saved in the link"><button id="bed">bed backing</button><button id="nobed">no backing</button></span></div>
   <div id="bedlanes" title="the bed's layers as they play: the arc takes them out and brings them back. The fifth, pad and air turn from purple to pink as tension rises. A thin pale line is a change you made landing; a block at the start of a pass, the chord moving">
@@ -1783,7 +1786,7 @@
       try { localStorage.setItem(BEDFOLD, shut ? "1" : ""); } catch {}
       dispatchEvent(new Event("resize"));
     };
-    name.tabIndex = 0; name.setAttribute("role", "button"); name.title = "fold the bed's strips away, or open them again";
+    name.tabIndex = 0; name.setAttribute("role", "button"); name.title = "fold the bed's strips and its backing switch away, or open them again";
     const flip = () => foldBed(!document.documentElement.classList.contains("bedshut"));
     name.onclick = flip;
     name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(); } }; // stopped: space is play and stop on the window
@@ -1993,16 +1996,23 @@
     // hold more than they strike. The bed sits far under the lanes, so its
     // strips scale to the loudest reading on any of the four: one scale for
     // all, so a layer the arc has taken out reads as empty beside the rest.
+    const sum = $("bedsum"), sg = sum.getContext("2d");
+    let bedShut = null;
     function drawBed(x) {
-      const h = Math.round(B[0].cv.getBoundingClientRect().height * dpr); // 0 while hidden
-      if (h !== HB) { HB = h; for (const l of B) { l.cv.width = W; l.cv.height = h; } }
+      // folded, the four are drawn over one another on the one strip beside the name
+      const shut = document.documentElement.classList.contains("bedshut");
+      const h = Math.round((shut ? sum : B[0].cv).getBoundingClientRect().height * dpr);
+      if (h !== HB || shut !== bedShut) { HB = h; bedShut = shut; for (const cv of shut ? [sum] : B.map((l) => l.cv)) { cv.width = W; cv.height = h; } }
       if (!HB) return;
+      if (shut) sg.clearRect(0, 0, W, HB);
       let ref = BED_FLOOR;
       for (const l of B) for (let c = 0; c < W; c++) if (l.pass[c] && l.raw[c] > ref) ref = l.raw[c];
       for (const l of B) {
         for (let c = 0; c < W; c++) l.lv[c] = Math.sqrt(l.raw[c] / ref); // the root, as the lanes': air is a small part of the drone
+        if (shut) { paint(sg, l, x, HB, 0.2, 0.55, Math.max(1, dpr)); continue; } // fainter: four lie over one another
         l.g.clearRect(0, 0, W, HB); paint(l.g, l, x, HB, 0.25, 0.65, Math.max(1, dpr)); cursor(l.g, x, HB);
       }
+      if (shut) cursor(sg, x, HB);
     }
     // The echo on a strip of its own, drawn as a lane's level is: a bump
     // some steps after a hit is that hit coming back. Echoes are far quieter
@@ -2447,7 +2457,8 @@
     const e = arc ? a : { Pattern: a.Pattern, Slot: a.Slot, Off: true };
     if (last && e.Pattern < last.Pattern) arcLog.length = 0; // started over
     if (!last || e.Pattern !== last.Pattern) { arcLog.push(e); if (arcLog.length > 56) arcLog.shift(); }
-    else arcLog[arcLog.length - 1] = e;
+    // a pattern keeps the kind it began as: the arc put off or on partway does not remake its mark
+    else if (!!last.Off === !!e.Off) arcLog[arcLog.length - 1] = e;
     arc ? paintArc(a) : paintLog();
   }, 200);
   const NEXTKEY = "undertone-grid-next";

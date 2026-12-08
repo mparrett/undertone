@@ -377,8 +377,7 @@
   #arckey .k::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; border: 1px solid var(--line); vertical-align: -1px; }
   kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); }
   @media (max-width: 899px) { header { display: contents; } main { display: flex; flex-direction: column; } section { order: 5; }
-    /* the ghost is drawn from 900px up, so under it this button would switch nothing: and on a phone
-       it was the one that pushed the ? onto a row of its own */
+    /* the ghost is drawn from 900px up, so under it this button would switch nothing */
     #nextbtn, #helpnext { display: none; } } /* and the help's line about it */
   /* a phone held upright: the controls in as few rows as they fit, so the grid starts higher up the screen */
   @media (max-width: 600px) {
@@ -390,7 +389,6 @@
     /* the tempo after the seed, in what the seed and its steps leave: 92px of slider at 390 wide and 76px at 360, as measured 2026-12-07 */
     label.tempo { min-width: 0; } label.tempo input { min-width: 0; }
     label.tempo .word { display: none; } /* the slider needs the room; its number and the manual button say what it is */
-    #arcbtn .caret { display: none; } /* its two characters are what put the ? on a row of its own at 360 wide */
     .pair .bar { gap: 4px; } /* the view's buttons on one line, down to 360 wide; narrower, they wrap */
     /* the groups' headings go: they cost a wrap each, and the buttons say what they are */
     #pattern > .lab, #backing > .lab, .pair .lab, .pick.mood .lab { display: none; }
@@ -450,15 +448,17 @@
              padding: 16px max(32px, calc((100% + 64px - var(--col)) / 2)) 0;
              display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; border-bottom: 1px solid var(--line); }
     header h1, header .bar, header #status { margin: 0; }
-    /* the title at the left, and the rest of the row at the right: play, restart, what the page
-       says of itself, and the help. The transport's buttons are laid in the header's own row,
-       so that the status can stand between them and the help. */
-    header h1 { flex: none; margin-right: auto; }
+    /* the title at the left, and the rest of the row at the right: what the page says of itself,
+       then play, restart and the help. The status takes the room between the title and play, its
+       text against play: were it after the buttons, they would move each time it changed length,
+       and a long one would take the help to a second row. The transport's buttons are laid in
+       the header's own row, so that the status can stand before them. */
+    header h1 { flex: none; margin-right: 16px; }
     header #transport { display: contents; }
     header #transport > * { order: 2; margin: 0 0 10px; } header #restart { margin-left: -8px; } /* the pair as close as they were in their bar */
     header h1, header #status { margin-bottom: 10px; }
-    header #status { order: 3; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    header #transport #helpbtn { order: 4; margin-left: 0; }
+    header #status { order: 1; flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    header #transport #helpbtn { margin-left: 0; }
     header .toolbar { order: 5; flex-basis: 100%; }
     /* the view's switches head the lanes, a row of their own under the header's line: --other counts its 33px */
     section > .pair { margin: 0 0 10px 32px; gap: 18px; } /* 32px: from the cells' left edge, past the lanes' names */
@@ -559,7 +559,7 @@
       <button class="bed" id="nextbtn" title="show, to the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or in a chain the next slot's. To look at: it is not edited there.">next</button>
       <button class="bed" id="arcbtn" aria-expanded="false" title="the arc: open or close its panel, where its mode and dials are. Lit while the arc is on"></button>
       <button class="bed" id="ednbtn" title="show the pattern and the settings as EDN over the grid (Esc closes it); not saved in the link">edn</button>
-</div>
+    </div>
   </div>
 
   <div id="arcstrip" hidden>

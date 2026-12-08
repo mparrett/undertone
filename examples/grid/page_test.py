@@ -748,13 +748,18 @@ def slot_frame(browser, url):
 
 
 def top_row(browser, url):
-    """The header's first row: the title at the left; play, restart, the status and the help at the right."""
-    at = "(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect(), col = document.getElementById('pattern').getBoundingClientRect(); return { order: ['play', 'restart', 'status', 'helpbtn'].map((id) => Math.round(r(id).left)), row: ['play', 'restart', 'helpbtn'].map((id) => Math.round(r(id).top + r(id).height / 2)), end: Math.round(col.right - r('helpbtn').right), title: Math.round(document.querySelector('h1').getBoundingClientRect().left - col.left) }; })()"
+    """The header's first row: the title at the left; the status, play, restart and the help at the right."""
+    at = "(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect(), col = document.getElementById('pattern').getBoundingClientRect(); return { order: ['status', 'play', 'restart', 'helpbtn'].map((id) => Math.round(r(id).left)), row: ['play', 'restart', 'helpbtn'].map((id) => Math.round(r(id).top + r(id).height / 2)), end: Math.round(col.right - r('helpbtn').right), title: Math.round(document.querySelector('h1').getBoundingClientRect().left - col.left) }; })()"
     with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
         got = p.js(at)
-        check("play, restart, the status and the help run left to right", got["order"] == sorted(got["order"]), got)
+        check("the status, play, restart and the help run left to right", got["order"] == sorted(got["order"]), got)
         check("on one row", max(got["row"]) - min(got["row"]) <= 2, got)
         check("ending at the column's right edge, the title at its left", abs(got["end"]) <= 2 and abs(got["title"]) <= 2, got)
+        # what the page says changes length, and may be long: the buttons stay where they are
+        for words in ("", "x" * 400):
+            p.js(f"document.getElementById('status').textContent = '{words}'")
+            now = p.js(at)
+            check(f"a status of {len(words)} characters leaves the buttons in place, on the one row", now["order"][1:] == got["order"][1:] and now["row"] == got["row"] and now["end"] == got["end"], now)
         p.pg.click("#helpbtn")
         check("the help opens from there", p.js("document.documentElement.classList.contains('help')"))
         check("no page errors (top row)", not p.errors, p.errors)

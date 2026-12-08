@@ -257,7 +257,7 @@
     /* the grid and the ghost together sit in the middle, the header moving with them */
     /* the boxes laid over the grid cover its cells and the ghost, moved as the lanes are */
     html.next.edn #ednsec, html.next.help #helpsec { left: calc(32px - 2 * var(--cell) - 6px); right: calc(-2 * var(--cell) - 6px); }
-    html.next .lanegroup, html.next #mixlane, html.next #echolane, html.next #bedgroup, html.next section > .pair { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
+    html.next .lanegroup, html.next #mixlane, html.next #echolane, html.next #bedgroup, html.next #archead, html.next section > .pair { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
     .ghost .g { padding: 1px; }
     .ghost .g::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--panel); border: 1px dashed var(--line); }
     .lead .ghost .g.on::after { background: var(--lead); border: 1px solid var(--lead); }
@@ -353,8 +353,13 @@
   @media (pointer: coarse) { #reset { padding: 5px 10px; font-size: 13px; } }
   #helpsec b { font-weight: normal; color: var(--fg); border-bottom: 1px dotted var(--mut); }
   /* spike: the arc's strip */
-  #arcstrip { width: 0; min-width: 100%; margin: 6px 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
-  #arcbtn { min-width: 114px; }
+  #arcstrip { width: 0; min-width: 100%; margin: 0 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
+  /* the arc's name, as the bed's: it folds the panel away, and beside it the mode, which shows while the panel is shut */
+  #archead { margin: 0 0 6px; height: 12px; line-height: 12px; }
+  #arcbtn { cursor: pointer; user-select: none; color: var(--mut); }
+  #arcbtn:hover, #arcbtn:focus-visible { color: var(--fg); outline: none; }
+  #arcbtn::after { content: "\00A0\25B8"; } #arcbtn[aria-expanded="true"]::after { content: "\00A0\25BE"; }
+  #arcsay { font-style: normal; font-size: 11px; color: var(--mut); opacity: .7; cursor: pointer; } #arcsay.on { color: var(--fg); opacity: 1; }
   #arcstrip .bed { flex: none; white-space: nowrap; }
   #arcdepthbox { font-size: 11px; color: var(--mut); } #arcdepthbox input { width: 90px; vertical-align: middle; }
   #arcdials, .arcgroup { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 6px; } .arcgroup input { width: 90px; vertical-align: middle; }
@@ -430,7 +435,7 @@
      are half a step wide and as tall, square, up to 32px: wider lanes are
      what give them room. */
   @media (min-width: 900px) {
-    :root { --other: 437px; /* 33px of it the backing row */
+    :root { --other: 455px; /* 33px of it the backing row, 18px the arc's name and the air under it */
             --bedh: 64px; /* the bed's name, 12px and 2px under it, and its strips: four of 8px, 2px between, 12px under; 24px while they are folded away, the name and the 12px */
             /* --cell16 is a cell with the grid's 16 steps filling the column. The column keeps
                that width whatever is shown in it: with the ghost on, its four steps and their
@@ -471,9 +476,9 @@
     .drums .c, .drums .lbl { height: var(--drow); }
     .drums .lbl { font-size: 10px; } /* the other labels' 12px does not fit a half row at the smallest cell */
     .lbl { font-size: 12px; }
-    :root.mix { --other: 485px; }
-    :root.echo { --other: 481px; } /* the ECHO strip, and the air over it */
-    :root.mix.echo { --other: 509px; }
+    :root.mix { --other: 503px; }
+    :root.echo { --other: 499px; } /* the ECHO strip, and the air over it */
+    :root.mix.echo { --other: 527px; }
     /* the EDN box and the help float over the top of the grid rather than
        opening under it, off the bottom of a grid that fits the window; the
        cells the EDN covers are the ones its text spells out. Esc or the
@@ -557,11 +562,12 @@
       <button class="bed" id="mixbtn" title="show a strip of all four lanes over one another, their colours added; not saved in the link">mix</button>
       <button class="bed" id="echobtn" title="show a strip of the echo: what the shared delay returns, every lane's at once; not saved in the link">echo</button>
       <button class="bed" id="nextbtn" title="show, to the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or in a chain the next slot's. To look at: it is not edited there.">next</button>
-      <button class="bed" id="arcbtn" aria-expanded="false" title="the arc: open or close its panel, where its mode and dials are. Lit while the arc is on"></button>
       <button class="bed" id="ednbtn" title="show the pattern and the settings as EDN over the grid (Esc closes it); not saved in the link">edn</button>
     </div>
   </div>
 
+  <!-- the arc under a name of its own, as the bed is: it is a part of the music, not a view of the lanes -->
+  <div class="lane" id="archead"><span id="arcbtn" role="button" tabindex="0" aria-expanded="false" title="the arc: open or close its panel, where its mode and dials are">ARC</span><em id="arcsay"></em></div>
   <div id="arcstrip" hidden>
     <div id="arcdials">
       <span class="seg" id="arcmode" style="--lane: var(--fg)" title="spike: the bed's phrase arc and motif memory, in the mood's temperament. phrasing: sections that build, thin, break and return. memory: lines that come back, and change. both: the two together. Heard on the bed under the grid. Kept in this browser, not in the link"><button data-arc="">off</button><button data-arc="phrasing">phrasing</button><button data-arc="memory">memory</button><button data-arc="both">both</button></span>
@@ -2347,8 +2353,8 @@
     $("dial-reset").hidden = !Object.values(arcDials).some((v) => v != null);
   }
   const showArc = () => {
-    // the button opens and closes the panel, and says the mode, which shows while it is closed
-    $("arcbtn").innerHTML = `<span class="caret">${arcOpen ? "\u25BE" : "\u25B8"} </span>arc: ${arc || "off"}`; $("arcbtn").classList.toggle("on", !!arc);
+    // the name opens and closes the panel; beside it the mode, which shows while it is closed
+    $("arcsay").textContent = arc || "off"; $("arcsay").classList.toggle("on", !!arc);
     $("arcbtn").setAttribute("aria-expanded", arcOpen);
     $("arcstrip").hidden = !arcOpen; $("arcstrip").classList.toggle("off", !arc);
     for (const b of document.querySelectorAll("#arcmode button")) { b.classList.toggle("on", b.dataset.arc === arc); b.setAttribute("aria-pressed", b.dataset.arc === arc); }
@@ -2370,7 +2376,8 @@
   $("arclanesbtn").onclick = () => { st.arc = st.arc.length ? [] : [...WRITTEN]; paint(); pushGrid(); };
   $("variesbtn").onclick = () => { st.varies = st.varies.length ? [] : ["lead"]; paint(); pushGrid(); };
   $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
-  $("arcbtn").onclick = () => { arcOpen = !arcOpen; store(ARCKEY + "-open", String(+arcOpen)); showArc(); };
+  $("arcbtn").onclick = $("arcsay").onclick = () => { arcOpen = !arcOpen; store(ARCKEY + "-open", String(+arcOpen)); showArc(); dispatchEvent(new Event("resize")); };
+  $("arcbtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("arcbtn").click(); } };
   for (const b of document.querySelectorAll("#arcmode button")) b.onclick = () => { if (arc === b.dataset.arc) return; arc = b.dataset.arc; store(ARCKEY, arc); showArc(); pushParams(); };
   showArc();
   // Spike: the arc as it goes, asked for a few times a second and logged a

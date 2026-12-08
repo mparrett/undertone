@@ -415,7 +415,7 @@ def layout(browser, url):
         check("the tempo's slider keeps a usable width beside the seed, its button on the page", slider[0] >= 60 and slider[1] and slider[2], slider)
         check("and the seed's step sits beside the seed", p.js("Math.abs(document.getElementById('reseed').getBoundingClientRect().top - document.getElementById('seed').getBoundingClientRect().top) < 8"))
         view = "(() => { const bs = [...document.querySelectorAll('.pair button')].filter((b) => b.getBoundingClientRect().width); return [new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size, bs.map((b) => b.id).join()]; })()"
-        check("the view's buttons are on one row, without next, which shows nothing here", p.js(view) == [1, "mixbtn,echobtn,arcbtn,ednbtn"], p.js(view))
+        check("the view's buttons are on one row, without next, which shows nothing here", p.js(view) == [1, "mixbtn,echobtn,ednbtn"], p.js(view))
         over = """(() => { const out = []; for (const bar of document.querySelectorAll('.lanebar')) {
             const es = [...bar.querySelectorAll('button, .lab, input')].filter((e) => e.getBoundingClientRect().width).map((e) => [e, e.getBoundingClientRect()]);
             for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) { const [a, r] = es[i], [b, q] = es[j];
@@ -431,10 +431,10 @@ def layout(browser, url):
     with Page(browser, url, slots, width=360, height=640, touch=True) as p:
         check("at 360 wide a lane's voice and its switch still share a row", p.js(rows))
         check("and nothing scrolls sideways", p.js(scroll))
-        # with the arc's longest name on its button
+        check("the view's buttons are one row there too", p.js(view)[0] == 1, p.js(view))
+        # with the arc's panel open
         p.pg.click("#arcbtn")
         p.pg.click("#arcmode [data-arc=phrasing]")
-        check("the view's buttons are one row there too", p.js(view)[0] == 1, [p.js(view), p.js("document.getElementById('arcbtn').textContent")])
         check("still with no sideways scroll", p.js(scroll))
         check("and the help says nothing of next", p.js("getComputedStyle(document.getElementById('helpnext')).display") == "none")
         check("no page errors (phone)", not p.errors, p.errors)
@@ -802,12 +802,18 @@ def grid_sets(browser, url):
         p.pg.click("[data-gen=drums] [data-who=generated]")
         p.pg.click("#octup")
         p.pg.click("#arcbtn")
-        arcs = "[document.getElementById('arcbtn').textContent, document.getElementById('arcstrip').hidden, [...document.querySelectorAll('.arcgroup')].map((g) => g.classList.contains('off')), document.getElementById('dial-breaks').disabled, document.getElementById('dial-leap').disabled]"
-        check("the arc's button opens its panel, every group dim while the arc is off", p.js(arcs) == ["\u25be arc: off", False, [True, True], True, True], p.js(arcs))
+        arcs = "[document.getElementById('arcsay').textContent + ' ' + document.getElementById('arcbtn').getAttribute('aria-expanded'), document.getElementById('arcstrip').hidden, [...document.querySelectorAll('.arcgroup')].map((g) => g.classList.contains('off')), document.getElementById('dial-breaks').disabled, document.getElementById('dial-leap').disabled]"
+        check("the arc's name opens its panel, every group dim while the arc is off", p.js(arcs) == ["off true", False, [True, True], True, True], p.js(arcs))
         p.pg.click("#arcmode [data-arc=memory]")
-        check("memory lights its own group and leaves phrasing's dim", p.js(arcs) == ["\u25be arc: memory", False, [True, False], True, False], p.js(arcs))
+        check("memory lights its own group and leaves phrasing's dim", p.js(arcs) == ["memory true", False, [True, False], True, False], p.js(arcs))
         p.pg.click("#arcbtn")
-        check("closed, the button still says the mode", p.js(arcs)[:2] == ["\u25b8 arc: memory", True], p.js(arcs))
+        check("closed, the mode still shows beside the name", p.js(arcs)[:2] == ["memory false", True] and p.js("document.getElementById('arcsay').getBoundingClientRect().width > 0"), p.js(arcs))
+        heads = p.js("['archead', 'bedhead'].map((id) => { const r = document.querySelector('#' + id + ' span').getBoundingClientRect(); return [Math.round(r.right), Math.round(r.top)]; })")
+        check("the arc's name stands over the bed's, in line with it", heads[0][0] == heads[1][0] and heads[0][1] < heads[1][1], heads)
+        p.pg.focus("#arcbtn")
+        p.pg.keyboard.press("Enter")
+        check("and Enter on the name opens it", p.js(arcs)[:2] == ["memory true", False], p.js(arcs))
+        p.pg.click("#arcbtn")
         p.pg.click("#arcbtn")
         check("a grid's own two buttons work in a dim group: a link's can be taken off in any mode", p.js("!arclanesbtn.disabled && !variesbtn.disabled"))
         p.pg.click("#arcmode [data-arc=both]")

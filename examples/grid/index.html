@@ -31,13 +31,13 @@
   #play:disabled { border-color: var(--line); background: var(--panel); color: var(--mut); }
   #play.on { border-color: var(--lead); background: #2a2414; }
   .chip { padding: 2px 7px; font-size: 12px; border-radius: 6px; color: var(--mut); }
-  .toolbar button, .away button, .pair button, .lanebar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
+  .toolbar button, .away button, header > button, .pair button, .lanebar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
   #transport button { padding: 5px 12px; font-size: 14px; }
   #transport #helpbtn { margin-left: auto; } /* at the row's right end */
   /* compact at every width for a mouse; a touch screen gets controls a finger can hit */
   @media (pointer: coarse) {
     #transport button, #play { padding: 8px 12px; font-size: 16px; }
-    .chip, .toolbar button, .away button, .pair button, .lanebar button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
+    .chip, .toolbar button, .away button, header > button, .pair button, .lanebar button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
   }
   .chip.on { color: var(--fg); border-color: var(--mut); background: #22222a; }
   label.tempo { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; font-size: 13px; color: var(--mut); }
@@ -460,7 +460,6 @@
        where the markup, and a phone, has them. */
     header h1 { flex: none; margin: 0 auto 10px 0; }
     header > .away, header > #helpbtn { margin: 0 0 10px; }
-    header > #helpbtn { padding: 2px 9px; font-size: 12px; } /* a chip, as the links beside it: the row is no taller for it */
     #pattern #status { flex: 1; min-width: 0; margin: 0; min-height: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #pattern #transport { flex: none; flex-wrap: nowrap; margin: 0; }
     .patrow, .patrow #pattern { min-width: 0; } /* or a long status would widen the row, not be cut */
@@ -1741,7 +1740,7 @@
     name.tabIndex = 0; name.setAttribute("role", "button"); name.title = "fold this lane's cells away, or open them again; the strip stays";
     const flip = () => fold(g.classList.contains("shut") ? folded().filter((x) => x !== id) : [...folded(), id]);
     name.onclick = flip;
-    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(); } }; // stopped: space is play and stop on the window
   }
   { let saved = ""; try { saved = localStorage.getItem(FOLD_KEY) || ""; } catch {} fold(saved.split(",").filter(Boolean)); }
   // From 900px up the links out of the page and the help stand at its top right, and the status
@@ -1754,6 +1753,8 @@
       else { header.querySelector("h1").after($("status")); $("status").after($("transport")); $("transport").append($("helpbtn")); $("pattern").append(away); }
     };
     wide.addEventListener("change", place); place();
+    // at the row's end the status has only the room the row leaves, and may be cut: its whole text on hover
+    new MutationObserver(() => { $("status").title = $("status").textContent; }).observe($("status"), { childList: true, characterData: true, subtree: true });
   }
   // The bed's strips fold away under its name as a lane's cells do, and the cells take the room.
   // Kept in this browser, apart from the lanes': it is no lane, and has no cells to count.
@@ -1768,7 +1769,7 @@
     name.tabIndex = 0; name.setAttribute("role", "button"); name.title = "fold the bed's strips away, or open them again";
     const flip = () => foldBed(!document.documentElement.classList.contains("bedshut"));
     name.onclick = flip;
-    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(); } }; // stopped: space is play and stop on the window
     let saved = ""; try { saved = localStorage.getItem(BEDFOLD) || ""; } catch {}
     foldBed(!!saved);
   }
@@ -2388,7 +2389,7 @@
   $("variesbtn").onclick = () => { st.varies = st.varies.length ? [] : ["lead"]; paint(); pushGrid(); };
   $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
   $("arcbtn").onclick = $("arcsay").onclick = () => { arcOpen = !arcOpen; store(ARCKEY + "-open", String(+arcOpen)); showArc(); dispatchEvent(new Event("resize")); };
-  $("arcbtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("arcbtn").click(); } };
+  $("arcbtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); $("arcbtn").click(); } }; // stopped: space is play and stop on the window
   for (const b of document.querySelectorAll("#arcmode button")) b.onclick = () => { if (arc === b.dataset.arc) return; arc = b.dataset.arc; store(ARCKEY, arc); showArc(); pushParams(); };
   showArc();
   // Spike: the arc as it goes, asked for a few times a second and logged a

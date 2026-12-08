@@ -759,6 +759,7 @@ def top_row(browser, url):
         for words in ("", "x" * 400):
             p.js(f"document.getElementById('status').textContent = '{words}'")
             now = p.js(at)
+            check(f"and its whole text is the status's title ({len(words)})", p.js("document.getElementById('status').title") == words)
             check(f"a status of {len(words)} characters leaves the buttons in place, on the one row", now["low"][2:] == got["low"][2:] and now["lowrow"] == got["lowrow"] and now["row"] == got["row"] and now["end"] == got["end"], now)
         p.pg.click("#helpbtn")
         check("the help opens from there", p.js("document.documentElement.classList.contains('help')"))
@@ -820,6 +821,10 @@ def grid_sets(browser, url):
         p.pg.focus("#arcbtn")
         p.pg.keyboard.press("Enter")
         check("and Enter on the name opens it", p.js(arcs)[:2] == ["memory true", False], p.js(arcs))
+        was = p.js("playing")
+        p.pg.keyboard.press(" ")
+        check("space on the name shuts it, and does not play or stop", p.js(arcs)[:2] == ["memory false", True] and p.js("playing") == was, p.js(arcs))
+        p.pg.keyboard.press(" ")
         p.pg.click("#arcbtn")
         p.pg.click("#arcbtn")
         check("a grid's own two buttons work in a dim group: a link's can be taken off in any mode", p.js("!arclanesbtn.disabled && !variesbtn.disabled"))

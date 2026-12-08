@@ -2345,8 +2345,12 @@
     $("arcstrip").hidden = !arcOpen; $("arcstrip").classList.toggle("off", !arc);
     for (const b of document.querySelectorAll("#arcmode button")) { b.classList.toggle("on", b.dataset.arc === arc); b.setAttribute("aria-pressed", b.dataset.arc === arc); }
     for (const g of document.querySelectorAll(".arcgroup")) g.classList.toggle("off", !heard(g.dataset.for));
-    // depth scales the sections, which memory alone doesn't have: it is phrasing's
-    $("arclanesbtn").disabled = $("arcdepth").disabled = !heard("phrasing"); $("variesbtn").disabled = !heard("memory");
+    // depth scales the sections, which memory alone doesn't have: it is phrasing's. The two
+    // buttons stay live in a dim group: they are this grid's own, saved in its link, and a
+    // link's must be able to be taken off whatever mode this browser's arc is in.
+    $("arcdepth").disabled = !heard("phrasing");
+    // the dials too, here and not only once the engine is up: the panel may be open before it is
+    for (const k of DIALS) $("dial-" + k).disabled = !heard($("dial-" + k).closest(".arcgroup").dataset.for);
     $("arcdepth").value = Math.round(arcDepth * 100); $("arcdepthv").textContent = Math.round(arcDepth * 100);
     showArcDials();
   };

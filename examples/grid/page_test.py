@@ -777,7 +777,7 @@ def grid_sets(browser, url):
     opened = link(90, "1000000000000000", "x..|")
     with Page(browser, url, [opened]) as p:
         check("a grid starts with no octave and empty sets", p.js("[st.octave, st.generated, st.arc, st.varies]") == [0, [], [], []], p.js("[st.octave, st.generated, st.arc, st.varies]"))
-        check("the arc's panel is closed, and its two buttons wait for their modes", p.js("arcstrip.hidden && arclanesbtn.disabled && variesbtn.disabled"))
+        check("the arc's panel is closed, and its dials wait for their modes", p.js("arcstrip.hidden && document.getElementById('dial-breaks').disabled && document.getElementById('dial-leap').disabled"))
         p.pg.click("[data-gen=drums] [data-who=generated]")
         p.pg.click("#octup")
         p.pg.click("#arcbtn")
@@ -788,6 +788,7 @@ def grid_sets(browser, url):
         p.pg.click("#arcbtn")
         check("closed, the button still says the mode", p.js(arcs)[:2] == ["\u25b8 arc: memory", True], p.js(arcs))
         p.pg.click("#arcbtn")
+        check("a grid's own two buttons work in a dim group: a link's can be taken off in any mode", p.js("!arclanesbtn.disabled && !variesbtn.disabled"))
         p.pg.click("#arcmode [data-arc=both]")
         check("both lights the two", p.js(arcs)[2] == [False, False], p.js(arcs))
         p.pg.click("#arclanesbtn")

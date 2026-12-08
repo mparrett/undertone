@@ -31,13 +31,13 @@
   #play:disabled { border-color: var(--line); background: var(--panel); color: var(--mut); }
   #play.on { border-color: var(--lead); background: #2a2414; }
   .chip { padding: 2px 7px; font-size: 12px; border-radius: 6px; color: var(--mut); }
-  .toolbar button, .pair button, .lanebar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
+  .toolbar button, .away button, header > button, .pair button, .lanebar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
   #transport button { padding: 5px 12px; font-size: 14px; }
   #transport #helpbtn { margin-left: auto; } /* at the row's right end */
   /* compact at every width for a mouse; a touch screen gets controls a finger can hit */
   @media (pointer: coarse) {
     #transport button, #play { padding: 8px 12px; font-size: 16px; }
-    .chip, .toolbar button, .pair button, .lanebar button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
+    .chip, .toolbar button, .away button, header > button, .pair button, .lanebar button, .pick .pickbtn { padding: 5px 10px; font-size: 13px; }
   }
   .chip.on { color: var(--fg); border-color: var(--mut); background: #22222a; }
   label.tempo { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; font-size: 13px; color: var(--mut); }
@@ -53,7 +53,7 @@
   label.tension input { width: 120px; accent-color: var(--mut); } /* the backing's grey, not a lane's colour */
   label.tension span { min-width: 3ch; font-size: 12px; letter-spacing: 0; color: var(--fg); }
   label.feel { color: var(--lead); } label.feel input { accent-color: var(--lead); } /* how the lead and bass are struck: the lead's colour, not the backing's grey */
-  .patrow #pattern { flex: 1; } #pattern .away { margin-left: auto; display: inline-flex; gap: 5px; } /* copy link, and the studio after it, at the right of a row the bar fills: one thing, so they wrap together */
+  .patrow #pattern { flex: 1; } .away { display: inline-flex; gap: 5px; } #pattern .away { margin-left: auto; } /* copy link, and the studio after it, at the right of a row the bar fills: one thing, so they wrap together */
   #backing label.tension:first-child { margin-left: 0; } /* the row's first now, where the backing's switch was */
   #pattern { gap: 8px 6px; } /* four controls: at 8px the last wraps alone on a 390px phone */
   label.seed { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); }
@@ -257,7 +257,7 @@
     /* the grid and the ghost together sit in the middle, the header moving with them */
     /* the boxes laid over the grid cover its cells and the ghost, moved as the lanes are */
     html.next.edn #ednsec, html.next.help #helpsec { left: calc(32px - 2 * var(--cell) - 6px); right: calc(-2 * var(--cell) - 6px); }
-    html.next .lanegroup, html.next #mixlane, html.next #echolane, html.next #bedgroup, html.next section > .pair { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
+    html.next .lanegroup, html.next #mixlane, html.next #echolane, html.next #bedgroup, html.next #archead, html.next section > .pair { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
     .ghost .g { padding: 1px; }
     .ghost .g::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--panel); border: 1px dashed var(--line); }
     .lead .ghost .g.on::after { background: var(--lead); border: 1px solid var(--lead); }
@@ -353,8 +353,13 @@
   @media (pointer: coarse) { #reset { padding: 5px 10px; font-size: 13px; } }
   #helpsec b { font-weight: normal; color: var(--fg); border-bottom: 1px dotted var(--mut); }
   /* spike: the arc's strip */
-  #arcstrip { width: 0; min-width: 100%; margin: 6px 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
-  #arcbtn { min-width: 114px; }
+  #arcstrip { width: 0; min-width: 100%; margin: 0 0 10px; font-size: 11px; color: var(--mut); --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
+  /* the arc's name, as the bed's: it folds the panel away, and beside it the mode, which shows while the panel is shut */
+  #archead { margin: 0 0 6px; height: 12px; line-height: 12px; }
+  #arcbtn { cursor: pointer; user-select: none; color: var(--mut); }
+  #arcbtn:hover, #arcbtn:focus-visible { color: var(--fg); outline: none; }
+  #arcbtn::after { content: "\00A0\25B8"; } #arcbtn[aria-expanded="true"]::after { content: "\00A0\25BE"; }
+  #arcsay { font-style: normal; font-size: 11px; color: var(--mut); opacity: .7; cursor: pointer; } #arcsay.on { color: var(--fg); opacity: 1; }
   #arcstrip .bed { flex: none; white-space: nowrap; }
   #arcdepthbox { font-size: 11px; color: var(--mut); } #arcdepthbox input { width: 90px; vertical-align: middle; }
   #arcdials, .arcgroup { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 6px; } .arcgroup input { width: 90px; vertical-align: middle; }
@@ -430,7 +435,7 @@
      are half a step wide and as tall, square, up to 32px: wider lanes are
      what give them room. */
   @media (min-width: 900px) {
-    :root { --other: 437px; /* 33px of it the backing row */
+    :root { --other: 455px; /* 33px of it the backing row, 18px the arc's name and the air under it */
             --bedh: 64px; /* the bed's name, 12px and 2px under it, and its strips: four of 8px, 2px between, 12px under; 24px while they are folded away, the name and the 12px */
             /* --cell16 is a cell with the grid's 16 steps filling the column. The column keeps
                that width whatever is shown in it: with the ghost on, its four steps and their
@@ -448,17 +453,16 @@
              padding: 16px max(32px, calc((100% + 64px - var(--col)) / 2)) 0;
              display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; border-bottom: 1px solid var(--line); }
     header h1, header .bar, header #status { margin: 0; }
-    /* the title at the left, and the rest of the row at the right: what the page says of itself,
-       then play, restart and the help. The status takes the room between the title and play, its
-       text against play: were it after the buttons, they would move each time it changed length,
-       and a long one would take the help to a second row. The transport's buttons are laid in
-       the header's own row, so that the status can stand before them. */
-    header h1 { flex: none; margin-right: 16px; }
-    header #transport { display: contents; }
-    header #transport > * { order: 2; margin: 0 0 10px; } header #restart { margin-left: -8px; } /* the pair as close as they were in their bar */
-    header h1, header #status { margin-bottom: 10px; }
-    header #status { order: 1; flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    header #transport #helpbtn { margin-left: 0; }
+    /* the title at the left; at the right what leaves the page, and the help. The transport ends
+       the pattern's row, beside the lanes it plays, what the page says of itself before it: the
+       status takes the room the row has left, its text against play, so the buttons hold still
+       as it changes length and a long one is cut short. The script moves the four here from
+       where the markup, and a phone, has them. */
+    header h1 { flex: none; margin: 0 auto 10px 0; }
+    header > .away, header > #helpbtn { margin: 0 0 10px; }
+    #pattern #status { flex: 1; min-width: 0; margin: 0; min-height: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #pattern #transport { flex: none; flex-wrap: nowrap; margin: 0; }
+    .patrow, .patrow #pattern { min-width: 0; } /* or a long status would widen the row, not be cut */
     header .toolbar { order: 5; flex-basis: 100%; }
     /* the view's switches head the lanes, a row of their own under the header's line: --other counts its 33px */
     section > .pair { margin: 0 0 10px 32px; gap: 18px; } /* 32px: from the cells' left edge, past the lanes' names */
@@ -471,9 +475,9 @@
     .drums .c, .drums .lbl { height: var(--drow); }
     .drums .lbl { font-size: 10px; } /* the other labels' 12px does not fit a half row at the smallest cell */
     .lbl { font-size: 12px; }
-    :root.mix { --other: 485px; }
-    :root.echo { --other: 481px; } /* the ECHO strip, and the air over it */
-    :root.mix.echo { --other: 509px; }
+    :root.mix { --other: 503px; }
+    :root.echo { --other: 499px; } /* the ECHO strip, and the air over it */
+    :root.mix.echo { --other: 527px; }
     /* the EDN box and the help float over the top of the grid rather than
        opening under it, off the bottom of a grid that fits the window; the
        cells the EDN covers are the ones its text spells out. Esc or the
@@ -557,11 +561,12 @@
       <button class="bed" id="mixbtn" title="show a strip of all four lanes over one another, their colours added; not saved in the link">mix</button>
       <button class="bed" id="echobtn" title="show a strip of the echo: what the shared delay returns, every lane's at once; not saved in the link">echo</button>
       <button class="bed" id="nextbtn" title="show, to the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or in a chain the next slot's. To look at: it is not edited there.">next</button>
-      <button class="bed" id="arcbtn" aria-expanded="false" title="the arc: open or close its panel, where its mode and dials are. Lit while the arc is on"></button>
       <button class="bed" id="ednbtn" title="show the pattern and the settings as EDN over the grid (Esc closes it); not saved in the link">edn</button>
     </div>
   </div>
 
+  <!-- the arc under a name of its own, as the bed is: it is a part of the music, not a view of the lanes -->
+  <div class="lane" id="archead"><span id="arcbtn" role="button" tabindex="0" aria-expanded="false" title="the arc: open or close its panel, where its mode and dials are">ARC</span><em id="arcsay"></em></div>
   <div id="arcstrip" hidden>
     <div id="arcdials">
       <span class="seg" id="arcmode" style="--lane: var(--fg)" title="spike: the bed's phrase arc and motif memory, in the mood's temperament. phrasing: sections that build, thin, break and return. memory: lines that come back, and change. both: the two together. Heard on the bed under the grid. Kept in this browser, not in the link"><button data-arc="">off</button><button data-arc="phrasing">phrasing</button><button data-arc="memory">memory</button><button data-arc="both">both</button></span>
@@ -1735,9 +1740,22 @@
     name.tabIndex = 0; name.setAttribute("role", "button"); name.title = "fold this lane's cells away, or open them again; the strip stays";
     const flip = () => fold(g.classList.contains("shut") ? folded().filter((x) => x !== id) : [...folded(), id]);
     name.onclick = flip;
-    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(); } }; // stopped: space is play and stop on the window
   }
   { let saved = ""; try { saved = localStorage.getItem(FOLD_KEY) || ""; } catch {} fold(saved.split(",").filter(Boolean)); }
+  // From 900px up the links out of the page and the help stand at its top right, and the status
+  // and the transport end the pattern's row. Narrower, each is where the markup has it. Moved,
+  // not drawn twice: they are in two rows of the header, which no ordering in one row reaches.
+  {
+    const wide = matchMedia("(min-width: 900px)"), header = document.querySelector("header"), away = document.querySelector(".away");
+    const place = () => {
+      if (wide.matches) { header.insertBefore(away, $("transport")); away.after($("helpbtn")); $("pattern").append($("status"), $("transport")); }
+      else { header.querySelector("h1").after($("status")); $("status").after($("transport")); $("transport").append($("helpbtn")); $("pattern").append(away); }
+    };
+    wide.addEventListener("change", place); place();
+    // at the row's end the status has only the room the row leaves, and may be cut: its whole text on hover
+    new MutationObserver(() => { $("status").title = $("status").textContent; }).observe($("status"), { childList: true, characterData: true, subtree: true });
+  }
   // The bed's strips fold away under its name as a lane's cells do, and the cells take the room.
   // Kept in this browser, apart from the lanes': it is no lane, and has no cells to count.
   {
@@ -1751,7 +1769,7 @@
     name.tabIndex = 0; name.setAttribute("role", "button"); name.title = "fold the bed's strips away, or open them again";
     const flip = () => foldBed(!document.documentElement.classList.contains("bedshut"));
     name.onclick = flip;
-    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+    name.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); flip(); } }; // stopped: space is play and stop on the window
     let saved = ""; try { saved = localStorage.getItem(BEDFOLD) || ""; } catch {}
     foldBed(!!saved);
   }
@@ -2347,8 +2365,8 @@
     $("dial-reset").hidden = !Object.values(arcDials).some((v) => v != null);
   }
   const showArc = () => {
-    // the button opens and closes the panel, and says the mode, which shows while it is closed
-    $("arcbtn").innerHTML = `<span class="caret">${arcOpen ? "\u25BE" : "\u25B8"} </span>arc: ${arc || "off"}`; $("arcbtn").classList.toggle("on", !!arc);
+    // the name opens and closes the panel; beside it the mode, which shows while it is closed
+    $("arcsay").textContent = arc || "off"; $("arcsay").classList.toggle("on", !!arc);
     $("arcbtn").setAttribute("aria-expanded", arcOpen);
     $("arcstrip").hidden = !arcOpen; $("arcstrip").classList.toggle("off", !arc);
     for (const b of document.querySelectorAll("#arcmode button")) { b.classList.toggle("on", b.dataset.arc === arc); b.setAttribute("aria-pressed", b.dataset.arc === arc); }
@@ -2370,7 +2388,8 @@
   $("arclanesbtn").onclick = () => { st.arc = st.arc.length ? [] : [...WRITTEN]; paint(); pushGrid(); };
   $("variesbtn").onclick = () => { st.varies = st.varies.length ? [] : ["lead"]; paint(); pushGrid(); };
   $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
-  $("arcbtn").onclick = () => { arcOpen = !arcOpen; store(ARCKEY + "-open", String(+arcOpen)); showArc(); };
+  $("arcbtn").onclick = $("arcsay").onclick = () => { arcOpen = !arcOpen; store(ARCKEY + "-open", String(+arcOpen)); showArc(); dispatchEvent(new Event("resize")); };
+  $("arcbtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); $("arcbtn").click(); } }; // stopped: space is play and stop on the window
   for (const b of document.querySelectorAll("#arcmode button")) b.onclick = () => { if (arc === b.dataset.arc) return; arc = b.dataset.arc; store(ARCKEY, arc); showArc(); pushParams(); };
   showArc();
   // Spike: the arc as it goes, asked for a few times a second and logged a

@@ -415,7 +415,7 @@ def layout(browser, url):
         check("the tempo's slider keeps a usable width beside the seed, its button on the page", slider[0] >= 60 and slider[1] and slider[2], slider)
         check("and the seed's step sits beside the seed", p.js("Math.abs(document.getElementById('reseed').getBoundingClientRect().top - document.getElementById('seed').getBoundingClientRect().top) < 8"))
         view = "(() => { const bs = [...document.querySelectorAll('.pair button')].filter((b) => b.getBoundingClientRect().width); return [new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size, bs.map((b) => b.id).join()]; })()"
-        check("the view's buttons are on one row, without next, which shows nothing here", p.js(view) == [1, "mixbtn,echobtn,arcbtn,ednbtn"], p.js(view))
+        check("the view's buttons are on one row, without next, which shows nothing here", p.js(view) == [1, "mixbtn,echobtn,ednbtn"], p.js(view))
         over = """(() => { const out = []; for (const bar of document.querySelectorAll('.lanebar')) {
             const es = [...bar.querySelectorAll('button, .lab, input')].filter((e) => e.getBoundingClientRect().width).map((e) => [e, e.getBoundingClientRect()]);
             for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) { const [a, r] = es[i], [b, q] = es[j];
@@ -431,10 +431,10 @@ def layout(browser, url):
     with Page(browser, url, slots, width=360, height=640, touch=True) as p:
         check("at 360 wide a lane's voice and its switch still share a row", p.js(rows))
         check("and nothing scrolls sideways", p.js(scroll))
-        # with the arc's longest name on its button
+        check("the view's buttons are one row there too", p.js(view)[0] == 1, p.js(view))
+        # with the arc's panel open
         p.pg.click("#arcbtn")
         p.pg.click("#arcmode [data-arc=phrasing]")
-        check("the view's buttons are one row there too", p.js(view)[0] == 1, [p.js(view), p.js("document.getElementById('arcbtn').textContent")])
         check("still with no sideways scroll", p.js(scroll))
         check("and the help says nothing of next", p.js("getComputedStyle(document.getElementById('helpnext')).display") == "none")
         check("no page errors (phone)", not p.errors, p.errors)
@@ -731,7 +731,7 @@ def slot_frame(browser, url):
     strip = "[document.querySelector('#slotstrip span').textContent, document.getElementById('slotstrip').classList.contains('flash'), getComputedStyle(document.getElementById('slotstrip')).display]"
     with Page(browser, url, [a, b], chain=2) as p:
         check("the backing's switch is with the pattern", p.js("!!document.querySelector('#pattern #bed') && !document.querySelector('#backing #bed')"))
-        check("copy link sits at the pattern row's right end", p.js("(() => { const r = (e) => e.getBoundingClientRect(); return r(document.querySelector('#pattern')).right - r(document.querySelector('#pattern .away')).right < 2 && r(document.getElementById('share')).left > r(document.getElementById('nobed')).right; })()"))
+        check("play and restart end the pattern's row", p.js("(() => { const r = (e) => e.getBoundingClientRect(); return r(document.querySelector('#pattern')).right - r(document.getElementById('restart')).right < 2 && r(document.getElementById('play')).left > r(document.getElementById('nobed')).right; })()"))
         check("the slot on screen is named down the left of the lanes", p.js(strip) == ["slot 1", False, "block"], p.js(strip))
         left = p.js("(() => { const r = (e) => e.getBoundingClientRect(); return [r(document.getElementById('slotstrip')).right, r(document.querySelector('.lanegroup .lane span')).left, r(document.getElementById('slotstrip')).left]; })()")
         check("clear of the lanes' names, and on the page", left[0] <= left[1] and left[2] >= 0, left)
@@ -748,20 +748,28 @@ def slot_frame(browser, url):
 
 
 def top_row(browser, url):
-    """The header's first row: the title at the left; the status, play, restart and the help at the right."""
-    at = "(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect(), col = document.getElementById('pattern').getBoundingClientRect(); return { order: ['status', 'play', 'restart', 'helpbtn'].map((id) => Math.round(r(id).left)), row: ['play', 'restart', 'helpbtn'].map((id) => Math.round(r(id).top + r(id).height / 2)), end: Math.round(col.right - r('helpbtn').right), title: Math.round(document.querySelector('h1').getBoundingClientRect().left - col.left) }; })()"
+    """The title at the top left, the links and the help at the top right; the status, play and restart end the pattern's row."""
+    at = "(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect(), col = document.getElementById('pattern').getBoundingClientRect(); return { order: ['share', 'helpbtn'].map((id) => Math.round(r(id).left)), row: [document.querySelector('h1').getBoundingClientRect(), r('share'), r('helpbtn')].map((b) => Math.round(b.top + b.height / 2)), low: ['dice', 'status', 'play', 'restart'].map((id) => Math.round(r(id).left)), lowrow: ['dice', 'play', 'restart'].map((id) => Math.round(r(id).top + r(id).height / 2)), lowend: Math.round(col.right - r('restart').right), end: Math.round(col.right - r('helpbtn').right), title: Math.round(document.querySelector('h1').getBoundingClientRect().left - col.left) }; })()"
     with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
         got = p.js(at)
-        check("the status, play, restart and the help run left to right", got["order"] == sorted(got["order"]), got)
-        check("on one row", max(got["row"]) - min(got["row"]) <= 2, got)
+        check("copy link and then the help, on the title's row", got["order"] == sorted(got["order"]) and max(got["row"]) - min(got["row"]) <= 3, got)
         check("ending at the column's right edge, the title at its left", abs(got["end"]) <= 2 and abs(got["title"]) <= 2, got)
+        check("the status, play and restart end the pattern's row", got["low"] == sorted(got["low"]) and max(got["lowrow"]) - min(got["lowrow"]) <= 2 and abs(got["lowend"]) <= 2, got)
         # what the page says changes length, and may be long: the buttons stay where they are
         for words in ("", "x" * 400):
             p.js(f"document.getElementById('status').textContent = '{words}'")
             now = p.js(at)
-            check(f"a status of {len(words)} characters leaves the buttons in place, on the one row", now["order"][1:] == got["order"][1:] and now["row"] == got["row"] and now["end"] == got["end"], now)
+            check(f"and its whole text is the status's title ({len(words)})", p.js("document.getElementById('status').title") == words)
+            check(f"a status of {len(words)} characters leaves the buttons in place, on the one row", now["low"][2:] == got["low"][2:] and now["lowrow"] == got["lowrow"] and now["row"] == got["row"] and now["end"] == got["end"], now)
         p.pg.click("#helpbtn")
         check("the help opens from there", p.js("document.documentElement.classList.contains('help')"))
+        # narrowed to a phone's width and back: each goes where that width has it, and returns
+        p.pg.set_viewport_size({"width": 600, "height": 900})
+        p.pg.wait_for_function("document.getElementById('helpbtn').parentElement.id === 'transport'")
+        check("narrow, the help is back in play's bar and the links in the pattern's", p.js("helpbtn.parentElement.id === 'transport' && share.closest('#pattern') !== null && document.getElementById('status').parentElement.tagName === 'HEADER'"))
+        p.pg.set_viewport_size({"width": 1440, "height": 900})
+        p.pg.wait_for_function("document.getElementById('helpbtn').parentElement.tagName === 'HEADER'")
+        check("and wide again, as it was", p.js(at) == got, p.js(at))
         check("no page errors (top row)", not p.errors, p.errors)
     with Page(browser, url, [link(FAST, "1000000000000000")], width=390, height=700, touch=True) as p:
         got = p.js("(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); return [Math.abs(r('helpbtn').top - r('play').top) < 12, innerWidth - r('helpbtn').right, r('helpbtn').left > r('restart').right]; })()")
@@ -802,12 +810,22 @@ def grid_sets(browser, url):
         p.pg.click("[data-gen=drums] [data-who=generated]")
         p.pg.click("#octup")
         p.pg.click("#arcbtn")
-        arcs = "[document.getElementById('arcbtn').textContent, document.getElementById('arcstrip').hidden, [...document.querySelectorAll('.arcgroup')].map((g) => g.classList.contains('off')), document.getElementById('dial-breaks').disabled, document.getElementById('dial-leap').disabled]"
-        check("the arc's button opens its panel, every group dim while the arc is off", p.js(arcs) == ["\u25be arc: off", False, [True, True], True, True], p.js(arcs))
+        arcs = "[document.getElementById('arcsay').textContent + ' ' + document.getElementById('arcbtn').getAttribute('aria-expanded'), document.getElementById('arcstrip').hidden, [...document.querySelectorAll('.arcgroup')].map((g) => g.classList.contains('off')), document.getElementById('dial-breaks').disabled, document.getElementById('dial-leap').disabled]"
+        check("the arc's name opens its panel, every group dim while the arc is off", p.js(arcs) == ["off true", False, [True, True], True, True], p.js(arcs))
         p.pg.click("#arcmode [data-arc=memory]")
-        check("memory lights its own group and leaves phrasing's dim", p.js(arcs) == ["\u25be arc: memory", False, [True, False], True, False], p.js(arcs))
+        check("memory lights its own group and leaves phrasing's dim", p.js(arcs) == ["memory true", False, [True, False], True, False], p.js(arcs))
         p.pg.click("#arcbtn")
-        check("closed, the button still says the mode", p.js(arcs)[:2] == ["\u25b8 arc: memory", True], p.js(arcs))
+        check("closed, the mode still shows beside the name", p.js(arcs)[:2] == ["memory false", True] and p.js("document.getElementById('arcsay').getBoundingClientRect().width > 0"), p.js(arcs))
+        heads = p.js("['archead', 'bedhead'].map((id) => { const r = document.querySelector('#' + id + ' span').getBoundingClientRect(); return [Math.round(r.right), Math.round(r.top)]; })")
+        check("the arc's name stands over the bed's, in line with it", heads[0][0] == heads[1][0] and heads[0][1] < heads[1][1], heads)
+        p.pg.focus("#arcbtn")
+        p.pg.keyboard.press("Enter")
+        check("and Enter on the name opens it", p.js(arcs)[:2] == ["memory true", False], p.js(arcs))
+        was = p.js("playing")
+        p.pg.keyboard.press(" ")
+        check("space on the name shuts it, and does not play or stop", p.js(arcs)[:2] == ["memory false", True] and p.js("playing") == was, p.js(arcs))
+        p.pg.keyboard.press(" ")
+        p.pg.click("#arcbtn")
         p.pg.click("#arcbtn")
         check("a grid's own two buttons work in a dim group: a link's can be taken off in any mode", p.js("!arclanesbtn.disabled && !variesbtn.disabled"))
         p.pg.click("#arcmode [data-arc=both]")

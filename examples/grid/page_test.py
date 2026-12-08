@@ -461,7 +461,9 @@ def bed_strips(browser, url):
     drawn = """(name) => { const c = document.querySelector(`.strip[data-bed=${name}]`), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
         const cols = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i + 2] > d[i + 1]) cols.add((i / 4) % c.width); return cols.size; }"""
     shown = "getComputedStyle(document.getElementById('bedlanes')).display"
-    with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
+    # 1000 tall: at 900 the rows are already the 20px they are never less than, now the view's
+    # switches have a row over the lanes, and cells that cannot shrink or grow show nothing here
+    with Page(browser, url, [link(FAST, "1000000000000000")], height=1000) as p:
         check("with the bed on, its strips show", p.js(shown) == "block", p.js(shown))
         # the rows are sized by what the strips are said to take, so the two must agree
         took = "(() => { const g = document.getElementById('bedgroup'), b = document.getElementById('bedlanes'); return [Math.round(g.getBoundingClientRect().height + parseFloat(getComputedStyle(b).marginBottom)), parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bedh'))]; })()"
@@ -701,6 +703,12 @@ def bed_ticks(browser, url):
         check("tension marks the air's strip", p.reaches(f"({pale})('air') >= 2", 5), n(p, "air"))
         both = p.js(f"[({pale})('fifth'), ({pale})('drone')]")
         check("and the fifth's, and not the drone's, which it does not reach", both[0] > both[1], both)
+        # a slider dragged: a change every fifth of a second for a second and a half
+        p.wait(f"({pale})('air') <= 1")
+        p.js("(async () => { const t = document.getElementById('tension'); for (let v = 25; v <= 60; v += 5) { t.value = v; t.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 200)); } })()")
+        p.pg.wait_for_timeout(1000)
+        check("a drag marks where it began and where it came to rest, not every step of it", n(p, "air") == 3, n(p, "air"))
+        p.wait(f"({pale})('air') <= 1")
         tense(p, 100)
         check("tension at its most turns the pad's strip pink", p.reaches(f"({pink})('pad') > 20", 6), p.js(f"({pink})('pad')"))
         check("and not the drone's", p.js(f"({pink})('drone')") == 0, p.js(f"({pink})('drone')"))
@@ -729,6 +737,8 @@ def slot_frame(browser, url):
         p.js("pickSlot(1)")
         check("another slot picked, it names that one and flashes", p.reaches("document.querySelector('#slotstrip span').textContent === 'slot 2'", 3) and p.js(strip)[1], p.js(strip))
         check("and the slot's chip, which stands for its button in a chain, flashes with it", p.js("document.querySelectorAll('#slots .chip')[1].classList.contains('flash')"))
+        check("and the cells blink in", p.js("document.querySelector('section').classList.contains('flash') && getComputedStyle(document.querySelector('#lead')).animationName === 'cellsin'"))
+        check("the view's switches head the lanes, under the header", p.js("(() => { const r = (e) => e.getBoundingClientRect(); return !document.querySelector('header .pair') && r(document.querySelector('section > .pair')).top >= r(document.querySelector('header')).bottom && r(document.querySelector('section > .pair')).bottom <= r(document.getElementById('bedgroup')).top; })()"))
         check("the flash is taken off again", p.reaches("!document.querySelector('.flash')", 3))
         p.pg.click("#nextbtn")
         p.js("pickSlot(0)")

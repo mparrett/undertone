@@ -233,6 +233,11 @@
   @keyframes slotpulse { from { color: #fff; border-color: #fff; background: #3a3a46; } }
   /* in a chain the button is put away and the slots' chips stand in the row: the chip of the slot flashes */
   .pick.slots .pickbtn.flash, #slots .chip.flash { animation: slotpulse .7s ease-out; }
+  /* and the cells themselves come in from dim: the strip's own flash, a thin line at the page's
+     edge, went unseen. It is the cells that have changed, and where the eye already is. */
+  @keyframes cellsin { from { opacity: .2; } }
+  section.flash .grid { animation: cellsin .5s ease-out; }
+  @media (prefers-reduced-motion: reduce) { section.flash .grid { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .pick.slots .pickbtn.flash, #slots .chip.flash { animation: none; } }
   /* A chain's eight chips and follow, with the backing's switch now in the row, are more than a
      narrow window's one line: closer buttons there keep it one, and the header the height the
@@ -250,7 +255,7 @@
     /* the grid and the ghost together sit in the middle, the header moving with them */
     /* the boxes laid over the grid cover its cells and the ghost, moved as the lanes are */
     html.next.edn #ednsec, html.next.help #helpsec { left: calc(32px - 2 * var(--cell) - 6px); right: calc(-2 * var(--cell) - 6px); }
-    html.next .lanegroup, html.next #mixlane, html.next #echolane, html.next #bedgroup { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
+    html.next .lanegroup, html.next #mixlane, html.next #echolane, html.next #bedgroup, html.next section > .pair { position: relative; left: calc(-2 * var(--cell) - 6px); } /* half the ghost and its gap */
     .ghost .g { padding: 1px; }
     .ghost .g::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--panel); border: 1px dashed var(--line); }
     .lead .ghost .g.on::after { background: var(--lead); border: 1px solid var(--lead); }
@@ -270,12 +275,12 @@
        leaves only the body's 32px beside the lanes (10px in at 900 to 1000 wide, as measured 2026-12-07) */
     /* the slot changing: the strip lights and settles, and the ghost shows at full strength
        for a moment, so that a change made by follow is not missed */
-    @keyframes stripflash { from { border-left-color: #fff; box-shadow: -6px 0 12px -4px #fff8; } }
-    @keyframes slotflash { from { color: #fff; } }
+    @keyframes stripflash { from { border-left-color: #fff; box-shadow: inset 4px 0 0 #fff, -10px 0 18px -2px #fffc; } }
+    @keyframes slotflash { from { color: #fff; } } /* not swelling: grown, it lay over the lanes' names */
     @keyframes tagflash { from { color: #fff; transform: scale(1.8); } }
     @keyframes ghostflash { from { opacity: 1; } }
     .ghost .tag { transform-origin: left bottom; }
-    #slotstrip.flash { animation: stripflash .9s ease-out; } #slotstrip.flash span { animation: slotflash .9s ease-out; }
+    #slotstrip.flash { animation: stripflash 1.2s ease-out; } #slotstrip.flash span { animation: slotflash 1.2s ease-out; }
     .ghost .tag.flash { animation: tagflash .7s ease-out; }
     .ghost.flash { animation: ghostflash .7s ease-out; }
     @media (prefers-reduced-motion: reduce) { #slotstrip.flash, #slotstrip.flash span, .ghost .tag.flash, .ghost.flash { animation: none; } }
@@ -420,7 +425,7 @@
      are half a step wide and as tall, square, up to 32px: wider lanes are
      what give them room. */
   @media (min-width: 900px) {
-    :root { --other: 404px; /* 33px of it the backing row */
+    :root { --other: 437px; /* 33px of it the backing row */
             --bedh: 64px; /* the bed's name, 12px and 2px under it, and its strips: four of 8px, 2px between, 12px under; 24px while they are folded away, the name and the 12px */
             /* --cell16 is a cell with the grid's 16 steps filling the column. The column keeps
                that width whatever is shown in it: with the ghost on, its four steps and their
@@ -443,8 +448,9 @@
     header h1, header #status { margin-bottom: 10px; }
     header #status { order: 3; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     header .toolbar { order: 5; flex-basis: 100%; }
-    /* the switches ride the transport's row, at its right end; the toolbar under it is then one row in the column */
-    header > .pair { order: 4; margin-bottom: 10px; gap: 18px; }
+    /* the view's switches head the lanes, a row of their own under the header's line: --other counts its 33px */
+    section > .pair { margin: 0 0 10px 32px; gap: 18px; } /* 32px: from the cells' left edge, past the lanes' names */
+    section > .pair .bar { margin: 0; }
     label.tempo { flex: none; width: auto; min-width: 0; }
     label.tempo input { flex: none; width: 96px; }
     section { width: max-content; margin: 0 auto; }
@@ -453,15 +459,15 @@
     .drums .c, .drums .lbl { height: var(--drow); }
     .drums .lbl { font-size: 10px; } /* the other labels' 12px does not fit a half row at the smallest cell */
     .lbl { font-size: 12px; }
-    :root.mix { --other: 452px; }
-    :root.echo { --other: 448px; } /* the ECHO strip, and the air over it */
-    :root.mix.echo { --other: 476px; }
+    :root.mix { --other: 485px; }
+    :root.echo { --other: 481px; } /* the ECHO strip, and the air over it */
+    :root.mix.echo { --other: 509px; }
     /* the EDN box and the help float over the top of the grid rather than
        opening under it, off the bottom of a grid that fits the window; the
        cells the EDN covers are the ones its text spells out. Esc or the
        box's button closes it, and one opens in place of the other. */
     section { position: relative; }
-    :root.edn #ednsec, :root.help #helpsec { position: absolute; top: 0; left: 32px; right: 0; z-index: 2; margin: 0; max-width: none;
+    :root.edn #ednsec, :root.help #helpsec { position: absolute; top: 33px; /* under the view's switches, two of which close them */ left: 32px; right: 0; z-index: 2; margin: 0; max-width: none;
                         padding: 14px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
                         box-shadow: 0 14px 40px #000c; }
   }
@@ -528,6 +534,10 @@
   </div>
   </div>
   <!-- what is drawn above the notes -->
+ </header>
+ <section>
+  <div id="slotstrip" aria-hidden="true"><span></span></div>
+  <!-- what is shown of the lanes, over them and under the header's line: not a setting of the music, as the header's are -->
   <div class="pair">
     <div class="bar"><span class="lab">view</span>
       <button class="bed" id="mixbtn" title="show a strip of all four lanes over one another, their colours added; not saved in the link">mix</button>
@@ -537,9 +547,6 @@
       <button class="bed" id="ednbtn" title="show the pattern and the settings as EDN over the grid (Esc closes it); not saved in the link">edn</button>
       <button class="bed" id="helpbtn" title="how it works, over the grid (the ? key opens and closes it, Esc closes it)" aria-label="how it works">?</button></div>
   </div>
- </header>
- <section>
-  <div id="slotstrip" aria-hidden="true"><span></span></div>
 
   <div id="arcstrip" hidden>
     <div id="arcdials">
@@ -891,7 +898,7 @@
   function paintGhost() {
     if (!slotsUp) return;
     // the slot on screen, whether or not the ghost shows: its strip, and its own button where there is no strip
-    name($("slotstrip").firstChild, `slot ${slot + 1}`, $("slotstrip"), document.querySelector(".pick.slots .pickbtn"), ...[...document.querySelectorAll("#slots .chip")].filter((c, i) => i === slot));
+    name($("slotstrip").firstChild, `slot ${slot + 1}`, $("slotstrip"), document.querySelector("section"), document.querySelector(".pick.slots .pickbtn"), ...[...document.querySelectorAll("#slots .chip")].filter((c, i) => i === slot));
     if (!document.documentElement.classList.contains("next")) return;
     const { g, n } = nextGrid();
     for (const el of document.querySelectorAll(".ghost")) {
@@ -1210,9 +1217,20 @@
   // grid's :generated names. A mark on a strip nothing plays on would say a change reached it.
   const bedPlaying = () => (st.bed ? BED : BED.filter((n) => st.generated.includes(n)));
   // names: the layers a change to this reaches. No mark for the first of anything: that is the page opening.
+  // A slider dragged sends a change every fifth of a second, and a mark for each was a row of
+  // them arriving one after another behind the hand. A run of changes to the one thing marks
+  // where it began and where it came to rest; between, the strips' own colour shows the sweep.
+  const MARK_RUN = 250; // changes closer than this are one run: a drag's come 200 ms apart
+  const markedAt = {}, resting = {};
   function bedSent(what, value, names) {
     const v = String(value);
-    if (what in sent && sent[what] !== v) bedMark(names, 2);
+    if (what in sent && sent[what] !== v) {
+      const now = performance.now();
+      clearTimeout(resting[what]);
+      if (now - (markedAt[what] || 0) > MARK_RUN) bedMark(names, 2);
+      else resting[what] = setTimeout(() => bedMark(names, 2), MARK_RUN); // the last of a run, if no other follows
+      markedAt[what] = now;
+    }
     sent[what] = v;
   }
   const pushGrid = () => {

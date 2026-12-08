@@ -415,7 +415,7 @@ def layout(browser, url):
         check("the tempo's slider keeps a usable width beside the seed, its button on the page", slider[0] >= 60 and slider[1] and slider[2], slider)
         check("and the seed's step sits beside the seed", p.js("Math.abs(document.getElementById('reseed').getBoundingClientRect().top - document.getElementById('seed').getBoundingClientRect().top) < 8"))
         view = "(() => { const bs = [...document.querySelectorAll('.pair button')].filter((b) => b.getBoundingClientRect().width); return [new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size, bs.map((b) => b.id).join()]; })()"
-        check("the view's buttons are on one row, without next, which shows nothing here", p.js(view) == [1, "mixbtn,echobtn,arcbtn,ednbtn,helpbtn"], p.js(view))
+        check("the view's buttons are on one row, without next, which shows nothing here", p.js(view) == [1, "mixbtn,echobtn,arcbtn,ednbtn"], p.js(view))
         over = """(() => { const out = []; for (const bar of document.querySelectorAll('.lanebar')) {
             const es = [...bar.querySelectorAll('button, .lab, input')].filter((e) => e.getBoundingClientRect().width).map((e) => [e, e.getBoundingClientRect()]);
             for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) { const [a, r] = es[i], [b, q] = es[j];
@@ -747,6 +747,22 @@ def slot_frame(browser, url):
         check("no page errors (slot frame)", not p.errors, p.errors)
 
 
+def top_row(browser, url):
+    """The header's first row: the title at the left; play, restart, the status and the help at the right."""
+    at = "(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect(), col = document.getElementById('pattern').getBoundingClientRect(); return { order: ['play', 'restart', 'status', 'helpbtn'].map((id) => Math.round(r(id).left)), row: ['play', 'restart', 'helpbtn'].map((id) => Math.round(r(id).top + r(id).height / 2)), end: Math.round(col.right - r('helpbtn').right), title: Math.round(document.querySelector('h1').getBoundingClientRect().left - col.left) }; })()"
+    with Page(browser, url, [link(FAST, "1000000000000000")]) as p:
+        got = p.js(at)
+        check("play, restart, the status and the help run left to right", got["order"] == sorted(got["order"]), got)
+        check("on one row", max(got["row"]) - min(got["row"]) <= 2, got)
+        check("ending at the column's right edge, the title at its left", abs(got["end"]) <= 2 and abs(got["title"]) <= 2, got)
+        p.pg.click("#helpbtn")
+        check("the help opens from there", p.js("document.documentElement.classList.contains('help')"))
+        check("no page errors (top row)", not p.errors, p.errors)
+    with Page(browser, url, [link(FAST, "1000000000000000")], width=390, height=700, touch=True) as p:
+        got = p.js("(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); return [Math.abs(r('helpbtn').top - r('play').top) < 12, innerWidth - r('helpbtn').right, r('helpbtn').left > r('restart').right]; })()")
+        check("on a phone the help ends play's row", got[0] and 0 <= got[1] <= 32 and got[2], got)  # within the page's own side padding of the edge
+
+
 def no_drums(browser, url):
     """The drums picker offers none: empty lanes, kept through a mood change, and named for what they are."""
     label = "document.querySelector('.pick.drums .pickbtn').textContent"
@@ -838,7 +854,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, slot_frame, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, slot_frame, top_row, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

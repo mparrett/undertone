@@ -33,6 +33,7 @@
   .chip { padding: 2px 7px; font-size: 12px; border-radius: 6px; color: var(--mut); }
   .toolbar button, .pair button, .lanebar button { padding: 2px 9px; font-size: 12px; border-radius: 6px; } /* a chip's size */
   #transport button { padding: 5px 12px; font-size: 14px; }
+  #transport #helpbtn { margin-left: auto; } /* at the row's right end */
   /* compact at every width for a mouse; a touch screen gets controls a finger can hit */
   @media (pointer: coarse) {
     #transport button, #play { padding: 8px 12px; font-size: 16px; }
@@ -449,10 +450,15 @@
              padding: 16px max(32px, calc((100% + 64px - var(--col)) / 2)) 0;
              display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; border-bottom: 1px solid var(--line); }
     header h1, header .bar, header #status { margin: 0; }
-    header h1 { flex: none; margin-right: 16px; }
-    header #transport { flex: none; flex-wrap: nowrap; margin-bottom: 10px; }
+    /* the title at the left, and the rest of the row at the right: play, restart, what the page
+       says of itself, and the help. The transport's buttons are laid in the header's own row,
+       so that the status can stand between them and the help. */
+    header h1 { flex: none; margin-right: auto; }
+    header #transport { display: contents; }
+    header #transport > * { order: 2; margin: 0 0 10px; } header #restart { margin-left: -8px; } /* the pair as close as they were in their bar */
     header h1, header #status { margin-bottom: 10px; }
-    header #status { order: 3; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    header #status { order: 3; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    header #transport #helpbtn { order: 4; margin-left: 0; }
     header .toolbar { order: 5; flex-basis: 100%; }
     /* the view's switches head the lanes, a row of their own under the header's line: --other counts its 33px */
     section > .pair { margin: 0 0 10px 32px; gap: 18px; } /* 32px: from the cells' left edge, past the lanes' names */
@@ -473,7 +479,7 @@
        cells the EDN covers are the ones its text spells out. Esc or the
        box's button closes it, and one opens in place of the other. */
     section { position: relative; }
-    :root.edn #ednsec, :root.help #helpsec { position: absolute; top: 33px; /* under the view's switches, two of which close them */ left: 32px; right: 0; z-index: 2; margin: 0; max-width: none;
+    :root.edn #ednsec, :root.help #helpsec { position: absolute; top: 33px; /* under the view's switches, one of which closes the EDN */ left: 32px; right: 0; z-index: 2; margin: 0; max-width: none;
                         padding: 14px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
                         box-shadow: 0 14px 40px #000c; }
   }
@@ -498,6 +504,8 @@
   <div class="bar" id="transport">
     <button id="play" disabled>loading…</button>
     <button id="restart" title="restart: back to the first step (r); the pattern starts over, or will when you press play" aria-label="restart">&#9198;&#xFE0E;</button>
+    <!-- the help with the transport, at the page's top right: it is about the page, not a view of the lanes -->
+    <button class="bed" id="helpbtn" title="how it works, over the grid (the ? key opens and closes it, Esc closes it)" aria-label="how it works">?</button>
   </div>
   <!-- the mood and its seed -->
   <div class="toolbar moodrow">
@@ -551,7 +559,7 @@
       <button class="bed" id="nextbtn" title="show, to the right of each lane, the four steps that play after this grid: its own first steps as it comes round, or in a chain the next slot's. To look at: it is not edited there.">next</button>
       <button class="bed" id="arcbtn" aria-expanded="false" title="the arc: open or close its panel, where its mode and dials are. Lit while the arc is on"></button>
       <button class="bed" id="ednbtn" title="show the pattern and the settings as EDN over the grid (Esc closes it); not saved in the link">edn</button>
-      <button class="bed" id="helpbtn" title="how it works, over the grid (the ? key opens and closes it, Esc closes it)" aria-label="how it works">?</button></div>
+</div>
   </div>
 
   <div id="arcstrip" hidden>

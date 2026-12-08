@@ -411,6 +411,8 @@ def layout(browser, url):
         # a lane's bar: the voice and who plays it on one row, and nothing in it laid over anything else
         rows = "(() => { const b = document.querySelector('.lanebar'), t = (e) => Math.round(e.getBoundingClientRect().top); return t(b.querySelector('.pickbtn')) === t(b.querySelector('.seg')); })()"
         check("on a phone a lane's voice and its switch share a row", p.js(rows))
+        slider = p.js("(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); return [Math.round(r('bpm').width), Math.abs(r('bpm').top - r('seed').top) < 20, r('moodtempo').right <= innerWidth]; })()")
+        check("the tempo's slider keeps a usable width beside the seed, its button on the page", slider[0] >= 60 and slider[1] and slider[2], slider)
         check("and the seed's step sits beside the seed", p.js("Math.abs(document.getElementById('reseed').getBoundingClientRect().top - document.getElementById('seed').getBoundingClientRect().top) < 8"))
         view = "(() => { const bs = [...document.querySelectorAll('.pair button')].filter((b) => b.getBoundingClientRect().width); return [new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size, bs.map((b) => b.id).join()]; })()"
         check("the view's buttons are on one row, without next, which shows nothing here", p.js(view) == [1, "mixbtn,echobtn,arcbtn,ednbtn,helpbtn"], p.js(view))
@@ -493,6 +495,10 @@ def written_random(browser, url):
     lanes = "[st.lead.join(), st.bass.join(), st.pulse.join(), drumStrings().join()]"
     with Page(browser, url, [link(FAST, "1000000000000000", "x...x...|")]) as p:
         was, seed = p.js(lanes), p.js("st.seed")
+        p.pg.click("#reseed")
+        seeded = p.js("st.seed")
+        p.pg.click("#unseed"); p.pg.click("#unseed"); p.pg.click("#reseed")
+        check("the seed steps back as it steps on, round past 1", p.js("st.seed") == seeded - 1 or (seeded == 1 and p.js("st.seed") == 9999), [seeded, p.js("st.seed")])
         p.pg.click("#reseed")
         check("the next seed is another seed", p.js("st.seed") == seed + 1, p.js("st.seed"))
         check("and leaves what is written", p.js(lanes) == was, [was, p.js(lanes)])
@@ -581,13 +587,14 @@ def mood_tempo(browser, url):
         rest = p.js(tempo)
         check("the mood's tempo is the engine's own", rest[0] == round(p.js("undertoneGrid.moodBpm()")) and rest[0] == rest[2], [rest, p.js("undertoneGrid.moodBpm()")])
         check("and the slider only shows it", rest[1])
+        check("manual is unlit", p.js("document.getElementById('moodtempo').getAttribute('aria-pressed')") == "false")
         tense(p, 100)
         high = p.js(tempo)
         check("tension quickens it by 30", high[0] == rest[0] + 30, [rest, high])
         check("the link says the tempo is the mood's", ";tm=1" in p.js("location.hash"), p.js("location.hash"))
         p.settle()
         p.pg.click("#moodtempo")
-        check("off, the slider starts from where it was left", p.js(tempo) == [high[0], False, high[0]], p.js(tempo))
+        check("manual again, the slider starts from where it was left", p.js(tempo) == [high[0], False, high[0]], p.js(tempo))
         check("and the link no longer says so", ";tm=" not in p.js("location.hash"), p.js("location.hash"))
         tense(p, 0)
         check("and tension leaves it again", p.js(tempo)[0] == high[0], p.js(tempo))
@@ -709,6 +716,26 @@ def bed_ticks(browser, url):
         check("no page errors (bed ticks)", not p.errors, p.errors)
 
 
+def slot_frame(browser, url):
+    """What is a slot's own is with the pattern, and the slot on screen is named beside the lanes and says so when it changes."""
+    a, b = link(FAST, "1000000000000000"), link(FAST, "0000000010000000")
+    strip = "[document.querySelector('#slotstrip span').textContent, document.getElementById('slotstrip').classList.contains('flash'), getComputedStyle(document.getElementById('slotstrip')).display]"
+    with Page(browser, url, [a, b], chain=2) as p:
+        check("the backing's switch is with the pattern", p.js("!!document.querySelector('#pattern #bed') && !document.querySelector('#backing #bed')"))
+        check("copy link sits at the pattern row's right end", p.js("(() => { const r = (e) => e.getBoundingClientRect(); return r(document.querySelector('#pattern')).right - r(document.querySelector('#pattern .away')).right < 2 && r(document.getElementById('share')).left > r(document.getElementById('nobed')).right; })()"))
+        check("the slot on screen is named down the left of the lanes", p.js(strip) == ["slot 1", False, "block"], p.js(strip))
+        left = p.js("(() => { const r = (e) => e.getBoundingClientRect(); return [r(document.getElementById('slotstrip')).right, r(document.querySelector('.lanegroup .lane span')).left, r(document.getElementById('slotstrip')).left]; })()")
+        check("clear of the lanes' names, and on the page", left[0] <= left[1] and left[2] >= 0, left)
+        p.js("pickSlot(1)")
+        check("another slot picked, it names that one and flashes", p.reaches("document.querySelector('#slotstrip span').textContent === 'slot 2'", 3) and p.js(strip)[1], p.js(strip))
+        check("and the slot's chip, which stands for its button in a chain, flashes with it", p.js("document.querySelectorAll('#slots .chip')[1].classList.contains('flash')"))
+        check("the flash is taken off again", p.reaches("!document.querySelector('.flash')", 3))
+        p.pg.click("#nextbtn")
+        p.js("pickSlot(0)")
+        check("with next off too", p.reaches("document.querySelector('#slotstrip span').textContent === 'slot 1'", 3), p.js(strip))
+        check("no page errors (slot frame)", not p.errors, p.errors)
+
+
 def no_drums(browser, url):
     """The drums picker offers none: empty lanes, kept through a mood change, and named for what they are."""
     label = "document.querySelector('.pick.drums .pickbtn').textContent"
@@ -790,7 +817,7 @@ def main():
         with sync_playwright() as pw:
             # muted, and allowed to start audio without a tap: the playhead follows the audio clock
             browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
-            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
+            for group in (links, grid_sets, chain_link, looping_lanes, chain_settings, undo_per_slot, follow, layout, bed_strips, bed_ticks, slot_frame, no_drums, generated_notes, written_random, reset, mood_tempo, tooltips, help_key):
                 # a wait that times out ends its group, not the run: the rest still report
                 try:
                     group(browser, url)

@@ -360,10 +360,10 @@
      beside its name, there with the panel shut */
   #arcline { display: flex; align-items: center; gap: 8px; min-width: 0; }
   #arcbtn { cursor: pointer; user-select: none; color: var(--arc); } /* a colour of its own, as each lane's name has */
-  #archead.off #arcbtn { opacity: .6; } /* the arc off: dimmer, as the bed's name is with the backing none */
+  #archead.off #arcbtn { opacity: .6; } #archead.off #arclog { opacity: .4; } /* what it did before it was put off: kept, as the modes' marks are from one to the next */ /* the arc off: dimmer, as the bed's name is with the backing none */
   #arcbtn:hover, #arcbtn:focus-visible { color: var(--fg); outline: none; }
   #arcbtn::after { content: "\00A0\25B8"; } #arcbtn[aria-expanded="true"]::after { content: "\00A0\25BE"; }
-  #arcsay { font-style: normal; font-size: 11px; color: var(--mut); opacity: .7; cursor: pointer; } #arcsay.on { color: var(--fg); opacity: 1; }
+  #arcsay { flex: none; width: 8ch; /* its longest, phrasing: the marks after it do not move as the mode changes */ font-style: normal; font-size: 11px; color: var(--mut); opacity: .7; cursor: pointer; } #arcsay.on { color: var(--fg); opacity: 1; }
   #arcstrip .bed { flex: none; white-space: nowrap; }
   #arcdepthbox { font-size: 11px; color: var(--mut); } #arcdepthbox input { width: 90px; vertical-align: middle; }
   #arcdials, .arcgroup { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 6px; } .arcgroup input { width: 90px; vertical-align: middle; }
@@ -376,7 +376,7 @@
   #arclog { flex: 1; min-width: 0; display: flex; gap: 2px; align-items: center; height: 14px; overflow: hidden;
             --build: #5b8fd6; --hold: #7d7868; --thin: #c9a24a; --break: #2b2b34; --return: #6fbf73; }
   /* a mark is 19px with its gap: the script draws as many of the newest as the row holds */
-  #arclog .p { flex: none; width: 17px; height: 14px; line-height: 14px; position: relative; text-align: center; font-size: 9px; color: #0d0d10; border-left: 2px solid transparent; padding-left: 1px; }
+  #arclog .p { flex: none; width: 17px; height: 14px; line-height: 14px; position: relative; text-align: center; font-size: 9px; color: #0d0d10; border-left: 2px solid transparent; padding: 0 0 0 1px; direction: ltr; /* not a lane's name, whose span this would else be styled as */ }
   #arclog .p.new { border-left-color: var(--fg); }
   #arclog .p i { position: absolute; inset: 0 0 0 3px; z-index: -1; border-radius: 2px; border: 1px solid var(--line); }
   #arclog .p.fill i { box-shadow: inset 0 -3px 0 var(--fg); }
@@ -2377,7 +2377,7 @@
     // the name opens and closes the panel; beside it the mode, which shows while it is closed
     $("arcsay").textContent = arc || "off"; $("arcsay").classList.toggle("on", !!arc);
     $("archead").classList.toggle("off", !arc);
-    if (!arc) $("arclog").innerHTML = ""; // nothing to report
+
     $("arcbtn").setAttribute("aria-expanded", arcOpen);
     $("arcstrip").hidden = !arcOpen; $("arcstrip").classList.toggle("off", !arc);
     for (const b of document.querySelectorAll("#arcmode button")) { b.classList.toggle("on", b.dataset.arc === arc); b.setAttribute("aria-pressed", b.dataset.arc === arc); }
@@ -2401,7 +2401,7 @@
   $("arcdepth").oninput = (e) => { arcDepth = e.target.value / 100; store(ARCKEY + "-depth", String(arcDepth)); showArc(); pushParams(); };
   $("arcbtn").onclick = $("arcsay").onclick = () => { arcOpen = !arcOpen; store(ARCKEY + "-open", String(+arcOpen)); showArc(); dispatchEvent(new Event("resize")); };
   $("arcbtn").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); $("arcbtn").click(); } }; // stopped: space is play and stop on the window
-  for (const b of document.querySelectorAll("#arcmode button")) b.onclick = () => { if (arc === b.dataset.arc) return; arc = b.dataset.arc; store(ARCKEY, arc); showArc(); pushParams(); };
+  for (const b of document.querySelectorAll("#arcmode button")) b.onclick = () => { if (arc === b.dataset.arc) return; arc = b.dataset.arc; store(ARCKEY, arc); showArc(); pushParams(); }; // the marks stay through a change of mode, and through off: they are what has played
   showArc();
   // Spike: the arc as it goes, asked for a few times a second and logged a
   // pattern at a time, with the slot of the chain each pattern played: to
@@ -2411,6 +2411,10 @@
     const pc = (x) => `${Math.round(x * 100)}%`;
     $("arcnow").innerHTML = `arc: phrase <b>${a.Phrase + 1}</b>, <b>${a.Section}</b>` + (a.Cycle ? `, chords <b>${a.Cycle}</b>` : `, chord <b>${a.Chord}</b>`) +
       `, lead <b>${a.Lead}</b>, pad <b>${a.Pad}</b>, tension ${pc(a.Tension)}` + (a.Fill ? ", a fill ends this pattern" : "") + (a.Held ? ", tension is holding off the break" : "");
+    paintLog();
+  }
+  // Apart from the readout: the row is drawn again when its width changes, stopped too.
+  function paintLog() {
     const fit = Math.max(1, Math.floor(($("arclog").clientWidth + 2) / 19)); // the newest that the row holds
     $("arclog").innerHTML = arcLog.map((e, k) => {
       const prev = arcLog[k - 1];
@@ -2418,6 +2422,7 @@
       return `<span class="${cls}" title="pattern ${e.Pattern}: ${e.Section}, phrase ${e.Phrase + 1}, chord ${e.Chord}, lead ${e.Lead}, pad ${e.Pad}"><i></i>${e.Slot < 0 ? "" : e.Slot + 1}</span>`;
     }).slice(-fit).join("");
   }
+  addEventListener("resize", paintLog);
   let chordWas = null; // the chord of the pattern last asked after, null while stopped
   setInterval(() => {
     if (!ready || !playing) { chordWas = null; return; }

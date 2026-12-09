@@ -657,10 +657,14 @@ function render() {
 // default kit for a drum lane, or units of its own. The UI calls a palette's
 // tracks and lanes "slots"; the code keeps `track` for the open one.
 function holds(t) {
-  const li = LANES.indexOf(t), p = li >= 0 ? spec.Kit[li] : spec[cap(t)];
+  const p = slotOf(spec, t);
   if (!p) return "none";
-  if (li >= 0 && p.Default) return "default";
-  if (p.Name) return p.Name;
+  // an edited drum lane keeps its Name (only a bed slot's is cleared), so
+  // edited units are judged against the slot as opened, not by the Name
+  const was = slotsAsOpened && slotOf(slotsAsOpened, t);
+  const edited = !!was && JSON.stringify(p.Units) !== JSON.stringify(was.Units);
+  if (LANES.includes(t) && p.Default && !edited) return "default";
+  if (p.Name && !edited) return p.Name;
   if (p.Units && p.Units.length) return "units";
   return t === "bass" ? "string bass" : "none";
 }

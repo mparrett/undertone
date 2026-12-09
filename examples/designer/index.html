@@ -237,10 +237,10 @@
     { id: "tempo", title: "TEMPO & HARMONY", note: "how fast, in what key, where the lead sits", items: [
       { line: "bpm", min: 30, max: 160, step: 1, smin: -10, smax: 10, sstep: 0.5, note: "tempo (the seed adds 0–4)" },
       { group: "key & voicing", note: "root at level 0 and its climb; the second voice and the lead's register", ints: [
-        { int: "rootBase", label: "root", min: 36, max: 84, step: 1, tip: "root note at level 0 (MIDI)" },
-        { int: "rootStep", label: "climb", min: -3, max: 3, step: 1, tip: "root semitones per level" },
+        { int: "root-base", label: "root", min: 36, max: 84, step: 1, tip: "root note at level 0 (MIDI)" },
+        { int: "root-step", label: "climb", min: -3, max: 3, step: 1, tip: "root semitones per level" },
         { int: "calm", label: "2nd", min: -12, max: 12, step: 1, tip: "second voice vs the chord, at rest" },
-        { int: "leadLift", label: "lift", min: 0, max: 24, step: 12, tip: "lead lifted by octaves" },
+        { int: "lead-lift", label: "lift", min: 0, max: 24, step: 12, tip: "lead lifted by octaves" },
       ]},
       { patches: true },
     ]},
@@ -248,13 +248,13 @@
       { line: "drone", ...GAIN, note: "the floor: low drone gain" },
       { line: "fifth", ...GAIN, note: "the second voice's gain" },
       { line: "pad",   ...GAIN, note: "pad chords: how often they play" },
-      { line: "lead",  ...GAIN, note: "the lead: how often it plays" },
+      { line: "lead-density", label: "lead", layer: "lead", ...GAIN, note: "the lead: how often it plays" },
       { line: "air",   ...GAIN, note: "the top: air or breeze gain" },
       { line: "open",  min: -1, max: 1, step: 0.05, smin: -0.3, smax: 0.3, sstep: 0.01, note: "the resonant filters: level opens (+) or closes (−) them, up to two octaves" },
     ]},
     { id: "trim", title: "TRIMS", note: "dB, to balance the mix: how loud the lead and pad sound, which their densities do not set", col: "L", items: [
-      { int: "leadDB", label: "lead dB", min: -24, max: 12, step: 1, note: "the lead, whichever plays; a game's trim adds to it" },
-      { int: "padDB",  label: "pad dB",  min: -24, max: 12, step: 1, note: "the pad; a game's trim adds to it" },
+      { int: "lead-db", label: "lead dB", min: -24, max: 12, step: 1, note: "the lead, whichever plays; a game's trim adds to it" },
+      { int: "pad-db",  label: "pad dB",  min: -24, max: 12, step: 1, note: "the pad; a game's trim adds to it" },
     ]},
     { id: "arc", col: "L", hear: true, title: "PHRASE & MEMORY", note: "over minutes: how a phrase arcs and how the lines develop · heard with hear on, as a game hears it unless it turns them off", items: [
       { now: true }, { memory: true }, { phrasing: true }, { colour: true },
@@ -264,7 +264,7 @@
       { line: "drums", ...GAIN, note: "drum gain" },
       { line: "busy",  ...GAIN, note: "how full the shaker is: the chance each optional hit plays" },
       { int: "swing", min: 0, max: 0.33, step: 0.01, note: "off-16th push (0.17 ≈ triplet)" },
-      { int: "tenseDrums", label: "tense", min: 0, max: 1, step: 0.05, note: "drums that come with tension: their gain at full, when drum gain is 0" },
+      { int: "tense-drums", label: "tense", min: 0, max: 1, step: 0.05, note: "drums that come with tension: their gain at full, when drum gain is 0" },
     ]},
   ];
   const PRESETS = [
@@ -274,7 +274,10 @@
     { name: "uneasy", level: 2, tension: 0.5 },
     { name: "dread", level: 4, tension: 1 },
   ];
-  let spec = null, ready = false, playing = false, stashedGrooves = null, grooveCopies = {};
+  // spec is the mood as lg has it, an entry of ambience/moods under the
+  // entry's own keys, so what the page edits is what the engine's reader
+  // reads; moodName is the key it is exported under.
+  let spec = null, moodName = "", ready = false, playing = false, stashedGrooves = null, grooveCopies = {};
   // the engine's presets, read once the wasm is up
   let PRESETS_T = null;
   // hearing the temperament is the page's choice, as muting is: never exported
@@ -299,7 +302,7 @@
   }
 
   function lineCard(c) {
-    const k = c.line, card = el("div", "card", `<div class="hd"><b>${k}</b><span></span></div><div class="note">${c.note}</div>`);
+    const k = c.line, card = el("div", "card", `<div class="hd"><b>${c.label || k}</b><span></span></div><div class="note">${c.note}</div>`);
     const ctl = el("div"), graph = el("div");
     ctl.append(slider("base", c.min, c.max, c.step, () => spec[k].base, (v) => spec[k].base = v),
                slider("step", c.smin, c.smax, c.sstep, () => spec[k].step, (v) => spec[k].step = v));
@@ -307,7 +310,8 @@
     for (const side of ["lo", "hi"]) {
       const lab = el("label", "", `<input type="checkbox"> ${side === "lo" ? "min" : "max"} <input type="number" step="${c.step}">`);
       const [box, num] = lab.querySelectorAll("input");
-      box.onchange = () => { spec[k][side] = box.checked ? +(num.value || (side === "lo" ? c.min : c.max)) : null; sync(); changed(); };
+      // no clamp is the key left out, as an entry writes it
+      box.onchange = () => { if (box.checked) spec[k][side] = +(num.value || (side === "lo" ? c.min : c.max)); else delete spec[k][side]; sync(); changed(); };
       num.oninput = () => { if (box.checked) { spec[k][side] = +num.value; changed(); } };
       syncers.push(() => { box.checked = spec[k][side] != null; num.value = spec[k][side] ?? ""; num.disabled = !box.checked; });
       cl.append(lab);
@@ -332,7 +336,7 @@
         b.classList.toggle("neg", vals[l] < 0);
         b.classList.toggle("cur", l === level);
       });
-      const off = muted.has(k);
+      const off = muted.has(c.layer || k);
       card.classList.toggle("muted", off);
       card.querySelector(".hd span").textContent = (off ? "muted · " : "") + fmt(lineAt(spec[k], level));
     });
@@ -341,8 +345,8 @@
 
   function intCard(c) {
     const card = el("div", "card", `<div class="hd"><b>${c.label || c.int}</b></div><div class="note">${c.note}</div>`);
-    card.append(slider("", c.min, c.max, c.step, () => spec[c.int], (v) => spec[c.int] = v));
-    summary(card, () => fmt(spec[c.int]));
+    card.append(slider("", c.min, c.max, c.step, () => spec[c.int] ?? 0, (v) => spec[c.int] = v));
+    summary(card, () => fmt(spec[c.int] ?? 0));
     return card;
   }
 
@@ -364,8 +368,8 @@
     }
     card.append(ints);
     summary(card, () => {
-      const r = spec.rootBase, key = NOTES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
-      return spec.rootStep ? `${key} · ${spec.rootStep > 0 ? "+" : "−"}${Math.abs(spec.rootStep)}/level` : key;
+      const r = spec["root-base"], step = spec["root-step"], key = NOTES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
+      return step ? `${key} · ${step > 0 ? "+" : "−"}${Math.abs(step)}/level` : key;
     });
     return card;
   }
@@ -379,12 +383,12 @@
   const pct = (x) => x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
   // A card for a part the mood may not have: the controls when it does, an
   // add button when it does not, and remove to take it out.
-  function partCard(name, note, fresh, controls, gist) {
-    const card = el("div", "card", `<div class="hd"><b>${name}</b></div><div class="note">${note}</div>`);
+  function partCard(part, note, fresh, controls, gist) {
+    const card = el("div", "card", `<div class="hd"><b>${part}</b></div><div class="note">${note}</div>`);
     const body = el("div", "knobs"), none = el("div", "bar");
-    const add = el("button", "", `add ${name}`), rm = el("button", "small", `remove ${name}`);
-    add.onclick = () => { spec[name] = fresh(); sync(); changed(); };
-    rm.onclick = () => { spec[name] = null; sync(); changed(); };
+    const add = el("button", "", `add ${part}`), rm = el("button", "small", `remove ${part}`);
+    add.onclick = () => { spec[part] = fresh(); sync(); changed(); };
+    rm.onclick = () => { spec[part] = null; sync(); changed(); };
     none.append(el("span", "note", "this mood has none"), add);
     controls(body); body.append(rm);
     // a slider's move unlights a preset chip that no longer matches; only
@@ -392,12 +396,12 @@
     body.addEventListener("input", () => { for (const r of body.querySelectorAll(".drops")) r.light?.(); });
     card.append(body, none);
     // display, not hidden: .bar's display: flex would win over [hidden]
-    syncers.push(() => { body.style.display = spec[name] ? "" : "none"; none.style.display = spec[name] ? "none" : ""; });
-    summary(card, () => spec[name] ? gist(spec[name]) : "none");
+    syncers.push(() => { body.style.display = spec[part] ? "" : "none"; none.style.display = spec[part] ? "none" : ""; });
+    summary(card, () => spec[part] ? gist(spec[part]) : "none");
     return card;
   }
 
-  const MEM0 = { restlessness: 0.3, leap: 0.25, returnDrift: 0, cycleChurn: 0.18 };
+  const MEM0 = { restlessness: 0.3, leap: 0.25, "return-drift": 0, "cycle-churn": 0.18 };
   // presetChips is a row of the engine's presets for a part: a tap sets the
   // part from one, and the chip stays lit while the values are the preset's.
   function presetChips(part, keys, from) {
@@ -421,7 +425,7 @@
       () => ({ ...MEM0 }),
       (body) => {
         body.append(presetChips("memory", Object.keys(MEM0), (p) => ({ ...p.memory })));
-        for (const [k, label] of [["restlessness", "restless"], ["leap", "leap"], ["returnDrift", "return"], ["cycleChurn", "churn"]])
+        for (const [k, label] of [["restlessness", "restless"], ["leap", "leap"], ["return-drift", "return"], ["cycle-churn", "churn"]])
           body.append(slider(label, 0, 1, 0.01, () => spec.memory?.[k] ?? 0, (v) => { if (spec.memory) spec.memory[k] = v; }));
         const odds = el("div", "note odds"); body.append(odds);
         sweeps.push(() => {
@@ -430,11 +434,11 @@
           // hold gives it 8/n turns for an n-chord cycle: 3 is the middle of
           // the 2-4 a cycle draws. Some changes land as no-ops, so the
           // untouched odds are a floor.
-          const t = +$("tension").value, r = Math.min(1, m.restlessness * (1 + t));
-          odds.textContent = `at tension ${t}: a line changes on up to ${pct(r)} of its turns; with a 3-chord cycle, at least ${pct((1 - r) ** (8 / 3))} get through an 8-pattern hold untouched · a phrase brings new chords ${pct(Math.min(1, m.cycleChurn * (1 + t)))}`;
+          const t = +$("tension").value, r = Math.min(1, (m.restlessness ?? 0) * (1 + t));
+          odds.textContent = `at tension ${t}: a line changes on up to ${pct(r)} of its turns; with a 3-chord cycle, at least ${pct((1 - r) ** (8 / 3))} get through an 8-pattern hold untouched · a phrase brings new chords ${pct(Math.min(1, (m["cycle-churn"] ?? 0) * (1 + t)))}`;
         });
       },
-      (m) => `restless ${fmt(m.restlessness)} · leap ${fmt(m.leap)}`);
+      (m) => `restless ${fmt(m.restlessness ?? 0)} · leap ${fmt(m.leap ?? 0)}`);
     help(card, `<p><b>restless</b>: how often a line changes on its turn (each time the cycle reaches its chord); 0 plays the first lines forever. Tension raises it, up to double at tension 1. A hold changes at this rate, a build at 0.3 of it, a thin at 1.6, a break not at all.</p>
       <p><b>leap</b>: of those changes, the share that redraw the whole line; the rest make one small change: to the lead, shift a note a step or two, add or drop one, move one an octave, mirror one about the note before it, or slide the whole line a row or two in time; to the pad, add, drop or revoice one strike. Low evolves a theme; high keeps starting anew.</p>
       <p><b>return</b>: 0 restates the home lines exactly when a phrase comes back; higher lets the return drift too, at that share of a hold's rate.</p>
@@ -443,24 +447,25 @@
   }
 
   const DROPPABLE = ["lead", "pad", "fifth", "drums", "air", "drone"];
+  const PHRASE_KEYS = ["phrase-min", "phrase-max", "break-chance"];
   function phrasingCard() {
     const card = partCard("phrasing", "how a phrase arcs: build, hold, thin, a break, return · layers leave in the order below and come back the other way",
-      () => ({ phraseMin: 10, phraseMax: 16, breakChance: 0.4, drop: ["lead", "pad", "drums", "fifth"], shade: [{}, {}, {}, {}, {}] }),
+      () => ({ "phrase-min": 10, "phrase-max": 16, "break-chance": 0.4, drop: ["lead", "pad", "drums", "fifth"] }),
       (body) => {
         const ph = () => spec.phrasing;
         // a preset sets lengths and breaks; drops and colour stay the mood's
-        body.append(presetChips("phrasing", ["phraseMin", "phraseMax", "breakChance"],
-          (p) => ({ ...spec.phrasing, phraseMin: p.phraseMin, phraseMax: p.phraseMax, breakChance: p.breakChance })));
+        body.append(presetChips("phrasing", PHRASE_KEYS,
+          (p) => ({ ...spec.phrasing, ...Object.fromEntries(PHRASE_KEYS.map((k) => [k, p[k]])) })));
         body.append(
-          slider("shortest", 5, 24, 1, () => ph()?.phraseMin ?? 5, (v) => { if (ph()) { ph().phraseMin = v; if (ph().phraseMax < v) { ph().phraseMax = v; sync(); } } }),
-          slider("longest", 5, 24, 1, () => ph()?.phraseMax ?? 5, (v) => { if (ph()) { ph().phraseMax = v; if (ph().phraseMin > v) { ph().phraseMin = v; sync(); } } }),
-          slider("break", 0, 1, 0.05, () => ph()?.breakChance ?? 0, (v) => { if (ph()) ph().breakChance = v; }));
+          slider("shortest", 5, 24, 1, () => ph()?.["phrase-min"] ?? 5, (v) => { if (ph()) { ph()["phrase-min"] = v; if (ph()["phrase-max"] < v) { ph()["phrase-max"] = v; sync(); } } }),
+          slider("longest", 5, 24, 1, () => ph()?.["phrase-max"] ?? 5, (v) => { if (ph()) { ph()["phrase-max"] = v; if (ph()["phrase-min"] > v) { ph()["phrase-min"] = v; sync(); } } }),
+          slider("break", 0, 1, 0.05, () => ph()?.["break-chance"] ?? 0, (v) => { if (ph()) ph()["break-chance"] = v; }));
         body.append(el("div", "note", "layers that leave, first to go first · tap to add or take out; the rest always play"));
         const drops = el("div", "drops"); body.append(drops);
         for (const l of DROPPABLE) {
           const b = el("span", "chip"); b.dataset.v = l;
           b.onclick = () => {
-            const d = ph().drop, i = d.indexOf(l);
+            const d = ph().drop ??= [], i = d.indexOf(l);
             i >= 0 ? d.splice(i, 1) : d.push(l); sync(); changed();
           };
           drops.append(b);
@@ -476,7 +481,7 @@
           }
         });
       },
-      (t) => `${t.phraseMin}–${t.phraseMax} patterns · break ${fmt(t.breakChance)}`);
+      (t) => `${t["phrase-min"]}–${t["phrase-max"]} patterns · break ${fmt(t["break-chance"] ?? 0)}`);
     help(card, `<p><b>shortest, longest</b>: a phrase's length in patterns, drawn between them; tension shortens it by up to 40%.</p>
       <p><b>break</b>: the chance a phrase drops to the layers that always play, for a pattern or two, before it returns. Rising tension, or tension at 0.6 and up, holds the break off.</p>`);
     return card;
@@ -493,54 +498,56 @@
   // cover what the engine can use: room is clamped on the mood's size plus
   // the offset, so ±2 reaches either end, and echo is only floored at −1.
   const SHADE = [
-    ["Open", "open", -1, 1, "the mood's filters: + opens, − closes"],
-    ["Dark", "dark", 0, 1, "a lowpass over the whole mix, for moods with no filters to move"],
-    ["Grit", "grit", -1, 1, "added to the patches' drive"],
-    ["Wash", "wash", -1, 1, "+ sends the mix to the reverb; − dries the patches' own sends"],
-    ["Room", "room", -2, 2, "how long the reverb rings"],
-    ["Echo", "echo", -1, 2, "the delay sends, scaled by 1 + echo"],
-    ["Busy", "busy", -1, 1, "added to the shaker's fullness"],
+    ["open", -1, 1, "the mood's filters: + opens, − closes"],
+    ["dark", 0, 1, "a lowpass over the whole mix, for moods with no filters to move"],
+    ["grit", -1, 1, "added to the patches' drive"],
+    ["wash", -1, 1, "+ sends the mix to the reverb; − dries the patches' own sends"],
+    ["room", -2, 2, "how long the reverb rings"],
+    ["echo", -1, 2, "the delay sends, scaled by 1 + echo"],
+    ["busy", -1, 1, "added to the shaker's fullness"],
   ];
-  const shadeGist = (sh) => {
-    const parts = SHADE.filter(([k]) => sh[k]).map(([k, n]) => `${n} ${sh[k] > 0 ? "+" : ""}${fmt(sh[k])}`);
-    if (sh.Lift) parts.push(`lead ${sh.Lift > 0 ? "up" : "down"} ${Math.abs(sh.Lift)} oct`);
-    if (sh.Pad) parts.push(sh.Pad < 0 ? "pad one strike" : "pad both strikes");
-    if (sh.Fill) parts.push("fill in");
+  // sh is a section's colour; an entry leaves out a section it does not colour
+  const shadeGist = (sh = {}) => {
+    const parts = SHADE.filter(([k]) => sh[k]).map(([k]) => `${k} ${sh[k] > 0 ? "+" : ""}${fmt(sh[k])}`);
+    if (sh.lift) parts.push(`lead ${sh.lift > 0 ? "up" : "down"} ${Math.abs(sh.lift)} oct`);
+    if (sh.pad) parts.push(sh.pad < 0 ? "pad one strike" : "pad both strikes");
+    if (sh.fill) parts.push("fill in");
     return parts.join(" · ") || "unchanged";
   };
   function colourCard() {
     const card = el("div", "card", `<div class="hd"><b>colour</b></div><div class="note">how each section sounds: offsets on the mood's own settings, gliding in over a section's first 8 rows · heard when the arc reaches that section</div>`);
     const body = el("div", "knobs"), none = el("div", "note", "colour comes with phrasing; add phrasing above to edit it");
     let pick = 0;
-    const sh = () => spec.phrasing.shade[pick];
+    // :shade is a map of the sections coloured; reading one makes its place
+    const sh = () => (spec.phrasing.shade ??= {})[ARC[pick]] ??= {};
     const secs = el("div", "arcsecs colsecs");
     ARC.forEach((s, i) => { const c = el("span", "", s); c.dataset.s = s; c.onclick = () => { pick = i; sync(); }; secs.append(c); });
     const sum = el("div", "colsum");
     body.append(secs, sum);
-    for (const [k, label, lo, hi] of SHADE)
-      body.append(slider(label, lo, hi, 0.05, () => spec.phrasing ? sh()[k] ?? 0 : 0, (v) => { if (spec.phrasing) { sh()[k] = v; lightSum(); } }));
-    body.append(slider("lift", -2, 2, 1, () => spec.phrasing ? sh().Lift ?? 0 : 0, (v) => { if (spec.phrasing) { sh().Lift = v; lightSum(); } }));
+    for (const [k, lo, hi] of SHADE)
+      body.append(slider(k, lo, hi, 0.05, () => spec.phrasing ? sh()[k] ?? 0 : 0, (v) => { if (spec.phrasing) { sh()[k] = v; lightSum(); } }));
+    body.append(slider("lift", -2, 2, 1, () => spec.phrasing ? sh().lift ?? 0 : 0, (v) => { if (spec.phrasing) { sh().lift = v; lightSum(); } }));
     const flags = el("div", "colflags");
     const pad = el("label", "", `pad <select><option value="-1">one strike</option><option value="0">as the mood</option><option value="1">both strikes</option></select>`);
     const fill = el("label", "", `<input type="checkbox"> a drum fill into it`);
-    pad.querySelector("select").onchange = (e) => { if (spec.phrasing) { sh().Pad = +e.target.value; lightSum(); changed(); } };
-    fill.querySelector("input").onchange = (e) => { if (spec.phrasing) { sh().Fill = e.target.checked; lightSum(); changed(); } };
+    pad.querySelector("select").onchange = (e) => { if (spec.phrasing) { sh().pad = +e.target.value; lightSum(); changed(); } };
+    fill.querySelector("input").onchange = (e) => { if (spec.phrasing) { sh().fill = e.target.checked; lightSum(); changed(); } };
     const clear = el("button", "small", "clear this section");
-    clear.onclick = () => { if (spec.phrasing) { spec.phrasing.shade[pick] = {}; sync(); changed(); } };
+    clear.onclick = () => { if (spec.phrasing) { delete spec.phrasing.shade?.[ARC[pick]]; sync(); changed(); } };
     flags.append(pad, fill, clear);
     body.append(flags);
     // the summary is redrawn on every slider move, alone
     const lightSum = () => {
       if (!spec.phrasing) return;
-      sum.innerHTML = ARC.map((s, i) => `<b data-i="${i}" class="${i === pick ? "sel" : ""}">${s}</b><span data-i="${i}" class="${i === pick ? "sel" : ""}">${shadeGist(spec.phrasing.shade[i])}</span>`).join("");
+      sum.innerHTML = ARC.map((s, i) => `<b data-i="${i}" class="${i === pick ? "sel" : ""}">${s}</b><span data-i="${i}" class="${i === pick ? "sel" : ""}">${shadeGist(spec.phrasing.shade?.[s])}</span>`).join("");
     };
     sum.onclick = (e) => { const i = e.target.dataset?.i; if (i != null) { pick = +i; sync(); } };
     syncers.push(() => {
       body.style.display = spec.phrasing ? "" : "none"; none.style.display = spec.phrasing ? "none" : "";
       if (!spec.phrasing) return;
       for (const c of secs.children) c.classList.toggle("on", c.dataset.s === ARC[pick]);
-      pad.querySelector("select").value = String(sh().Pad ?? 0);
-      fill.querySelector("input").checked = !!sh().Fill;
+      pad.querySelector("select").value = String(sh().pad ?? 0);
+      fill.querySelector("input").checked = !!sh().fill;
       lightSum();
     });
     // outline the section that's playing, from the trace the now card reads
@@ -548,7 +555,7 @@
       for (const c of secs.children) c.classList.toggle("now", !!m?.Chord && heard().phrasing && c.dataset.s === m.Section);
     });
     card.append(body, none);
-    summary(card, () => spec.phrasing ? `${spec.phrasing.shade.filter((x) => shadeGist(x) !== "unchanged").length} of 5 sections coloured` : "none");
+    summary(card, () => spec.phrasing ? `${ARC.filter((s) => shadeGist(spec.phrasing.shade?.[s]) !== "unchanged").length} of 5 sections coloured` : "none");
     help(card, `<p><b>open, dark</b>: both darken or brighten. Open moves the mood's own filters; dark lowpasses the whole mix, for moods whose patches have no filter to move.</p>
       <p><b>wash, room, echo</b>: the space. Wash adds reverb (or, below 0, dries the patches' own sends), room lengthens it, echo scales the delay.</p>
       <p><b>lift</b>: the lead's register, in octaves. <b>pad</b>: one strike per pattern or both. <b>fill</b>: the pattern before this section ends in a drum fill.</p>
@@ -584,22 +591,22 @@
     syncers.push(() => { sel.value = spec.palette; });
     // A tap cycles a lead through 0–3 copies. Copies go in after the lead's
     // last one and the rest keep their places, since the seed picks by index.
-    for (const name of JSON.parse(undertoneDesigner.leads())) {
-      const b = el("span", "chip"); b.dataset.v = name;
+    for (const lead of JSON.parse(undertoneDesigner.leads())) {
+      const b = el("span", "chip"); b.dataset.v = lead;
       b.onclick = () => {
-        const n = spec.leads.filter((x) => x === name).length;
+        const n = spec.leads.filter((x) => x === lead).length;
         if (n >= 3) {
-          spec.leads = spec.leads.filter((x) => x !== name);
+          spec.leads = spec.leads.filter((x) => x !== lead);
         } else {
-          const at = spec.leads.lastIndexOf(name);
-          at < 0 ? spec.leads.push(name) : spec.leads.splice(at + 1, 0, name);
+          const at = spec.leads.lastIndexOf(lead);
+          at < 0 ? spec.leads.push(lead) : spec.leads.splice(at + 1, 0, lead);
         }
         sync(); changed();
       };
       syncers.push(() => {
-        const n = spec.leads.filter((x) => x === name).length;
+        const n = spec.leads.filter((x) => x === lead).length;
         b.classList.toggle("on", n > 0);
-        b.innerHTML = name + (n ? `<small>${n > 1 ? "×" + n + " · " : ""}${Math.round(100 * n / spec.leads.length)}%</small>` : "");
+        b.innerHTML = lead + (n ? `<small>${n > 1 ? "×" + n + " · " : ""}${Math.round(100 * n / spec.leads.length)}%</small>` : "");
       });
       leads.append(b);
     }
@@ -670,7 +677,7 @@
         if (box.checked) {
           spec.grooves = stashedGrooves || ["amble"];
           // a silent drum line is deliberate when tension brings the drums in
-          if (spec.drums.base === 0 && spec.drums.step === 0 && !(spec.tenseDrums > 0)) spec.drums.base = 0.55;
+          if (spec.drums.base === 0 && spec.drums.step === 0 && !(spec["tense-drums"] > 0)) spec.drums.base = 0.55;
           if (spec.busy.base === 0 && spec.busy.step === 0) spec.busy.base = 0.3;
         } else { stashedGrooves = spec.grooves; spec.grooves = []; }
         sync(); changed();
@@ -704,7 +711,7 @@
    $("colR").append($("exportbox"));
   }
 
-  function sync() { for (const f of syncers) f(); $("name").value = spec.name; }
+  function sync() { for (const f of syncers) f(); $("name").value = moodName; }
   const audition = () => [+$("seed").value, +$("level").value, +$("tension").value];
   function showAudition() {
     const [seed, level, tension] = audition();
@@ -719,9 +726,9 @@
     const [seed, level, tension] = audition();
     showAudition();
     for (const f of sweeps) f(level);
-    const r = JSON.parse(undertoneDesigner.apply(JSON.stringify(spec), seed, level, tension, JSON.stringify([...muted]), JSON.stringify(heard())));
+    const r = JSON.parse(undertoneDesigner.apply(moodName, spec, seed, level, tension, [...muted], heard()));
     // before the error check: the box always shows what copy would copy
-    $("edn").value = undertoneDesigner.edn(JSON.stringify(spec));
+    $("edn").value = undertoneDesigner.edn(moodName, spec);
     status.classList.toggle("err", !!r.error);
     if (r.error) { status.textContent = r.error; return; }
     status.textContent = playing ? "playing" : "ready: tap play";
@@ -729,16 +736,20 @@
       (r.groove ? ` · groove ${r.groove}` : ` · no drums`);
   }
 
-  function load(name) {
-    spec = JSON.parse(undertoneDesigner.spec(name));
-    spec.grooves = spec.grooves || [];
-    spec.leads = spec.leads || [];
+  function load(mood) {
+    moodName = mood;
+    spec = undertoneDesigner.spec(mood);
+    // An entry leaves out what it does not set. The cards edit these in
+    // place, so each gets the value its absence means.
+    spec.grooves ??= [];
+    spec.leads ??= [];
+    for (const k of ["drums", "busy", "open"]) spec[k] ??= { base: 0, step: 0 };
     stashedGrooves = null; grooveCopies = {};
-    for (const b of document.querySelectorAll("#moods .chip")) b.classList.toggle("on", b.dataset.v === name);
+    for (const b of document.querySelectorAll("#moods .chip")) b.classList.toggle("on", b.dataset.v === mood);
     if ($("buildup").querySelector("input").checked) {
       // Start from the lowest layer the mood has at this level: aurora has no drone.
       const level = +$("level").value;
-      const first = ["drone", "fifth", "pad", "lead", "air"].find((k) => lineAt(spec[k], level) > 0.01) || "drone";
+      const first = ["drone", "fifth", "pad", "lead", "air"].find((l) => lineAt(spec[l === "lead" ? "lead-density" : l], level) > 0.01) || "drone";
       setMuted(LAYERS.filter((l) => l !== first));
     }
     sync(); changed();
@@ -777,7 +788,7 @@
   for (const id of ["level", "tension", "seed"]) {
     $(id).oninput = () => { $(id + "v").textContent = $(id).value; changed(); };
   }
-  $("name").oninput = (e) => { spec.name = e.target.value.trim().replace(/[^\w-]/g, "") || "untitled"; changed(); };
+  $("name").oninput = (e) => { moodName = e.target.value.trim().replace(/[^\w-]/g, "") || "untitled"; changed(); };
   // EDN highlighting, the studio's (and the sfx board's) tokenizer.
   // Explanatory comments dim; commented-out code keeps its colours, faded.
   const TOK = /("(?:\\.|[^"\\])*")|(:[^\s\[\]{}()",;]+)|(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?![\w.])|([\[\]{}()])|([^"\[\]{}():\-\d;]+|[\s\S])/g;
@@ -811,7 +822,7 @@
   }
   highlightBox($("edn"));
   $("copy").onclick = async () => {
-    const t = undertoneDesigner.edn(JSON.stringify(spec));
+    const t = undertoneDesigner.edn(moodName, spec);
     try { await navigator.clipboard.writeText(t); status.textContent = "EDN copied"; }
     catch {
       // iOS selects nothing in a read-only textarea on select() alone
@@ -910,7 +921,7 @@
   window.undertoneDesignerReady = () => {
     ready = true;
     undertoneDesigner.setVolume(vol > VOL_OFF ? 10 ** (vol / 20) : 0);
-    PRESETS_T = JSON.parse(undertoneDesigner.presets());
+    PRESETS_T = undertoneDesigner.presets();
     buildSections();
     for (const m of JSON.parse(undertoneDesigner.moods())) {
       const b = el("span", "chip", m); b.dataset.v = m; b.onclick = () => { load(m); if (!playing) setPlaying(true); }; $("moods").append(b);

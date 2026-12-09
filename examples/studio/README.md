@@ -12,6 +12,10 @@ a first visit). In short:
 
 1. **play** starts a mood's bed; pick **shot**, **lead** or **palette** and
    open a sound. Clicking a name opens it; a built-in becomes your own copy under a new name on your first edit, and shift-click copies it at once.
+   A palette is a set of **slots** (drone, fifth, pad, air, pulse, bass and
+   the drum lanes), each holding a built-in patch by name (`bass → pluck`) or
+   units of its own; pick a slot to edit what it holds. The line above the
+   units says what is open, and an edited slot can go back to its built-in.
 2. Edit the units. The bars after each unit show the stack after it runs:
    signal (from an `osc` or `pluck`) or control (from an `env` or `lfo`).
 3. Every edit registers the sound, so you hear it at once: a shot on keys
@@ -19,6 +23,9 @@ a first visit). In short:
    **solo** to hear it alone. A refused edit names the unit and keeps the last
    good version playing.
 4. **download** or **copy** the EDN; **import pasted EDN** brings one back.
+
+The studio plays a mood but doesn't edit one: moods are written in the
+Designer (`just designer`), and a mood names the palette and leads made here.
 
 In a game:
 

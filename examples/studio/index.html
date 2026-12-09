@@ -53,6 +53,10 @@
   @media (min-width: 1180px) { .unitstop { grid-template-columns: auto minmax(0, 1fr); align-items: start; } }
   .unitstop > * { min-width: 0; }
   .unitshead .head { margin-bottom: 8px; }
+  /* where the units below belong: kind, sound and, in a palette, the slot */
+  .crumb { margin: 0 0 8px; font-size: 13px; color: var(--mut); }
+  .crumb b { color: var(--fg); font-weight: 600; }
+  .crumb button { margin-left: 8px; font-size: 11px; }
   .unitsbar { justify-content: flex-start; } .unitsbar #compact { margin-left: auto; }  /* keys wrap from the left; the tab stays right */
   .ukey { margin: 0 18px 4px 0; font-size: 11px; color: var(--mut); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
   .ukey i { display: inline-block; width: 3px; height: 12px; border-radius: 1px; background: var(--k); margin-left: 6px; }
@@ -284,8 +288,8 @@
   <div class="bar" id="names"></div>
   </div>
   <div id="trackbox" hidden>
-    <div class="lab">EDIT A TRACK OF <span id="trackof"></span> <span class="help" role="button" tabindex="0" title="what the tracks are" onclick="trackhelp.hidden = !trackhelp.hidden">[?]</span></div>
-    <p class="hint" id="trackhelp" hidden>A bed layer (drone to pulse), the bass a theme plays, or a drum lane (kick, clap, shaker, dashed): each is its own patch.</p>
+    <div class="lab">SLOTS OF <span id="trackof"></span> <span class="help" role="button" tabindex="0" title="what the slots are" onclick="trackhelp.hidden = !trackhelp.hidden">[?]</span></div>
+    <p class="hint" id="trackhelp" hidden>A palette's slots: the bed layers (drone to pulse), the bass a theme plays, and the drum lanes (kick, clap, shaker, dashed). Each holds one patch, shown after the arrow: a built-in patch by name (<code>bass → pluck</code>), or units of its own (<code>→ units</code>), which override the built-in. A slot never holds a lead; to use a lead's sound in one, paste the lead's <code>:patch</code> units.</p>
     <div class="bar" id="tracks"></div>
   </div>
   <div class="stat">
@@ -304,7 +308,7 @@
   <div class="edgebar scopefade"><label class="fade" title="how long the scope's marks take to fade">decay <input type="range" id="fade" min="0" max="1" step="0.01"><output id="fadeout"></output></label></div>
   <div id="bed">
   <div class="bar"><button id="play" disabled>loading…</button>
-    <select id="mood"></select>
+    <select id="mood" title="the mood the bed plays; moods are edited in the Designer, not here"></select>
     <span class="chip" id="solo" title="hear only the layer being edited">solo</span>
     <span class="chip on" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
   <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>
@@ -328,13 +332,17 @@
       <li><b>lead</b>: the soloist. The <i>music</i> plays it on every melody note. Its gate is in rows, the music's steps
         (a row is an eighth note).</li>
       <li><b>bed palette</b>: the backing band, everything but the melody: a patch each for drone, fifth, pad, air and pulse,
-        and for the drum lanes (kick, clap, shaker). The music plays them all at once, so you edit one track at a time.
+        and for the drum lanes (kick, clap, shaker). Each of these is a <b>slot</b>, holding a built-in patch by name or units of
+        its own. The music plays them all at once, so you edit one slot at a time.
         <b>bass</b> is what a theme's bass lane plays (left alone, the string bass); the pads play it as a bass note under the bed.</li>
     </ul>
     <p>A <b>mood</b> ties them together. It is the arrangement: scales and key, tempo, how loud each layer is and how busy the
     drums are at each level, the room, and which palette and leads to play. The game moves the mood's
     <b>level</b> (how deep it is) and <b>tension</b> (how dangerous); the <b>seed</b> picks among the mood's choices. So the music
     is a mood playing its palette and a lead, and the game's shots sound over it.</p>
+    <p>The studio plays a mood but doesn't edit one: moods are written in the <b>Designer</b> (<code>examples/designer</code>,
+    <code>just designer</code>). A mood names its palette and leads, so a sound made here is used by putting its name in a mood
+    there.</p>
 
     <h3>A FIRST SOUND IN A MINUTE</h3>
     <ol>
@@ -397,6 +405,7 @@
     <span class="chip" id="kitdef" title="leave this lane to the default kit">default kit</span>
   </div>
 
+  <p class="crumb" id="crumb"></p>
   <div class="unitstop">
   <div class="unitshead">
   <div class="lab">UNITS</div>
@@ -590,6 +599,7 @@ function open(name, copy) {
   if (kind === "palette") {
     for (const t of TRACKS) s[cap(t)] = s[cap(t)] || { Name: "", Units: [] };
     if (!LANES.includes(track) && !TRACKS.includes(track)) track = "drone";
+    slotsAsOpened = JSON.parse(JSON.stringify(s));
   }
   if (spec && specKind === kind && spec.Name === s.Name) carryShown(spec, s, kind);
   spec = s; specKind = kind;
@@ -628,7 +638,7 @@ function render() {
   $("kitbox").hidden = !(kind === "palette" && LANES.includes(track));
   if (kind === "palette") {
     for (const t of [...TRACKS, ...LANES]) {
-      const c = el("span", "chip" + (t === track ? " on" : "") + (LANES.includes(t) ? " lane" : ""), t);
+      const c = el("span", "chip" + (t === track ? " on" : "") + (LANES.includes(t) ? " lane" : ""), `${t} → ${holds(t)}`);
       c.onclick = () => { track = t; render(); flashLoaded(); };
       $("tracks").append(c);
     }
@@ -637,9 +647,48 @@ function render() {
       $("kitnote").value = d.Note; $("kitdef").classList.toggle("on", !!d.Default);
     }
   }
+  renderCrumb();
   renderUnits();
   renderAudition();
   buildNames();
+}
+
+// What a palette's slot holds, for its chip: a built-in patch by name, the
+// default kit for a drum lane, or units of its own. The UI calls a palette's
+// tracks and lanes "slots"; the code keeps `track` for the open one.
+function holds(t) {
+  const li = LANES.indexOf(t), p = li >= 0 ? spec.Kit[li] : spec[cap(t)];
+  if (!p) return "none";
+  if (li >= 0 && p.Default) return "default";
+  if (p.Name) return p.Name;
+  if (p.Units && p.Units.length) return "units";
+  return t === "bass" ? "string bass" : "none";
+}
+// The slots as the palette was opened, so an edited slot can say what it
+// overrides and go back to it.
+let slotsAsOpened = null;
+const slotOf = (s, t) => { const li = LANES.indexOf(t); return li >= 0 ? s.Kit?.[li] : s[cap(t)]; };
+function renderCrumb() {
+  const c = $("crumb");
+  c.replaceChildren("editing ", el("b", null, kindLabel(kind)), " ", el("b", null, spec.Name));
+  if (kind !== "palette") {
+    if (builtin) c.append(" (built-in: your first edit makes a copy)");
+    return;
+  }
+  c.append(" › slot ", el("b", null, track));
+  const was = slotsAsOpened && slotOf(slotsAsOpened, track);
+  const wasName = was && (LANES.includes(track) ? (was.Default ? "default" : was.Name) : was.Name);
+  if (wasName && holds(track) === "units") {
+    c.append(` (your units, overriding ${wasName})`);
+    const b = el("button", null, `back to ${wasName}`);
+    b.onclick = () => {
+      const li = LANES.indexOf(track), copy = JSON.parse(JSON.stringify(was));
+      if (li >= 0) spec.Kit[li] = copy; else spec[cap(track)] = copy;
+      render(); commit();
+    };
+    c.append(b);
+  } else c.append(` → ${holds(track)}`);
+  if (builtin) c.append(" (built-in: your first edit makes a copy)");
 }
 
 // The stack after each unit, from the engine's own walk (StackTrace), so the
@@ -908,7 +957,13 @@ function commit(refire) {
     builtin = false;
     if (JSON.parse(U().names(kind)).includes(spec.Name) && !registered[kind].has(spec.Name)) spec.Name = freeName(spec.Name);
     $("name").value = spec.Name;
+    if (kind === "palette") $("trackof").textContent = spec.Name.toUpperCase();
   }
+  // the crumb and the open slot's chip follow the edit: a slot's built-in
+  // becomes "units" on its first change
+  renderCrumb();
+  const on = kind === "palette" && $("tracks").querySelector(".chip.on");
+  if (on) on.textContent = `${track} → ${holds(track)}`;
   const json = JSON.stringify(spec);
   $("edn").value = U().edn(kind, json);
   const err = U().register(kind, json);
@@ -966,15 +1021,25 @@ function soundOf(text) {
   if (r.error) throw new Error(r.error);
   return r;
 }
+// The engine's refusal of a slot that names no built-in patch, said with what
+// a slot takes: a lead's name, or a lead map, is the usual mistake.
+function slotRefusal(err) {
+  const m = err && /patch "([^"]+)": want units, or the name of a built-in patch/.exec(err);
+  if (!m) return err;
+  const lead = JSON.parse(U().names("lead")).includes(m[1]);
+  return err + (lead
+    ? `. ${m[1]} is a lead, and a palette slot can't hold a lead: paste the lead's :patch units into the slot instead`
+    : ". A palette slot takes a built-in patch's name (as :pluck) or units");
+}
 // Apply the EDN box. From a link (keep=false) the box is then rewritten from
 // the sound; while typing (keep=true) the text and caret stay as typed.
 function importEDN(keep) {
   const box = $("edn"), hint = $("ednhint");
   let k, s, name;
   try { ({ k, s, name } = soundOf(box.value)); }
-  catch (e) { hint.textContent = e.message; hint.classList.add("err"); return say(e.message, true); }
+  catch (e) { const m = slotRefusal(e.message); hint.textContent = m; hint.classList.add("err"); return say(m, true); }
   const go = (how) => {
-    const err = U().register(k, JSON.stringify(s));
+    const err = slotRefusal(U().register(k, JSON.stringify(s)));
     if (err) { hint.textContent = `${err} (the last good version keeps playing)`; hint.classList.add("err"); return say(err, true); }
     if (how === "rename") retire(k, spec.Name);
     retired[k].delete(name);

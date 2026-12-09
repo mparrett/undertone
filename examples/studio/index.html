@@ -1446,7 +1446,7 @@ $("gaterange").oninput = () => {
   const r = +$("gaterange").value, g = kind === "shot" ? gateMs(r) : r;
   $("gate").value = g;
   if (kind === "shot") spec.GateMS = g; else spec.Gate = g;
-  clearTimeout(refireTimer); refireTimer = setTimeout(() => commit(true), 60);
+  clearTimeout(refireTimer); refireTimer = setTimeout(() => { refireTimer = 0; commit(true); }, 60);
 };
 $("kitnote").onchange = () => { patch().Note = +$("kitnote").value; patch().Default = false; render(); commit(); };
 $("kitdef").onclick = () => { const d = patch(); d.Default = !d.Default; if (d.Default) { d.Name = ""; d.Units = []; d.Note = 0; } open2(); };

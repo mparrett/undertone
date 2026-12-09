@@ -1009,7 +1009,7 @@ function applyBed() {
   const err = d.error || U().setParameters({ ...d.value, ...over }, "now").error;
   U().musicGain(bedOn ? 1 : 0);
   if (err) say(err, true);
-  if (!d.error) renderNowPlaying(d.value, over);
+  if (!err) renderNowPlaying(d.value, over);  // a refused bed leaves the old one playing, and the line with it
   padNotes();
 }
 // What the bed plays: the mood's palette and the lead its seed picks, unless

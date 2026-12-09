@@ -41,7 +41,9 @@ changes to a sound and hear each one:
 - **auto-play** (on by default) plays the take after each edit applies,
   cutting the one before.
 - The line under the box gives the take's peak and max LUFS, alone and until
-  silent, beside the take the round of edits started from.
+  silent, beside the take the round of edits started from. A trigger's
+  `:gain` is 0 to 4: the engine clamps anything above 4 to 4 without an error
+  (a game's numbers can't be refused), and the line says when that happens.
 - **revert** goes back to that take; **discard** drops the edit and the keys
   play the open shot again. The box is kept in this browser until discarded,
   and **download** saves it as `take.edn`.

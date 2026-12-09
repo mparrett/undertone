@@ -1114,8 +1114,7 @@ function installTake(fromEdit) {
       ". Pads 1–8 put the take's first degree on that degree; t plays it as pasted; a :note stays put.";
     h.classList.remove("err");
     if (takeDirty) try { localStorage.setItem(TAKE_KEY, $("takeedn").value); } catch {}
-    showMeasure();
-    if (fromEdit && $("autoplay").checked) autoPlay();
+    if (fromEdit) { showMeasure(); if ($("autoplay").checked) autoPlay(); }
   } catch (e) {
     // a typo mid-edit keeps the last good takes (or the shot) playing
     h.textContent = e.message + (takes.length ? " (rows still play the last good takes)" : " (keys still play the shot)");
@@ -1175,10 +1174,13 @@ function padNotes() {
   });
 }
 // A take's numbers as the sfx board measures them (engine.MeasurePCM): the
-// take as written, alone (music gain 0), until it falls silent.
+// take as written, alone (music gain 0), over its first 10 s. A render on
+// the page's thread, so it runs once per applied edit, never per keystroke.
 function measureOf(trs) {
-  try { const m = JSON.parse(U().measure(JSON.stringify(trs), 0, 0) || "null"); return m && !m.error ? m : null; } catch { return null; }
+  try { const m = JSON.parse(U().measure(JSON.stringify(trs), 10, 0) || "null"); return m && !m.error ? m : null; } catch { return null; }
 }
+// The last numbers shown, so a round's baseline needn't render again.
+let lastMeasure = null;  // {text, row, m}
 // The selected row's take, read but not registered: its shots are the ones
 // registered now, which is what the box held before an edit.
 function rowTrs(text) {
@@ -1195,9 +1197,13 @@ function showMeasure() {
   const line = $("takemeasure"), i = Math.max(selRow, 0), tk = takes[i];
   const m = tk && measureOf(tk.trs);
   if (!m) { line.textContent = ""; return; }
-  if (!takeOrig) takeOrig = { text: $("takeedn").value, m };
-  const o = takeOrig.m, same = $("takeedn").value === takeOrig.text;
+  lastMeasure = { text: $("takeedn").value, row: i, m };
+  if (!takeOrig) takeOrig = { text: $("takeedn").value, row: i, m };
+  // a baseline is a row's: another row's numbers would be a different take
+  const o = takeOrig.row === i ? takeOrig.m : null, same = $("takeedn").value === takeOrig.text;
   let s = `take ${i + 1}: peak ${m.peak.toFixed(3)} · max LUFS ${lufsText(m)}`;
+  // the engine clamps a trigger's :gain to 0..4 without a word (engine/sfx.go)
+  if (tk.trs.some((t) => t.gain > 4)) s += " · a :gain over 4 plays as 4";
   if (same) s += " (the take this round of edits starts from)";
   else if (o) {
     const d = isFinite(m.maxLufs) && isFinite(o.maxLufs) ? m.maxLufs - o.maxLufs : null;
@@ -1236,8 +1242,14 @@ function fireTakeRow(i, d, group) {
 $("takeedn").addEventListener("beforeinput", (e) => {
   if (e.inputType === "insertFromPaste") { takeOrig = null; return; }
   if (takeOrig) return;
-  const trs = rowTrs($("takeedn").value);
-  takeOrig = { text: $("takeedn").value, m: trs && measureOf(trs) };
+  const text = $("takeedn").value, row = Math.max(selRow, 0);
+  const known = lastMeasure && lastMeasure.text === text && lastMeasure.row === row;
+  const o = takeOrig = { text, row, m: known ? lastMeasure.m : null };
+  if (known) return;
+  // never measured (the open shot's own take): render it just after this
+  // keystroke lands rather than before it, and before the edit applies
+  const trs = rowTrs(text);
+  if (trs) setTimeout(() => { if (takeOrig === o && !o.m) o.m = measureOf(trs); }, 0);
 });
 $("takeedn").oninput = () => {
   takeDirty = true; takeState();
@@ -1262,7 +1274,9 @@ $("reverttake").onclick = () => { if (takeOrig) setTake(takeOrig.text); };
 $("forktake").onclick = () => {
   if (!spec || kind !== "shot") return;
   const name = freeName(spec.Name), copy = { ...JSON.parse(JSON.stringify(spec)), Name: name };
-  takeOrig = null;
+  // An edited box isn't thrown away: it becomes what revert brings back.
+  const was = $("takeedn").value, known = lastMeasure && lastMeasure.text === was;
+  takeOrig = takeDirty ? { text: was, row: known ? lastMeasure.row : 0, m: known ? lastMeasure.m : null } : null;
   setTake(`;; a fork of :${spec.Name}: edit any number, it applies after a pause\n` +
     U().edn("shot", JSON.stringify(copy)) + `\n[{:shot :${name} :degree 0 :gain ${+$("sgain").value}}]\n`);
   buildNames();
@@ -1281,7 +1295,7 @@ function restoreTake() {
   try { text = localStorage.getItem(TAKE_KEY); } catch {}
   if (!text || kind !== "shot") return;
   $("takeedn").value = text; takeDirty = true; takeOrig = null;
-  installTake(false);
+  installTake(false); showMeasure();
   const h = $("takeednhint");
   if (!h.classList.contains("err")) h.textContent = "your last take edit, kept in this browser; discard clears it. " + h.textContent;
 }

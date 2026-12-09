@@ -727,8 +727,10 @@
     showAudition();
     for (const f of sweeps) f(level);
     const r = JSON.parse(undertoneDesigner.apply(moodName, spec, seed, level, tension, [...muted], heard()));
-    // before the error check: the box always shows what copy would copy
-    $("edn").value = undertoneDesigner.edn(moodName, spec);
+    // before the error check: the box always shows what copy would copy.
+    // An entry the reader refuses has no text, so the last good one stays.
+    const text = undertoneDesigner.edn(moodName, spec);
+    if (text) $("edn").value = text;
     status.classList.toggle("err", !!r.error);
     if (r.error) { status.textContent = r.error; return; }
     status.textContent = playing ? "playing" : "ready: tap play";
@@ -822,7 +824,7 @@
   }
   highlightBox($("edn"));
   $("copy").onclick = async () => {
-    const t = undertoneDesigner.edn(moodName, spec);
+    const t = undertoneDesigner.edn(moodName, spec) || $("edn").value;
     try { await navigator.clipboard.writeText(t); status.textContent = "EDN copied"; }
     catch {
       // iOS selects nothing in a read-only textarea on select() alone

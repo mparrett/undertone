@@ -32,6 +32,9 @@
   /* the library: a row per kind, its label in a fixed column so the chips line up */
   .librow { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 6px; }
   .liblab { color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
+  /* what the bed plays, a line above what the editor has open */
+  #nowplaying { margin-bottom: 4px; }
+  #nowplaying .chip { font-size: 12px; padding: 1px 8px; margin: 0 6px 0 4px; display: inline-block; }
   header.top .lab:first-child { margin-top: 0; }
   main.loading { opacity: .45; pointer-events: none; }
   h1 { font-size: 14px; letter-spacing: .2em; color: var(--mut); margin: 0 0 4px; font-weight: 600; }
@@ -403,6 +406,7 @@
     <span class="chip" id="kitdef" title="leave this lane to the default kit">default kit</span>
   </div>
 
+  <p class="crumb" id="nowplaying" title="what the bed plays: the mood's palette and the lead its seed picks, or the palette or lead open in the editor; click one to open it"></p>
   <p class="crumb" id="crumb"></p>
   <div class="unitstop">
   <div class="unitshead">
@@ -1005,7 +1009,31 @@ function applyBed() {
   const err = d.error || U().setParameters({ ...d.value, ...over }, "now").error;
   U().musicGain(bedOn ? 1 : 0);
   if (err) say(err, true);
+  if (!d.error) renderNowPlaying(d.value, over);
   padNotes();
+}
+// What the bed plays: the mood's palette and the lead its seed picks, unless
+// the editor has a palette or lead open, which plays in their place. Each is
+// a chip that opens it, so the sound you hear is one click from the editor.
+function renderNowPlaying(v, over) {
+  const mood = $("mood").value, m = JSON.parse(U().get("mood", mood) || "null");
+  const moodPal = m?.Palette || "", moodLead = v.lead || "", leads = [...new Set(m?.Leads || [])];  // a lead listed twice is weighted, not two leads
+  const chip = (k, n) => {
+    const c = el("span", "chip" + (k === kind && spec?.Name === n ? " on" : ""), n);
+    c.onclick = () => pick(k, n, false);
+    return c;
+  };
+  const part = (k, playing, moodOwn, note) => {
+    const out = [` ${k}`, playing ? chip(k, playing) : " none "];
+    if (playing !== moodOwn) out.push(`(open here; ${mood} has ${moodOwn || "none"})`);
+    else if (note) out.push(note);
+    return out;
+  };
+  const pickNote = leads.length > 1 ? `(seed ${seedText}'s pick of ${leads.join(", ")})` : "";
+  $("nowplaying").replaceChildren(
+    "playing", el("b", null, ` ${mood}`), ":",
+    ...part("palette", over.palette || moodPal, moodPal), " ·",
+    ...part("lead", over.lead || moodLead, moodLead, pickNote));
 }
 
 const quietCue = () => $("mood").classList.toggle("quiet", playing && !bedOn);

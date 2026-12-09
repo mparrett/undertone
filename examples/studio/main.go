@@ -11,7 +11,8 @@
 // in JSON (ShotSpec, LeadSpec, PaletteSpec, field names as in Go).
 //
 //	names(kind)              "shot", "lead", "palette" or "mood": the names, as JSON
-//	get(kind, name)          a built-in or registered spec, as JSON, or null
+//	get(kind, name)          a built-in or registered spec, as JSON, or null; "mood" gives
+//	                         a built-in mood's {Palette, Leads}
 //	register(kind, json)     validate and register; "" or the error
 //	edn(kind, json)          the spec as the map its register-* takes
 //	stack(json)              the stack after each of a patch's units (engine.StackTrace):
@@ -175,6 +176,16 @@ func main() {
 			v, ok = engine.LeadSpecByName(name)
 		case "palette":
 			v, ok = engine.PaletteSpecByName(name)
+		case "mood":
+			// only what the page shows: a MoodSpec carries -Inf levels, which
+			// JSON can't encode
+			var m engine.MoodSpec
+			if m, ok = engine.MoodByName(name); ok {
+				v = struct {
+					Palette string
+					Leads   []string
+				}{m.Palette, m.Leads}
+			}
 		}
 		if !ok {
 			return nil

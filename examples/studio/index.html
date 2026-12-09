@@ -19,24 +19,26 @@
   header.top > #guidechip { position: absolute; top: -4px; right: 0; width: 28px; height: 28px; padding: 0; border-radius: 50%;
                            display: grid; place-items: center; font-weight: 600; }
   header.top > .brand { flex: 0 1 250px; }
-  header.top > .kindcol { flex: 0 1 170px; }
-  header.top > .open { flex: 1 1 300px; min-width: 0; }
+  header.top > .open { flex: 1 1 360px; min-width: 0; }
   header.top > #trackbox { flex: 1 1 260px; min-width: 0; }
   header.top > .stat { flex: 0 1 220px; }
-  /* full width: fixed columns, so a palette's track picker doesn't push status onto a second line;
-     without it, the names take its column too */
+  /* full width: fixed columns, so a palette's slot picker doesn't push status onto a second line;
+     without it, the library takes its column too */
   @media (min-width: 1180px) {
-    header.top { display: grid; grid-template-columns: 200px 140px minmax(0, 1fr) minmax(0, 1fr) 190px; gap: 0 24px; }
-    header.top > .brand { grid-column: 1; } header.top > .kindcol { grid-column: 2; } header.top > .open { grid-column: 3; }
-    header.top > #trackbox { grid-column: 4; } header.top > .stat { grid-column: 5; }
-    header.top:has(#trackbox[hidden]) > .open { grid-column: 3 / 5; } }
+    header.top { display: grid; grid-template-columns: 200px minmax(0, 1.4fr) minmax(0, 1fr) 190px; gap: 0 24px; }
+    header.top > .brand { grid-column: 1; } header.top > .open { grid-column: 2; }
+    header.top > #trackbox { grid-column: 3; } header.top > .stat { grid-column: 4; }
+    header.top:has(#trackbox[hidden]) > .open { grid-column: 2 / 4; } }
+  /* the library: a row per kind, its label in a fixed column so the chips line up */
+  .librow { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 6px; }
+  .liblab { color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
   header.top .lab:first-child { margin-top: 0; }
   main.loading { opacity: .45; pointer-events: none; }
   h1 { font-size: 14px; letter-spacing: .2em; color: var(--mut); margin: 0 0 4px; font-weight: 600; }
   .sub { color: var(--mut); font-size: 12px; margin: 0 0 16px; }
-  #names { align-content: flex-start; }
+  #names .bar { align-content: flex-start; }
   #tracks .chip.lane { border-style: dashed; }
-  #trackof { color: var(--fg); }  /* the open palette's name, a step brighter than the label */  /* drum lanes, after the bed layers */  /* rows packed at the top when it keeps a taller kind's height */
+  #trackof { color: var(--fg); }  /* the open palette's name, a step brighter than the label */  /* drum lanes, after the bed layers */
   .chip.guide { color: var(--fx); border-color: color-mix(in srgb, var(--fx) 55%, var(--line));
                 background: color-mix(in srgb, var(--fx) 10%, var(--panel)); cursor: pointer; }
   .chip.guide.on { color: var(--fg); background: color-mix(in srgb, var(--fx) 25%, var(--panel)); }
@@ -136,7 +138,7 @@
   #scope { cursor: pointer; display: block; margin: 0; width: 100%; height: 122px; background: #07090a; border: 1px solid var(--line); border-radius: 8px; }
   #play { min-width: 6.5em; border-color: #3d5a47; background: #18241d; }
   #play.on { border-color: var(--src); background: #2a2414; }
-  #names { max-height: 220px; overflow: auto; }
+  #names { max-height: 300px; overflow: auto; }
   label.sl { display: grid; grid-template-columns: 5.5em 1fr 6ch; gap: 8px; align-items: center; font-size: 13px; color: var(--mut); margin: 4px 0; }
   label.sl output { color: var(--fg); text-align: right; }
   input[type=range] { width: 100%; accent-color: var(--src); }
@@ -278,14 +280,10 @@
   <h1>UNDERTONE STUDIO</h1>
   <p class="sub">shape a one-shot, a lead or a palette; hear it; take it away as EDN</p>
   </div>
-  <div class="kindcol">
-  <div class="lab">KIND</div>
-  <div class="bar" id="kinds"></div>
-  </div>
   <div class="open">
-  <div class="lab">LOAD A <span id="openkind">SHOT</span> <span class="help" role="button" tabindex="0" title="what the names do" onclick="openhelp.hidden = !openhelp.hidden">[?]</span></div>
-  <p class="hint" id="openhelp" hidden><i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
-  <div class="bar" id="names"></div>
+  <div class="lab">LIBRARY <span class="help" role="button" tabindex="0" title="what the names do" onclick="openhelp.hidden = !openhelp.hidden">[?]</span></div>
+  <p class="hint" id="openhelp" hidden>Every palette, lead and shot. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
+  <div id="names"></div>
   </div>
   <div id="trackbox" hidden>
     <div class="lab">SLOTS OF <span id="trackof"></span> <span class="help" role="button" tabindex="0" title="what the slots are" onclick="trackhelp.hidden = !trackhelp.hidden">[?]</span></div>
@@ -347,7 +345,7 @@
     <h3>A FIRST SOUND IN A MINUTE</h3>
     <ol>
       <li>Press <b>play</b> (or <kbd>space</kbd>; <kbd>m</kbd> mutes and unmutes) to start the bed (dungeon is a good quiet one).</li>
-      <li>Pick <b>shot</b>, open <b>tink</b>, and press <kbd>1</kbd>–<kbd>8</kbd>: the shot plays on that degree of the bed's scale.</li>
+      <li>Under <b>shots</b> in the library, open <b>tink</b>, and press <kbd>1</kbd>–<kbd>8</kbd>: the shot plays on that degree of the bed's scale.</li>
       <li>Drag the <b>env</b> unit's decay: every edit fires the shot, so you hear it change as you drag. <b>Shift-click</b> a pad to repeat it while you work; shift-click again (or click any pad) to stop.</li>
       <li><b>+ add a unit… → svf</b>, then drag it by its <b>⠿</b> grip to just before <code>out</code>: a resonant filter. Turn up <i>res</i>.</li>
       <li>Rename it, then <b>download</b> the EDN.</li>
@@ -541,42 +539,35 @@ const limit = (v) => v === "rel" ? (kind === "shot" ? 2 : 10) : v === "gain" ? (
 // ---- the list of names ----
 // a palette is the bed's band, all but the lead, so the page calls it a bed palette
 const kindLabel = (k) => k === "palette" ? "bed palette" : k;
-function buildKinds() {
-  for (const k of ["shot", "lead", "palette"]) {
-    const c = el("span", "chip", kindLabel(k)); c.dataset.k = k;
-    // each kind keeps what was being edited, so switching back resumes it
-    // rather than opening another copy
-    c.onclick = () => { if (spec) last[kind] = { spec, track, builtin }; kind = k; last[k] ? resume(last[k]) : openFirst(); flashLoaded(); };
-    $("kinds").append(c);
+// The library: every palette, lead and shot at once, a row each, so nothing
+// hides behind a kind switch. A click opens the sound in its own kind.
+const LIBRARY = [["palette", "palettes"], ["lead", "leads"], ["shot", "shots"]];
+function pick(k, n, copy) {
+  flushEdit();
+  if (k !== kind) {
+    // each kind keeps what was being edited, so going back to that sound
+    // resumes it (unregistered state included) rather than reopening it
+    if (spec) last[kind] = { spec, track, builtin };
+    kind = k;
+    if (!copy && last[k] && last[k].spec.Name === n) { resume(last[k]); flashLoaded(); return; }
   }
+  open(n, copy); flashLoaded();
 }
-// The name list keeps the height of the longest kind's, so switching kinds
-// doesn't move everything below it. Measured once the engine is up, and on
-// a resize (the chips rewrap).
-let namesMin = 0;
-function measureNames() {
-  const box = $("names"); box.style.minHeight = "";
-  let h = 0;
-  for (const k of ["shot", "lead", "palette"]) {
-    box.replaceChildren(...JSON.parse(U().names(k)).map((n) => el("span", "chip", n)));
-    h = Math.max(h, box.offsetHeight);
-  }
-  namesMin = h; buildNames();
-}
-addEventListener("resize", () => { if (U()) measureNames(); });
 function buildNames() {
-  // a palette adds its track section below anyway, so it doesn't hold the space
-  $("names").style.minHeight = namesMin && kind !== "palette" ? namesMin + "px" : "";
   $("names").replaceChildren();
-  for (const n of JSON.parse(U().names(kind))) {
-    if (retired[kind].has(n)) continue;
-    const c = el("span", "chip" + (registered[kind].has(n) ? " reg" : ""), n);
-    c.classList.toggle("on", spec && spec.Name === n);
-    c.onclick = (e) => { open(n, e.shiftKey); flashLoaded(); };
-    $("names").append(c);
+  for (const [k, label] of LIBRARY) {
+    const row = el("div", "librow"), bar = el("div", "bar");
+    row.dataset.k = k;
+    row.append(el("span", "liblab", label), bar);
+    for (const n of JSON.parse(U().names(k))) {
+      if (retired[k].has(n)) continue;
+      const c = el("span", "chip" + (registered[k].has(n) ? " reg" : ""), n);
+      c.classList.toggle("on", k === kind && spec && spec.Name === n);
+      c.onclick = (e) => pick(k, n, e.shiftKey);
+      bar.append(c);
+    }
+    $("names").append(row);
   }
-  for (const c of $("kinds").children) c.classList.toggle("on", c.dataset.k === kind);
-  $("openkind").textContent = kindLabel(kind).toUpperCase();
 }
 // A click above loads a sound into the editor below, often out of view or
 // looking much like the last one, so the name and the units flash once.
@@ -990,7 +981,14 @@ function edited(fromSlider) {
   if (!fromSlider) renderUnits();
   else { const st = stacks(patch().Units); $("units").querySelectorAll(".stack").forEach((s, i) => drawStack(s, st[i])); }
   clearTimeout(refireTimer);
-  refireTimer = setTimeout(() => commit(true), fromSlider ? 90 : 0);
+  refireTimer = setTimeout(() => { refireTimer = 0; commit(true); }, fromSlider ? 90 : 0);
+}
+// Commit a pending edit now, to the sound it was made to. Clicking another
+// sound blurs the field being edited, and its change event schedules a
+// commit that would otherwise run after the switch, against the new sound.
+function flushEdit() {
+  if (!refireTimer) return;
+  clearTimeout(refireTimer); refireTimer = 0; commit(true);
 }
 
 function applyBed() {
@@ -1857,7 +1855,7 @@ setListenVol(listenVol);
 window.undertoneStudioReady = () => {
   setListenVol(listenVol); // the engine's output starts at full scale
   for (const m of JSON.parse(U().names("mood"))) { const o = el("option", null, m); o.selected = m === "dungeon"; $("mood").append(o); }
-  buildKinds(); openFirst(); restoreTake(); measureNames(); $("themehint").textContent = NOTES_ONLY; showTheme();
+  openFirst(); restoreTake(); $("themehint").textContent = NOTES_ONLY; showTheme();
   $("play").disabled = false; setPlaying(false);
   document.querySelector("main").classList.remove("loading");
   requestAnimationFrame(meters);

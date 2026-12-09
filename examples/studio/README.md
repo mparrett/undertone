@@ -30,6 +30,29 @@ In a game:
 A click on a layer's name under the meters mutes that layer, and another
 brings it back.
 
+TAKE EDN (beside a shot's EDN) holds a take: shot maps, if any, then a
+vector of `undertone/trigger` maps. It applies after a pause, registering
+the shot maps it holds, and a typo keeps the last good take playing. To try
+changes to a sound and hear each one:
+
+- **fork** puts a copy of the open shot there under a new name, with a take
+  that plays it, so the patch and the take are edited together and the
+  original stays as it was.
+- **auto-play** (on by default) plays the take after each edit applies,
+  cutting the one before.
+- The line under the box gives the take's peak and max LUFS, alone and until
+  silent, beside the take the round of edits started from. A trigger's
+  `:gain` is 0 to 4: the engine clamps anything above 4 to 4 without an error
+  (a game's numbers can't be refused), and the line says when that happens.
+- **revert** goes back to that take; **discard** drops the edit and the keys
+  play the open shot again. The box is kept in this browser until discarded,
+  and **download** saves it as `take.edn`.
+
+A page that embeds the studio's wasm for its offline renders (as a game's sfx
+board does) sets the room under them with `deriveSpec(mood, seed, level,
+tension)`, then `setParameters(value, "now")` and `musicGain(0)`; v0.4.0
+dropped the older single `bed()` call.
+
 The THEME section holds an authored theme as the map `undertone/play-theme`
 takes, `{:grids [{:lead [...] :bass [...] :pulse [...] :drums [...] :bed true}]
 :then :generate}`. It opens on the xsofy title's notes, over whatever bed is

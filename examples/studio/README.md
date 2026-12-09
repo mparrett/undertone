@@ -11,7 +11,9 @@ The page carries its own guide (the **How to use the studio** panel, open on
 a first visit). In short:
 
 1. **play** starts a mood's bed. The **library** lists every palette, lead
-   and shot; click one to open it. Clicking a name opens it; a built-in becomes your own copy under a new name on your first edit, and shift-click copies it at once.
+   and shot; click one to open it. The **playing** line names the mood's palette
+   and the lead its seed picks (or the palette or lead you have open, which
+   plays in their place); click either to open it. Clicking a name opens it; a built-in becomes your own copy under a new name on your first edit, and shift-click copies it at once.
    A palette is a set of **slots** (drone, fifth, pad, air, pulse, bass and
    the drum lanes), each holding a built-in patch by name (`bass → pluck`) or
    units of its own; pick a slot to edit what it holds. The line above the

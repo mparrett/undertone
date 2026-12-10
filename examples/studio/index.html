@@ -23,7 +23,7 @@
   /* the slots: a row of their own under the library, always there so opening a
      palette doesn't reflow the header; dimmed while no palette is open */
   header.top > #trackbox { flex: 1 1 100%; min-width: 0; margin-top: 10px; }
-  #trackbox.idle { opacity: .4; }
+  #trackbox.idle, .librow.idle { opacity: .4; }
   #trackbox.idle:hover { opacity: .7; }
   header.top > .stat { flex: 0 1 220px; }
   /* full width: the title with status under it on the left, the library and
@@ -295,7 +295,7 @@
   </div>
   <div class="open">
   <div class="lab">LIBRARY <span class="help" role="button" tabindex="0" title="what the names do" onclick="openhelp.hidden = !openhelp.hidden">[?]</span></div>
-  <p class="hint" id="openhelp" hidden>Every palette, lead and shot. ▶ = what the bed plays now; outlined = open in the editor. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
+  <p class="hint" id="openhelp" hidden>Every palette, lead and shot, and the built-in patches that palettes' slots and leads are built from (a click puts one in the open slot, or under the open lead). ▶ = what the bed plays now; outlined = open in the editor. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
   <div id="names"></div>
   </div>
   <div id="trackbox" class="idle">
@@ -585,6 +585,39 @@ function buildNames() {
     }
     $("names").append(row);
   }
+  buildPatches();
+}
+// The built-in patches: what a palette's slot holds by name, and what a lead
+// is built on. A click puts the patch in the open slot, or gives the open lead
+// its units; the one the open slot or lead uses is outlined. There is no
+// opening a patch on its own: the engine keeps no registry of patches, so an
+// edited one has no name to go under, and a slot that wants other units
+// carries them itself.
+let patchUnits = null;
+function usedPatch() {
+  if (kind === "shot" || !spec) return "";
+  const u = JSON.stringify(patch()?.Units || []);
+  return Object.keys(patchUnits).find((n) => patchUnits[n] === u) || "";
+}
+function buildPatches() {
+  patchUnits ||= Object.fromEntries(JSON.parse(U().names("patch")).map((n) => [n, JSON.stringify(JSON.parse(U().get("patch", n)).Units)]));
+  const row = el("div", "librow" + (kind === "shot" ? " idle" : "")), bar = el("div", "bar"), used = usedPatch();
+  row.dataset.k = "patch";
+  row.title = kind === "shot" ? "open a palette or a lead to use a patch" : kind === "lead" ? "click one to build this lead on it" : `click one to put it in slot ${track}`;
+  row.append(el("span", "liblab", "patches"), bar);
+  for (const n of Object.keys(patchUnits)) {
+    const c = el("span", "chip" + (n === used ? " on" : ""), n);
+    if (kind !== "shot") c.onclick = () => putPatch(n);
+    bar.append(c);
+  }
+  $("names").append(row);
+}
+function putPatch(n) {
+  flushEdit();
+  const p = patch(), units = JSON.parse(patchUnits[n]);
+  p.Units = units;
+  if (kind === "palette") { p.Name = n; if (LANES.includes(track)) p.Default = false; }
+  render(); commit(); flashLoaded();
 }
 // A click above loads a sound into the editor below, often out of view or
 // looking much like the last one, so the name and the units flash once.
@@ -672,7 +705,8 @@ function holds(t) {
   const was = slotsAsOpened && slotOf(slotsAsOpened, t);
   const edited = !!was && JSON.stringify(p.Units) !== JSON.stringify(was.Units);
   if (LANES.includes(t) && p.Default && !edited) return "default";
-  if (p.Name && !edited) return p.Name;
+  const isBuiltin = p.Name && patchUnits?.[p.Name] === JSON.stringify(p.Units || []);  // put there from the patches row
+  if (p.Name && (!edited || isBuiltin)) return p.Name;
   if (p.Units && p.Units.length) return "units";
   return t === "bass" ? "string bass" : "none";
 }
@@ -710,10 +744,13 @@ function renderCrumb() {
   const c = $("crumb");
   renderCrumbText(c);
   c.append(...bedToggle());
+  // the patches row's outline follows the edit
+  if (patchUnits) { const u = usedPatch(); for (const x of document.querySelectorAll('#names .librow[data-k="patch"] .chip')) x.classList.toggle("on", x.textContent === u); }
 }
 function renderCrumbText(c) {
   c.replaceChildren(el("span", "linelab", "editing"), el("b", null, kindLabel(kind)), " ", el("b", null, spec.Name));
   if (kind !== "palette") {
+    if (kind === "lead") { const u = usedPatch(); c.append(" › ", u ? el("b", null, `patch ${u}`) : "its own units"); }
     if (builtin) c.append(" (built-in: your first edit makes a copy)");
     return;
   }

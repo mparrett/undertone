@@ -138,6 +138,11 @@
   @media (min-width: 760px) {
     .scoperow:not(.thin) { grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); grid-template-areas: "bed tab" "bed scope" "bed fade"; }
     .scoperow:not(.thin) > #bed { margin-bottom: 0; } }
+  /* thin: the one-row card and the strip share a row, the strip taking what the card's ~590px leaves */
+  @media (min-width: 960px) {
+    .scoperow.thin { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: ". tab" "bed scope" "fade fade"; }
+    /* the strip as tall as the card, so the two line up and the tab sits on the strip's top edge */
+    .scoperow.thin > #bed { margin-bottom: 0; } .scoperow.thin > #scope.thin { height: 38px; } }
   .scoperow > .scopetab { grid-area: tab; margin: 0 0 -1px; }
   .scopetab .lab { margin: 0 auto 4px 0; } .scoperow > #scope { grid-area: scope; }
   .scoperow > .scopefade { grid-area: fade; margin: 4px 0 8px; } .scoperow > #bed { grid-area: bed; }

@@ -136,7 +136,7 @@
   .scoperow > #bed { margin-bottom: 10px; }
   /* wide enough, the scope sits beside the card instead (not thin: the thin strip stays a row of its own) */
   @media (min-width: 760px) {
-    .scoperow:not(.thin) { grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); grid-template-areas: "bed tab" "bed scope" "bed fade"; }
+    .scoperow:not(.thin) { grid-template-columns: minmax(260px, 400px) minmax(0, 1fr); grid-template-areas: "bed tab" "bed scope" "bed fade"; }
     .scoperow:not(.thin) > #bed { margin-bottom: 0; } }
   /* thin: the one-row card and the strip share a row, the strip taking what the card's ~590px leaves */
   @media (min-width: 960px) {
@@ -171,9 +171,10 @@
   .scoperow.thin #bed .meterbox { width: 48px; height: auto; margin-top: 0; }
   .scoperow.thin #bed #meters { flex: none; height: 20px; margin: 0; gap: 2px; }
   .scoperow.thin #bed #meterlbl { display: none; }
-  #bed .bar { flex-wrap: nowrap; gap: 6px; margin: 0 0 4px; }
+  /* the mood's name stays whole: short of room, play, solo and mute wrap to a line of their own */
+  #bed .bar { flex-wrap: wrap; gap: 4px 6px; margin: 0 0 4px; }
   #bed #play { min-width: 5em; }
-  #bed #mood { flex: 1; min-width: 0; }
+  #bed #mood { flex: 1; min-width: 9.5em; }
   /* named, as the sliders under it are: the select shows a mood's name, which a palette often shares */
   #bed .moodlbl { font-size: 12px; color: var(--mut); flex: none; width: calc(4.5em + 2px); }  /* the select starts where the sliders' tracks do */
   .scoperow.thin #bed .moodlbl { width: auto; }

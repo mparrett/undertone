@@ -21,6 +21,11 @@ a first visit). In short:
    the drum lanes), each holding a built-in patch by name (`bass → pluck`) or
    units of its own; pick a slot to edit what it holds. The line above the
    units says what is open, and an edited slot can go back to its built-in.
+   **Patches** are the sounds slots and leads are built from. Open one from
+   the library (or **open** beside a slot's patch) to edit it on its own; it
+   plays as a lead of one gate row. Your first edit registers a copy
+   (`haze-2`), and the picker in the PATCH heading puts it in a slot or under
+   a lead, by name: every palette and lead that names it follows later edits.
 2. Edit the units. The bars after each unit show the stack after it runs:
    signal (from an `osc` or `pluck`) or control (from an `env` or `lfo`).
 3. Every edit registers the sound, so you hear it at once: a shot on keys

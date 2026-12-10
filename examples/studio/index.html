@@ -76,6 +76,9 @@
   .folded .fold::before { content: "▸ "; }
   .folded .fold::after { content: " " attr(data-n); letter-spacing: 0; }
   .librow.folded > .bar, #trackbox.folded #tracks, #trackbox.folded #trackhelp { display: none; }
+  #patchlab .patchpick { font: inherit; font-size: 12px; letter-spacing: 0; text-transform: none; margin-left: 2px; }
+  #patchlab .patchopen { font-size: 11px; margin-left: 6px; letter-spacing: 0; }
+  #names .chip.used { box-shadow: inset 0 -2px 0 var(--src); }
   #patchlab .of { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--fg); }
   .crumb b { color: var(--fg); font-weight: 600; }
   .crumb button { margin-left: 8px; font-size: 11px; }
@@ -540,16 +543,26 @@ let mutedNow = [];
 // mute list; solo's mutes are worked out on top of these.
 const layerMuted = new Set();
 const last = {};
-function resume(st) { spec = st.spec; specKind = kind; track = st.track; builtin = st.builtin; render(); builtin ? preview() : commit(); }
+function resume(st) { spec = st.spec; specKind = kind; track = st.track; builtin = st.builtin; followPatches(); render(); builtin ? preview() : commit(); }
+// A lead or slot naming a registered patch carries its units too, and the
+// engine refuses them if they differ from the patch's: a patch edited while
+// this sound was put away has moved on, so take its units again.
+function followPatches() {
+  if (!patchUnits || kind === "shot" || kind === "patch") return;
+  for (const p of patchesOf(spec, kind)) {
+    const n = kind === "lead" ? spec.Patch : p?.Name;
+    if (p && n && registered.patch.has(n) && patchUnits[n]) p.Units = JSON.parse(patchUnits[n]);
+  }
+}
 let builtin = false;  // spec is a built-in, unedited: shown and played, not registered
 let specKind = "";  // the kind spec was opened as: a read-back carries ↺ snapshots only within a sound
 // the library rows and slots folded away, by key (foldable)
 const folded = (() => { try { return new Set(JSON.parse(localStorage.getItem("undertone-studio-folded") || "[]")); } catch { return new Set(); } })();
 let kind = "shot", spec = null, track = "drone", playing = false, solo = false, bedOn = false;  // the bed starts silent: shots are most of the work
-const registered = { shot: new Set(), lead: new Set(), palette: new Set() };
+const registered = { shot: new Set(), lead: new Set(), palette: new Set(), patch: new Set() };
 // Names renamed away. The engine can't unregister a name, so a renamed sound
 // stays playable under its old name but leaves the list.
-const retired = { shot: new Set(), lead: new Set(), palette: new Set() };
+const retired = { shot: new Set(), lead: new Set(), palette: new Set(), patch: new Set() };
 const U = () => window.undertoneStudio;
 
 // The patch being edited: a shot's or lead's units, or one track of a palette.
@@ -579,7 +592,7 @@ function pick(k, n, copy) {
   open(n, copy); flashLoaded();
 }
 // The palette and lead the bed plays, for the library's ▶ marks.
-const bedNow = { palette: "", lead: "" };
+const bedNow = { palette: "", lead: "", patch: "" };
 function buildNames() {
   $("names").replaceChildren();
   for (const [k, label] of LIBRARY) {
@@ -589,7 +602,7 @@ function buildNames() {
     row.append(lab, bar);
     foldable(row, `lib:${k}`, lab);
     for (const n of JSON.parse(U().names(k))) {
-      if (retired[k].has(n)) continue;
+      if (retired[k].has(n) || k === "lead" && n === AUD) continue;  // AUD is the open patch's, not a lead of the library
       const c = el("span", "chip" + (registered[k].has(n) ? " reg" : ""), n);
       c.classList.toggle("on", k === kind && spec && spec.Name === n);
       c.classList.toggle("bed", bedNow[k] === n);
@@ -612,30 +625,31 @@ function foldable(box, key, lab) {
     box.classList.toggle("folded", folded.has(key));
   };
 }
-// The built-in patches: what a palette's slot holds by name, and what a lead
-// is built on. A click puts the patch in the open slot, or gives the open lead
-// its units; the one the open slot or lead uses is outlined. There is no
-// opening a patch on its own: the engine keeps no registry of patches, so an
-// edited one has no name to go under, and a slot that wants other units
-// carries them itself.
+// The patches, built-in and registered: the sounds a palette's slot holds by
+// name and a lead plays. A click opens one like any sound (it plays as the
+// audition lead, AUD); the one the open slot or lead uses is underlined, and
+// the PATCH heading's picker puts one in it.
 let patchUnits = null;
 function usedPatch() {
-  if (kind === "shot" || !spec) return "";
+  if (kind === "shot" || kind === "patch" || !spec) return "";
   const u = JSON.stringify(patch()?.Units || []);
   return Object.keys(patchUnits).find((n) => patchUnits[n] === u) || "";
 }
+const readPatchUnits = () => { patchUnits = Object.fromEntries(JSON.parse(U().names("patch")).filter((n) => !retired.patch.has(n)).map((n) => [n, JSON.stringify(JSON.parse(U().get("patch", n)).Units)])); };
 function buildPatches() {
-  patchUnits ||= Object.fromEntries(JSON.parse(U().names("patch")).map((n) => [n, JSON.stringify(JSON.parse(U().get("patch", n)).Units)]));
-  const row = el("div", "librow" + (kind === "shot" ? " idle" : "")), bar = el("div", "bar"), used = usedPatch();
+  readPatchUnits();
+  const row = el("div", "librow"), bar = el("div", "bar"), used = usedPatch();
   row.dataset.k = "patch";
-  row.title = kind === "shot" ? "open a palette or a lead to use a patch" : kind === "lead" ? "click one to build this lead on it" : `click one to put it in slot ${track}`;
+  row.title = "the sounds palettes' slots and leads are built from; click one to open it";
   const lab = el("span", "liblab", "patches");
   row.append(lab, bar);
   foldable(row, "lib:patch", lab);
   lab.dataset.n = `(${Object.keys(patchUnits).length})`;
   for (const n of Object.keys(patchUnits)) {
-    const c = el("span", "chip" + (n === used ? " on" : ""), n);
-    if (kind !== "shot") c.onclick = () => putPatch(n);
+    const c = el("span", "chip" + (registered.patch.has(n) ? " reg" : "") + (n === used ? " used" : ""), n);
+    c.classList.toggle("on", kind === "patch" && spec && spec.Name === n);
+    c.classList.toggle("bed", bedNow.patch === n);
+    c.onclick = (e) => pick("patch", n, e.shiftKey);
     bar.append(c);
   }
   $("names").append(row);
@@ -654,7 +668,7 @@ function flashLoaded() {
   for (const e of [$("name"), ...$("units").children]) { e.classList.remove("loaded"); void e.offsetWidth; e.classList.add("loaded"); }
 }
 function openFirst() {
-  const first = { shot: "chime", lead: "chime", palette: "village" }[kind];
+  const first = { shot: "chime", lead: "chime", palette: "village", patch: "bell" }[kind];
   const names = JSON.parse(U().names(kind));
   open(names.includes(first) ? first : names[0]);
 }
@@ -689,7 +703,7 @@ function freeName(n) {
 function render() {
   $("name").value = spec.Name;
   $("regkind").textContent = kind;
-  $("gatebox").hidden = kind === "palette";
+  $("gatebox").hidden = kind === "palette" || kind === "patch";  // a patch's gate is its lead's
   // a shot's sits beside TAKE EDN, and the two boxes take different maps
   $("ednlab").textContent = `${kindLabel(kind).toUpperCase()} EDN`;
   if (kind === "shot") { $("gatelbl").textContent = "gate ms"; $("gate").value = spec.GateMS; $("gate").min = 1; $("gate").max = 10000; }
@@ -762,10 +776,10 @@ function idleSlots() {
 // editing line, since opening one no longer does.
 function bedToggle() {
   if (kind === "shot" || !spec) return [];
-  const on = inBed[kind] === spec.Name;
+  const k = bedSlot(), on = onBed(), what = kind === "patch" ? "patch, as a lead," : kind;
   const b = el("span", "chip" + (on ? " on" : ""), on ? "▶ in the bed" : "▶ play in the bed");
-  b.title = on ? `the bed plays this ${kind} in place of the mood's; click to go back to the mood's` : `play this ${kind} in the bed, in place of the mood's`;
-  b.onclick = () => { inBed[kind] = on ? "" : spec.Name; auditionIn = soloIn = null; renderCrumb(); applyBed(); };
+  b.title = on ? `the bed plays this ${what} in place of the mood's ${k}; click to go back to the mood's` : `play this ${what} in the bed, in place of the mood's ${k}`;
+  b.onclick = () => { inBed[k] = on ? "" : claim(); auditionIn = soloIn = null; renderCrumb(); applyBed(); };
   return [" ", b];
 }
 function renderCrumb() {
@@ -773,16 +787,32 @@ function renderCrumb() {
   renderCrumbText(c);
   c.append(...bedToggle());
   // the patches row's outline follows the edit
-  if (patchUnits) { const u = usedPatch(); for (const x of document.querySelectorAll('#names .librow[data-k="patch"] .chip')) x.classList.toggle("on", x.textContent === u); }
+  if (patchUnits) { const u = usedPatch(); for (const x of document.querySelectorAll('#names .librow[data-k="patch"] .chip')) x.classList.toggle("used", x.textContent === u); }
 }
 // The units' heading says whose patch they are: the open slot's in a palette,
 // else the open lead's or shot's, and what it holds.
+// In a palette or lead, a picker after the arrow puts another patch there,
+// and "open" opens the named one to edit on its own.
 function renderPatchLab() {
   const of = el("span", "of");
-  if (kind === "palette") of.textContent = `${track} of ${spec.Name} → ${holds(track)}`;
-  else if (kind === "lead") { const u = usedPatch(); of.textContent = `lead ${spec.Name}${u ? ` → ${u}` : ""}`; }
-  else of.textContent = `shot ${spec.Name}`;
-  $("patchlab").replaceChildren("PATCH · ", of);
+  const out = ["PATCH · ", of];
+  if (kind === "palette" || kind === "lead") {
+    of.textContent = kind === "palette" ? `${track} of ${spec.Name} → ` : `lead ${spec.Name} → `;
+    const cur = kind === "palette" ? holds(track) : usedPatch() || "units";
+    const sel = el("select", "patchpick");
+    sel.title = kind === "palette" ? `the patch slot ${track} holds; pick another to put it there` : "the patch this lead plays; pick another to build it on that";
+    if (!patchUnits?.[cur]) sel.append(new Option(cur === "units" ? "its own units" : cur, cur, true, true));
+    for (const n of Object.keys(patchUnits || {})) sel.append(new Option(n, n, false, n === cur));
+    sel.onchange = () => putPatch(sel.value);
+    out.push(sel);
+    if (patchUnits?.[cur]) {
+      const b = el("button", "patchopen", "open");
+      b.title = `open patch ${cur} to edit it on its own`;
+      b.onclick = () => pick("patch", cur, false);
+      out.push(b);
+    }
+  } else of.textContent = `${kind} ${spec.Name}`;
+  $("patchlab").replaceChildren(...out);
 }
 function renderCrumbText(c) {
   $("crumbkind").textContent = kindLabel(kind);
@@ -947,6 +977,8 @@ function renderAudition() {
     ? "keys <kbd>1</kbd>–<kbd>8</kbd> fire the shot on that degree of the bed's scale; every edit refires it. Paste takes in TAKE EDN and each gets a row like this one, plus <kbd>t</kbd>: the take as pasted. The keyboard plays the row marked · keys; a click selects a row"
     : kind === "lead"
       ? "keys <kbd>1</kbd>–<kbd>8</kbd> play this lead on that degree (it plays solo); ♫ plays the title theme with it. ▶ play in the bed keeps it in the music"
+      : kind === "patch"
+      ? "keys <kbd>1</kbd>–<kbd>8</kbd> play this patch as a lead of one gate row, on that degree (it plays solo); ♫ plays the title theme on it. Every palette and lead that names a patch you registered follows your edits"
       : (track === "bass" ? "keys <kbd>1</kbd>–<kbd>8</kbd> play a theme's bass note through this palette's bass, under the bed;"
         : "keys <kbd>1</kbd>–<kbd>8</kbd> play a lead note over this palette;") + " ♫ plays the title theme through it. <b>solo</b> hears the track being edited alone";
 }
@@ -1050,7 +1082,24 @@ let auditionPlaying = false, auditionBed = false;
 // changed the bed meanwhile. Recorded by kind and name, not read off the
 // open sound, which may have changed by then.
 let auditionIn = null, soloIn = null;
-function lend(k) { const t = { k, n: spec.Name, prev: inBed[k] }; inBed[k] = spec.Name; return t; }
+// A patch has no place in the bed of its own: it plays as AUD, a lead of one
+// gate row that names it, re-registered whenever the open patch changes.
+const AUD = "studio-patch";
+let audFor = "";
+const bedSlot = () => kind === "patch" ? "lead" : kind;
+const bedName = () => kind === "patch" ? AUD : spec.Name;
+// onBed: the open sound is what the bed plays (for a patch, AUD playing it);
+// claim registers AUD for the open patch as it goes into the bed, so opening
+// another patch leaves the bed alone.
+const onBed = () => kind === "patch" ? inBed.lead === AUD && audFor === spec.Name : inBed[kind] === spec.Name;
+const claim = () => { syncAud(); return bedName(); };
+function syncAud() {
+  if (kind !== "patch" || !spec) return;
+  const err = U().register("lead", JSON.stringify({ Name: AUD, Gate: 1, Patch: spec.Name }));
+  if (err) return say(err, true);
+  audFor = spec.Name;
+}
+function lend(k) { const n = claim(); const t = { k, n, prev: inBed[k] }; inBed[k] = n; return t; }
 function giveBack(t) { if (t && inBed[t.k] === t.n) inBed[t.k] = t.prev; }
 // What the bed plays in place of the mood's own palette and lead: only what
 // was put there, with the toggle on the editing line or by auditioning it.
@@ -1059,14 +1108,14 @@ const inBed = { palette: "", lead: "" };
 // An audition of an open palette or lead plays it through the bed, so it goes
 // in for the audition, and comes out on stop if it went in for that.
 function hearOpen() {
-  if (kind === "shot" || inBed[kind] === spec.Name) return;
-  if (!auditionIn) auditionIn = lend(kind); else inBed[kind] = spec.Name;
+  if (kind === "shot" || onBed()) return;
+  if (!auditionIn) auditionIn = lend(bedSlot()); else inBed[bedSlot()] = claim();
   renderCrumb();
 }
 function audible() {
   if (!playing) { setPlaying(true); auditionPlaying = true; }
   hearOpen();
-  if (!bedOn || (kind === "palette" && solo)) { const was = !bedOn; bedOn = true; solo = kind === "lead"; bedChips(); auditionBed = was; }
+  if (!bedOn || (kind === "palette" && solo)) { const was = !bedOn; bedOn = true; solo = kind === "lead" || kind === "patch"; bedChips(); auditionBed = was; }
 }
 function stopAudition() {
   stopLoop();
@@ -1091,11 +1140,13 @@ function fire(d) {
 // Register what is on screen, then retune the bed to it. Every edit runs this.
 function commit(refire) {
   showKeyTake();
+  let audMoves = false;
   if (builtin) {  // the first edit of a built-in: it becomes a copy
     builtin = false;
     const was = spec.Name;
     if (JSON.parse(U().names(kind)).includes(spec.Name) && !registered[kind].has(spec.Name)) spec.Name = freeName(spec.Name);
-    if (kind !== "shot" && inBed[kind] === was) inBed[kind] = spec.Name;  // the copy plays where the built-in did
+    if (kind !== "shot" && kind !== "patch" && inBed[kind] === was) inBed[kind] = spec.Name;  // the copy plays where the built-in did
+    audMoves = kind === "patch" && inBed.lead === AUD && audFor === was;  // and AUD moves to the copy, once it is registered
     for (const t of [auditionIn, soloIn]) if (t && t.k === kind && t.n === was) t.n = spec.Name;
     $("name").value = spec.Name;
     if (kind === "palette") $("trackof").textContent = spec.Name.toUpperCase();
@@ -1116,6 +1167,7 @@ function commit(refire) {
   const fresh = !registered[kind].has(spec.Name);
   registered[kind].add(spec.Name);
   if (fresh) buildNames();  // a new copy joins the list, lit
+  if (kind === "patch") { readPatchUnits(); if (audMoves) { syncAud(); renderCrumb(); } }  // palettes and leads naming it (AUD too) were retuned with it
   say(`${kind} ${spec.Name} registered`);
   applyBed();
   if (refire && kind === "shot" && loopDeg < 0) fire(lastDeg);  // auto-audition: hear each edit (a loop already repeats it)
@@ -1140,7 +1192,7 @@ function flushEdit() {
 }
 
 function applyBed() {
-  const layer = kind === "lead" ? "lead" : LANES.includes(track) ? "drums" : track;
+  const layer = kind === "lead" || kind === "patch" ? "lead" : LANES.includes(track) ? "drums" : track;
   // mute is music gain 0, not a layer mute: the bed goes silent but its delay and
   // room still carry the shots, as a game with its music off hears them
   const muted = mutedNow = LAYERS.filter((l) => layerMuted.has(l) || (solo && kind !== "shot" && l !== layer));
@@ -1164,7 +1216,8 @@ function renderNowPlaying(v, over) {
   const mood = $("mood").value, m = JSON.parse(U().get("mood", mood) || "null");
   const moodPal = m?.Palette || "", moodLead = v.lead || "", leads = [...new Set(m?.Leads || [])];  // a lead listed twice is weighted, not two leads
   const chip = (k, n) => {
-    const c = el("span", "chip" + (k === kind && spec?.Name === n ? " on" : ""), n);
+    if (k === "lead" && n === AUD) k = "patch", n = audFor;  // the audition lead is the patch it plays
+    const c = el("span", "chip" + (k === kind && spec?.Name === n ? " on" : ""), k === "patch" ? `patch ${n}` : n);
     c.onclick = () => pick(k, n, false);
     return c;
   };
@@ -1184,6 +1237,7 @@ function renderNowPlaying(v, over) {
     ...part("palette", over.palette || moodPal, moodPal), " ·",
     ...part("lead", over.lead || moodLead, moodLead, pickNote));
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
+  bedNow.patch = bedNow.lead === AUD ? audFor : "";
   for (const row of $("names").children) for (const c of row.querySelectorAll(".chip")) c.classList.toggle("bed", bedNow[row.dataset.k] === c.textContent);
   if (kind !== "palette") { $("tracks").replaceChildren(); idleSlots(); }  // they follow the bed
 }
@@ -1645,7 +1699,7 @@ const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null;
 foldable($("trackbox"), "slots", $("trackbox").querySelector(".lab"));
 // solo hears the open sound alone, so it lends it to the bed; solo going off,
 // by any path, gives it back (bedChips)
-$("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && inBed[kind] !== spec.Name && !soloIn) { soloIn = lend(kind); renderCrumb(); } } bedChips(); };
+$("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && !onBed() && !soloIn) { soloIn = lend(bedSlot()); renderCrumb(); } } bedChips(); };
 // No bed: every layer muted. The engine keeps running, so a shot's degree is
 // still read in the mood's scale; shots sit above the mute.
 $("silent").onclick = () => { bedOn = !bedOn; if (!bedOn) solo = false; bedChips(); };

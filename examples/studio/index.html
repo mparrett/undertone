@@ -136,7 +136,7 @@
   .scoperow > #bed { margin-bottom: 10px; }
   /* wide enough, the scope sits beside the card instead (not thin: the thin strip stays a row of its own) */
   @media (min-width: 760px) {
-    .scoperow:not(.thin) { grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); grid-template-areas: "bed tab" "bed scope" "bed fade"; }
+    .scoperow:not(.thin) { grid-template-columns: minmax(260px, 400px) minmax(0, 1fr); grid-template-areas: "bed tab" "bed scope" "bed fade"; }
     .scoperow:not(.thin) > #bed { margin-bottom: 0; } }
   /* thin: the one-row card and the strip share a row, the strip taking what the card's ~590px leaves */
   @media (min-width: 960px) {
@@ -171,9 +171,13 @@
   .scoperow.thin #bed .meterbox { width: 48px; height: auto; margin-top: 0; }
   .scoperow.thin #bed #meters { flex: none; height: 20px; margin: 0; gap: 2px; }
   .scoperow.thin #bed #meterlbl { display: none; }
-  #bed .bar { flex-wrap: nowrap; gap: 6px; margin: 0 0 4px; }
+  /* the mood's name stays whole: short of room, play, solo and mute wrap to a line of their own */
+  #bed .bar { flex-wrap: wrap; gap: 4px 6px; margin: 0 0 4px; }
   #bed #play { min-width: 5em; }
-  #bed #mood { flex: 1; min-width: 0; }
+  #bed #mood { flex: 1; min-width: 9.5em; }
+  /* named, as the sliders under it are: the select shows a mood's name, which a palette often shares */
+  #bed .moodlbl { font-size: 12px; color: var(--mut); flex: none; width: calc(4.5em + 2px); }  /* the select starts where the sliders' tracks do */
+  .scoperow.thin #bed .moodlbl { width: auto; }
   #bed label.sl { grid-template-columns: 4.5em 1fr 3ch; margin: 1px 0; font-size: 12px; }
   #scope { cursor: pointer; display: block; margin: 0; width: 100%; height: 132px; background: #07090a; border: 1px solid var(--line); border-radius: 8px; }
   #play { min-width: 6.5em; border-color: #3d5a47; background: #18241d; }
@@ -349,8 +353,9 @@
   <canvas id="scope" title="each layer's notes and level, swept left to right; marks fade over a few seconds. Click for the thin strip."></canvas>
   <div class="edgebar scopefade"><label class="fade" title="how long the scope's marks take to fade">decay <input type="range" id="fade" min="0" max="1" step="0.01"><output id="fadeout"></output></label></div>
   <div id="bed">
-  <div class="bar"><button id="play" disabled>loading…</button>
-    <select id="mood" title="the mood the bed plays; moods are edited in the Designer, not here"></select>
+  <div class="bar"><label class="moodlbl" for="mood">mood</label>
+    <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
+    <button id="play" disabled>loading…</button>
     <span class="chip" id="solo" title="hear only the layer being edited">solo</span>
     <span class="chip on" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
   <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>

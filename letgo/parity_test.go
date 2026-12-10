@@ -50,10 +50,10 @@ var lgSide = map[string]string{
 	"Synth.SetParameters": "native:set-parameters",
 	// the same native, with {:over seconds} as its when
 	"Synth.GlideParameters": "native:set-parameters",
-	"Synth.SetSfxGain":    "native:set-sfx-gain",
-	"Synth.ThemePlaying":  "native:theme-playing?",
-	"Synth.Trigger":       "native:trigger",
-	"Synth.TriggerShot":   "native:trigger",
+	"Synth.SetSfxGain":      "native:set-sfx-gain",
+	"Synth.ThemePlaying":    "native:theme-playing?",
+	"Synth.Trigger":         "native:trigger",
+	"Synth.TriggerShot":     "native:trigger",
 
 	// music
 	"ApplyBass":            "key:bass",
@@ -92,6 +92,8 @@ var lgSide = map[string]string{
 	"ShotSpec.EDN":      "go:writes the map register-shot takes, for the studio's export",
 	"PaletteByName":     "key:palette",
 	"PaletteNames":      "go:listing for the studio's pickers",
+	"PatchNames":        "go:listing for the studio's patches row",
+	"PatchSpecByName":   "go:read-back for the studio; a palette's track or lane names a patch by keyword",
 	"PaletteSpecByName": "go:read-back for the studio; lg starts from a palette with register-palette's :base",
 	"PaletteSpec.EDN":   "go:writes the map register-palette takes, for the studio's export",
 	"LeadSpecByName":    "go:read-back for the studio",

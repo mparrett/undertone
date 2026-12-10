@@ -39,6 +39,11 @@ type PaletteSpec struct {
 type LeadSpec struct {
 	PatchSpec
 	Gate int
+	// Patch names the patch the lead plays, built-in or registered
+	// (RegisterPatch), for a lead that leaves Units empty. A registered one
+	// is followed: registering it again retunes the lead. A spec read back
+	// has the units too, which must then build that patch exactly.
+	Patch string
 }
 
 // namedPatches names the built-in patches. A Patch is a slice with no name
@@ -57,20 +62,22 @@ var namedPatches = []struct {
 }
 
 // PatchNames lists the built-in patches, the names a palette's slot can
-// hold (PatchSpec.Name), in the engine's order. Leads are built on some of
-// them, under the same names.
+// hold (PatchSpec.Name) and a lead can play (LeadSpec.Patch): the built-in
+// ones in the engine's order, then the registered ones, sorted. The built-in
+// leads are built on some of them, under the same names.
 func PatchNames() []string {
 	out := make([]string, len(namedPatches))
 	for i, n := range namedPatches {
 		out[i] = n.name
 	}
-	return out
+	patchMu.RLock()
+	defer patchMu.RUnlock()
+	return append(out, registeredNamesLocked(patchReg)...)
 }
 
-// PatchSpecByName returns a built-in patch as data. There is no registering
-// one: a palette's slot that wants other units carries them itself.
+// PatchSpecByName returns a built-in or registered patch as data.
 func PatchSpecByName(name string) (PatchSpec, bool) {
-	p, ok := builtinPatch(name)
+	p, ok := lookupPatch(name)
 	if !ok {
 		return PatchSpec{}, false
 	}
@@ -141,10 +148,10 @@ func builtinPaletteSpec(name string) (PaletteSpec, bool) {
 // LeadSpecByName returns a lead, one of LeadNames, as data.
 func LeadSpecByName(name string) (LeadSpec, bool) {
 	if d, ok := leadLib[name]; ok {
-		return LeadSpec{patchSpec(d.patch), d.gate}, true
+		return LeadSpec{PatchSpec: patchSpec(d.patch), Gate: d.gate}, true
 	}
 	regMu.RLock()
 	defer regMu.RUnlock()
 	r, ok := leadReg[name]
-	return LeadSpec{r.spec.clone(), r.spec.Gate}, ok
+	return LeadSpec{PatchSpec: r.spec.clone(), Gate: r.spec.Gate, Patch: r.spec.Patch}, ok
 }

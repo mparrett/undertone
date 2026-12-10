@@ -177,8 +177,8 @@ func TestRegisterRefusesUnsafe(t *testing.T) {
 		{"a name EDN can't read back", func(s *PaletteSpec) { s.Name = "reg bad" }, "name"},
 		{"a release of a minute", func(s *PaletteSpec) { s.Drone = drone(60) }, "release"},
 		{"a built-in's name on other units", func(s *PaletteSpec) { s.Drone = edited }, "differ"},
-		{"no units and no built-in", func(s *PaletteSpec) { s.Pad = PatchSpec{Name: "nope"} }, "built-in patch"},
-		{"a pad with no units", func(s *PaletteSpec) { s.Pad = PatchSpec{} }, "built-in patch"},
+		{"no units and no built-in", func(s *PaletteSpec) { s.Pad = PatchSpec{Name: "nope"} }, "the name of a patch"},
+		{"a pad with no units", func(s *PaletteSpec) { s.Pad = PatchSpec{} }, "the name of a patch"},
 		{"a stack run dry", func(s *PaletteSpec) { s.Air = dry }, "run dry"},
 		{"a kick out of range", func(s *PaletteSpec) {
 			s.Kit[0] = DrumSpec{PatchSpec: PatchSpec{Name: "kick"}, Note: 500}
@@ -207,10 +207,10 @@ func TestRegisterRefusesUnsafe(t *testing.T) {
 		says string
 	}{
 		{"a built-in's name", bell, "built-in lead"},
-		{"lg's no-lead name", LeadSpec{PatchSpec{"none", bell.Units}, 1}, "no lead"},
-		{"no gate", LeadSpec{PatchSpec{"reg-x", bell.Units}, 0}, "gate"},
-		{"a gate past the pattern", LeadSpec{PatchSpec{"reg-x", bell.Units}, rows + 1}, "gate"},
-		{"no units", LeadSpec{PatchSpec{Name: "reg-x"}, 1}, "units"},
+		{"lg's no-lead name", LeadSpec{PatchSpec: PatchSpec{"none", bell.Units}, Gate: 1}, "no lead"},
+		{"no gate", LeadSpec{PatchSpec: PatchSpec{"reg-x", bell.Units}, Gate: 0}, "gate"},
+		{"a gate past the pattern", LeadSpec{PatchSpec: PatchSpec{"reg-x", bell.Units}, Gate: rows + 1}, "gate"},
+		{"no units", LeadSpec{PatchSpec: PatchSpec{Name: "reg-x"}, Gate: 1}, "units"},
 	} {
 		err := RegisterLead(c.spec)
 		if err == nil || !strings.Contains(err.Error(), c.says) {

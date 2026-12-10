@@ -207,6 +207,7 @@ func TestSpecsAndTriggersFromJavaScript(t *testing.T) {
 		"registerShot":    `{name: "x", patch: []}`,
 		"registerLead":    `{name: "x", gate: 1.5, patch: []}`,
 		"registerPalette": `{name: "x", bell: "chime"}`,
+		"registerPatch":   `{name: "pad", patch: [["out", 0.5, 0.5]]}`,
 		"cut":             `{fade: 3}`,
 	} {
 		if got := u.Call(verb, eval(bad)).String(); got == "" {

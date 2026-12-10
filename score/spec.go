@@ -26,7 +26,8 @@ func Shot(v any) (engine.ShotSpec, error) {
 }
 
 // Lead reads a lead's spec, in the shape LeadSpec.EDN writes;
-// engine.RegisterLead judges it.
+// engine.RegisterLead judges it. Its :patch is a units vector, or a patch's
+// name (:tess-felt), built-in or registered with undertone/register-patch.
 func Lead(v any) (engine.LeadSpec, error) {
 	var s engine.LeadSpec
 	m, ok := asMap(v)
@@ -38,6 +39,26 @@ func Lead(v any) (engine.LeadSpec, error) {
 	}
 	if s.Gate, ok = integer(m["gate"]); !ok {
 		return s, fmt.Errorf("want :gate as an integer, in rows")
+	}
+	if n, ok := name(m["patch"]); ok {
+		s.Patch = n
+		return s, nil
+	}
+	var err error
+	s.Units, err = units(m["patch"])
+	return s, err
+}
+
+// Patch reads a patch to register on its own, {:name :tess-felt :patch
+// [units]}, the shape PatchSpec.EDN writes; engine.RegisterPatch judges it.
+func Patch(v any) (engine.PatchSpec, error) {
+	var s engine.PatchSpec
+	m, ok := asMap(v)
+	if !ok {
+		return s, fmt.Errorf("want a map, got %s", show(v))
+	}
+	if s.Name, ok = name(m["name"]); !ok {
+		return s, fmt.Errorf("want :name as a keyword or string")
 	}
 	var err error
 	s.Units, err = units(m["patch"])

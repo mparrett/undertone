@@ -86,6 +86,7 @@ var lgSide = map[string]string{
 	"RegisterShot":      "native:register-shot",
 	"RegisterPalette":   "native:register-palette",
 	"RegisterLead":      "native:register-lead",
+	"RegisterPatch":     "native:register-patch",
 	"HasShot":           "go:lookup for Go hosts; trigger of an unknown shot is dropped by contract",
 	"ShotByName":        "go:read-back for the studio; lg registers what it wrote",
 	"ShotNames":         "go:listing for the studio's pickers",
@@ -98,6 +99,7 @@ var lgSide = map[string]string{
 	"PaletteSpec.EDN":   "go:writes the map register-palette takes, for the studio's export",
 	"LeadSpecByName":    "go:read-back for the studio",
 	"LeadSpec.EDN":      "go:writes the map register-lead takes, for the studio's export",
+	"PatchSpec.EDN":     "go:writes the map register-patch takes, for the studio's export",
 
 	// rendering and measuring
 	"ReadUntilSilent":        "native:render-wav",
@@ -336,6 +338,7 @@ var jsSide = map[string]string{
 	"derive-spec":      "js:deriveSpec",
 	"register-shot":    "js:registerShot",
 	"register-lead":    "js:registerLead",
+	"register-patch":   "js:registerPatch",
 	"register-palette": "js:registerPalette",
 	"trigger":          "js:trigger",
 	"cut":              "js:cut",

@@ -227,6 +227,15 @@ func main() {
 				return s.EDN(), engine.RegisterPalette(s)
 			}
 			return s.EDN(), nil
+		case "patch":
+			var s engine.PatchSpec
+			if err := json.Unmarshal([]byte(data), &s); err != nil {
+				return "", err
+			}
+			if reg {
+				return s.EDN(), engine.RegisterPatch(s)
+			}
+			return s.EDN(), nil
 		}
 		return "", nil
 	}
@@ -248,7 +257,7 @@ func main() {
 			return "[]"
 		}),
 		"get": js.FuncOf(func(_ js.Value, a []js.Value) any { return get(a[0].String(), a[1].String()) }),
-		// readSound reads the EDN of a shot, a lead or a palette, a def of
+		// readSound reads the EDN of a shot, a lead, a palette or a patch, a def of
 		// one too, with the reader a game's goes through: {k, s, name} as
 		// JSON, s as get returns a spec, or {error}.
 		"readSound": js.FuncOf(func(_ js.Value, a []js.Value) any {
@@ -278,8 +287,12 @@ func main() {
 					}
 				}
 				k, s, name, err = "palette", p, p.Name, e
+			case m["patch"] != nil:
+				// a :patch with no gate: a patch on its own (register-patch's map)
+				ps, e := score.Patch(m)
+				k, s, name, err = "patch", ps, ps.Name, e
 			default:
-				return fail(errors.New("not a shot (:gate-ms), lead (:gate) or palette (:kit)"))
+				return fail(errors.New("not a shot (:gate-ms), lead (:gate), palette (:kit) or patch (:patch)"))
 			}
 			if err != nil {
 				return fail(err)

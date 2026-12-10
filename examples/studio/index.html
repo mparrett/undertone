@@ -617,6 +617,7 @@ function putPatch(n) {
   const p = patch(), units = JSON.parse(patchUnits[n]);
   p.Units = units;
   if (kind === "palette") { p.Name = n; if (LANES.includes(track)) p.Default = false; }
+  if (kind === "lead") spec.Patch = n;  // by name, so the lead follows the patch if it's registered
   render(); commit(); flashLoaded();
 }
 // A click above loads a sound into the editor below, often out of view or
@@ -1086,6 +1087,7 @@ function edited(fromSlider) {
   // edited units are no longer the patch's, on a bed slot or a lane, so the
   // name goes: the engine refuses a name with units that differ from it
   if (kind === "palette") { patch().Name = ""; if (LANES.includes(track)) patch().Default = false; }
+  if (kind === "lead") spec.Patch = "";  // nor is a lead's
   if (!fromSlider) renderUnits();
   else { const st = stacks(patch().Units); $("units").querySelectorAll(".stack").forEach((s, i) => drawStack(s, st[i])); }
   clearTimeout(refireTimer);
@@ -1166,7 +1168,7 @@ function soundOf(text) {
 // The engine's refusal of a slot that names no built-in patch, said with what
 // a slot takes: a lead's name, or a lead map, is the usual mistake.
 function slotRefusal(err) {
-  const m = err && /patch "([^"]+)": want units, or the name of a built-in patch/.exec(err);
+  const m = err && /patch "([^"]+)": want units, or the name of a patch/.exec(err);
   if (!m) return err;
   const lead = JSON.parse(U().names("lead")).includes(m[1]);
   return err + (lead

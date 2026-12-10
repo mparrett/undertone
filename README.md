@@ -165,7 +165,7 @@ The [designer](examples/designer) shapes one by ear and exports it as that
 map (`MoodSpec.EDN`). `engine.PaletteNames`, `LeadNames` and `GrooveNames` list
 what a mood can name, built-in and registered.
 
-### Your own palettes and leads
+### Your own patches, palettes and leads
 
 A mood's patches can be a game's own too. `engine.RegisterPalette` (or
 `undertone/register-palette`) makes a `PaletteSpec`, the patch each track plays
@@ -199,7 +199,22 @@ own name is the built-in. So one call gives the dungeon mood a softer bass:
    :bass [[:env 0.01 0.4 0.6 0.3] [:osc 0 :sine 0 1] [:mul] [:out 0.1 0.5]]})
 ```
 
-A track names a built-in patch by keyword or gives its units. A palette's
+A sound used in more than one place can be registered once as a patch with
+`engine.RegisterPatch` (`undertone/register-patch`), and named by keyword
+from a palette's tracks and kit lanes and from a lead's `:patch`. Patches are
+the sounds; palettes and leads arrange them. Registering a patch again
+retunes every registered palette and lead that names it, heard from the next
+`set-parameters`. A patch can't take a built-in patch's name (`PatchNames`
+lists them).
+
+```clojure
+(undertone/register-patch {:name :felt :patch [[:env 0.002 0.9 0 0.4] [:osc 0 :saw 0 1]
+                                               [:mul] [:lpf 1800] [:out 0.4 0.5]]})
+(undertone/register-palette {:name :ember :base :dungeon :pad :felt})
+(undertone/register-lead {:name :felt-lead :gate 1 :patch :felt})
+```
+
+A track names a patch by keyword or gives its units. A palette's
 patches are checked as a shot's are, but may release over up to 10 s and
 out at up to 4, as the built-in beds do. A palette has no patch for the lead
 track: what plays there is a lead, so a game's own melody sound is a
@@ -307,6 +322,7 @@ Go with the reason, so neither binding gains a verb the other never hears of.
 | `undertone/trigger` | a trigger map (`{:shot :hit :gain 0.8 :pan 0.3}`) or a vector of them; fire-and-forget. `:send` and `:verb` (0..1, 1 as authored) scale that trigger's send to the shared delay and room, so `:send 0` keeps a sound out of the music's echo. `:group` (a keyword or string) tags it for `undertone/cut` |
 | `undertone/cut` | `{:group :run :fade-ms 30}`: stops that group's shots, dropping those still waiting on their `:delay-ms` and fading out those sounding (`:fade-ms` 30 by default, held to 5..2000); shots triggered after it play. For a phrase that has to end when something else does, such as a run under a loading screen |
 | `undertone/register-shot` | a game's own one-shot (`{:name :ping :gate-ms 20 :patch [[:env 0.001 0.2 0 0.1] [:osc 0 :sine 0 1] [:mul] [:out 0.5 0.5]]}`); a patch the synth could not run safely is an error |
+| `undertone/register-patch` | a game's own patch, for its palettes' tracks and lanes and its leads to name by keyword (`PatchSpec.EDN`); registering it again retunes them; a built-in patch's name is refused |
 | `undertone/register-palette`, `undertone/register-lead` | a game's own palette or lead, for a mood's `:palette`, `:leads` or a `:lead` (`PaletteSpec.EDN`, `LeadSpec.EDN`); a palette's `:base :aurora` fills the tracks it leaves out, and a built-in's name replaces that built-in; an error as for a shot |
 | `undertone/render-wav` | `(undertone/render-wav "out.wav" 20.0)`: offline render of the current parameters and music gain (set it to 0 to render shots dry), for checking determinism without a sound card. It returns the PCM's SHA-256 as hex, and a nil path skips the file. An optional script plays calls at given seconds, so a test can pin a theme or an outro by hash: `[[0.0 :play-theme {...}] [4.5 :trigger {:shot :hit}] [8.0 :set-parameters [{:mood :rust} :now]]]`, with `:set-parameters` (a map, or `[map when]`, the when as the native takes it, `{:over 8.0}` too), `:play-theme`, `:trigger` and `:cut` taking what the natives take. A script is stricter than live calls: a trigger it cannot play is an error, not dropped. `:until-silent` in place of the seconds renders until the sound has ended, so a short shot is not padded with silence and a long tail is not cut: the shots are done, the script has nothing left to play, and the output has stayed under −60 dBFS for an echo's period. The file ends 10 ms after the last audible frame, at most 60 s in; a bed playing above that level runs the full 60 s. Renders run up to 600 s |
 | `undertone/derive-spec`, `undertone/moods-edn` | the mood derivation behind `undertone.ambience`: a mood entry, seed, level and tension to a parameter map, and the built-in mood table as EDN. Pure functions; call them through `ambience/derive-spec`, `ambience/derive-mood` and `ambience/moods` |

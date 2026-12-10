@@ -1,12 +1,14 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // Palettes and leads a game registered, beside the built-in ones. A game
@@ -20,14 +22,49 @@ var (
 	leadReg    = map[string]regLead{}
 )
 
+// Patches a game registered, under their own lock: a palette or lead is built
+// while regMu is held for registering it again when a patch it names changes
+// (RegisterPatch), and the build looks patches up.
+var (
+	patchMu  sync.RWMutex
+	patchReg = map[string]Patch{}
+	// patchGen counts patch registrations, so a palette or lead built while
+	// one ran is built again rather than stored with the old units
+	patchGen atomic.Uint64
+)
+
 type regPalette struct {
 	pal  Palette
 	spec PaletteSpec // as it reads back: units filled in, default lanes marked
+	// ref is the spec to build it from again when a registered patch it
+	// names changes: whole (no Base), and naming those patches, not their units
+	ref PaletteSpec
 }
 
 type regLead struct {
 	def  leadDef
 	spec LeadSpec
+	ref  LeadSpec // as for a palette's
+}
+
+// lookupPatch finds a built-in patch, then a registered one; the names don't
+// overlap (RegisterPatch).
+func lookupPatch(name string) (Patch, bool) {
+	if p, ok := builtinPatch(name); ok {
+		return p, true
+	}
+	patchMu.RLock()
+	defer patchMu.RUnlock()
+	p, ok := patchReg[name]
+	return p, ok
+}
+
+// registeredPatch reports whether a game registered the name as a patch.
+func registeredPatch(name string) bool {
+	patchMu.RLock()
+	defer patchMu.RUnlock()
+	_, ok := patchReg[name]
+	return ok
 }
 
 // lookupPalette finds a registered palette first, then a built-in, so a
@@ -58,6 +95,12 @@ func lookupLead(name string) (leadDef, bool) {
 func registeredNames[T any](reg map[string]T) []string {
 	regMu.RLock()
 	defer regMu.RUnlock()
+	return registeredNamesLocked(reg)
+}
+
+// registeredNamesLocked is registeredNames for a caller holding the
+// registry's own lock.
+func registeredNamesLocked[T any](reg map[string]T) []string {
 	names := make([]string, 0, len(reg))
 	for n := range reg {
 		names = append(names, n)
@@ -93,9 +136,10 @@ func (pl *Palette) tracks() []*Patch {
 // built-in has, it is the earlier registration, edited. The base is read as
 // it is at registration; the registered palette does not follow it after.
 //
-// A patch is its units, or with no units, the built-in patch its Name names
-// ("pad", "kick"; PaletteSpecByName gives every built-in's names). A patch
-// with both must build that built-in exactly, so a spec read from a built-in
+// A patch is its units, or with no units, the patch its Name names: a
+// built-in ("pad", "kick"; PatchNames lists them) or one RegisterPatch
+// registered, which the palette then follows. A patch with both must build
+// that patch exactly, so a spec read from a built-in
 // palette registers as it reads; one whose units were edited needs a new
 // name, or none. The lead track's sound is a lead's, so a game's own is
 // registered with RegisterLead. A kit lane left zero, or marked Default,
@@ -109,19 +153,66 @@ func (pl *Palette) tracks() []*Patch {
 // A music patch is held to a one-shot's bounds but two: its release may run
 // to 10 s and its out gain to 4 (musicBounds), as the built-in beds need.
 func RegisterPalette(s PaletteSpec) error {
-	pl, spec, err := s.build()
-	if err != nil {
-		return fmt.Errorf("palette %q: %w", s.Name, err)
+	for {
+		gen := patchGen.Load()
+		pl, spec, ref, err := s.build()
+		if err != nil {
+			return fmt.Errorf("palette %q: %w", s.Name, err)
+		}
+		regMu.Lock()
+		if patchGen.Load() == gen {
+			paletteReg[s.Name] = regPalette{pl, spec, ref}
+			regMu.Unlock()
+			return nil
+		}
+		regMu.Unlock()
 	}
-	regMu.Lock()
-	defer regMu.Unlock()
-	paletteReg[s.Name] = regPalette{pl, spec}
-	return nil
 }
 
-// build checks the spec and builds its palette, and the spec as it will
-// read back.
-func (s PaletteSpec) build() (Palette, PaletteSpec, error) {
+// slots lists the spec's track and kit-lane patches.
+func (s *PaletteSpec) slots() []*PatchSpec {
+	out := s.tracks()
+	for i := range s.Kit {
+		out = append(out, &s.Kit[i].PatchSpec)
+	}
+	return out
+}
+
+// names reports whether the palette plays the patch by its name, so that
+// registering the patch again reaches it.
+func (s PaletteSpec) names(patch string) bool {
+	for _, ps := range s.slots() {
+		if ps.Name == patch && len(ps.Units) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// build checks the spec and builds its palette, the spec as it will read
+// back, and the spec to build it from again (regPalette.ref).
+func (s PaletteSpec) build() (Palette, PaletteSpec, PaletteSpec, error) {
+	pl, out, err := s.buildOnly()
+	if err != nil {
+		return pl, out, PaletteSpec{}, err
+	}
+	// out is whole, as ref must be; a patch a game registered is kept by its
+	// name, so that registering the patch again reaches this palette
+	ref := out
+	for _, ps := range ref.tracks() {
+		if registeredPatch(ps.Name) {
+			ps.Units = nil
+		}
+	}
+	for i := range ref.Kit {
+		if registeredPatch(ref.Kit[i].Name) {
+			ref.Kit[i].Units = nil
+		}
+	}
+	return pl, out, ref, nil
+}
+
+func (s PaletteSpec) buildOnly() (Palette, PaletteSpec, error) {
 	var pl Palette
 	out := PaletteSpec{Name: s.Name}
 	if !validName(s.Name) {
@@ -198,14 +289,115 @@ func (s PaletteSpec) build() (Palette, PaletteSpec, error) {
 // bounds. A registered lead is unmeasured: the generator plays it at trim 1
 // (leadGain), so its patch's out gain sets its level.
 func RegisterLead(s LeadSpec) error {
-	d, err := s.build()
-	if err != nil {
-		return fmt.Errorf("lead %q: %w", s.Name, err)
+	for {
+		gen := patchGen.Load()
+		d, err := s.build()
+		if err != nil {
+			return fmt.Errorf("lead %q: %w", s.Name, err)
+		}
+		regMu.Lock()
+		if patchGen.Load() == gen {
+			leadReg[s.Name] = s.reg(d)
+			regMu.Unlock()
+			return nil
+		}
+		regMu.Unlock()
 	}
+}
+
+// RegisterPatch makes units a patch that a palette's track or kit lane
+// (PatchSpec.Name) and a lead (LeadSpec.Patch) can name, replacing an
+// earlier registration of that name, so a game can write a sound once and
+// use it in several palettes and leads. It reports an error, and registers
+// nothing, for a built-in patch's name or a patch the synth could not run
+// safely, held to RegisterPalette's bounds.
+//
+// Registering it again retunes every registered palette and lead that names
+// it; a mood hears the change at its next derive (set-parameters), as it
+// would a palette registered again. One that gives the patch's units with its
+// name, as a spec read back does, is checked against them when registered
+// and then follows the patch like one naming it alone.
+func RegisterPatch(s PatchSpec) error {
+	if !validName(s.Name) {
+		return fmt.Errorf("a patch needs a name of letters, digits and dashes, as a keyword")
+	}
+	if _, ok := builtinPatch(s.Name); ok {
+		return fmt.Errorf("patch %q: a built-in patch has that name", s.Name)
+	}
+	p, err := buildPatch(s.Units, musicBounds)
+	if err != nil {
+		return fmt.Errorf("patch %q: %w", s.Name, err)
+	}
+
 	regMu.Lock()
 	defer regMu.Unlock()
-	leadReg[s.Name] = regLead{d, LeadSpec{PatchSpec{s.Name, unitSpecs(d.patch)}, s.Gate}}
-	return nil
+	// A palette registered before the patch may already use its name for
+	// units of its own. The same units make it a palette that names the
+	// patch; others would leave it holding a name that means something else,
+	// whose read-back no longer registers, so the patch is refused.
+	for n, r := range paletteReg {
+		for _, ps := range r.ref.slots() {
+			if ps.Name != s.Name || len(ps.Units) == 0 {
+				continue
+			}
+			if own, err := buildPatch(ps.Units, musicBounds); err != nil || !reflect.DeepEqual(own, p) {
+				return fmt.Errorf("patch %q: palette %q already gives that name to units of its own; rename one of them", s.Name, n)
+			}
+		}
+	}
+	for n, r := range paletteReg {
+		follows := false
+		for _, ps := range r.ref.slots() {
+			if ps.Name == s.Name && len(ps.Units) != 0 {
+				ps.Units, follows = nil, true
+			}
+		}
+		if follows {
+			paletteReg[n] = r // r is a copy; its ref now names the patch
+		}
+	}
+	// the generation moves before the patch can be seen, so a palette or lead
+	// built from the old one meanwhile is built again (RegisterPalette)
+	patchMu.Lock()
+	patchGen.Add(1)
+	patchReg[s.Name] = p
+	patchMu.Unlock()
+
+	var errs []error
+	for n, r := range paletteReg {
+		if !r.ref.names(s.Name) {
+			continue
+		}
+		pl, spec, _, err := r.ref.build()
+		if err != nil {
+			errs = append(errs, fmt.Errorf("palette %q: %w", n, err))
+			continue
+		}
+		paletteReg[n] = regPalette{pl, spec, r.ref}
+	}
+	for n, r := range leadReg {
+		if r.ref.Patch != s.Name || len(r.ref.Units) != 0 {
+			continue
+		}
+		d, err := r.ref.build()
+		if err != nil {
+			errs = append(errs, fmt.Errorf("lead %q: %w", n, err))
+			continue
+		}
+		leadReg[n] = r.ref.reg(d)
+	}
+	return errors.Join(errs...)
+}
+
+// reg is the registry's entry for a lead built from s: the spec as it reads
+// back, and, for a lead playing a registered patch, that patch by name.
+func (s LeadSpec) reg(d leadDef) regLead {
+	spec := LeadSpec{PatchSpec: PatchSpec{s.Name, unitSpecs(d.patch)}, Gate: s.Gate, Patch: s.Patch}
+	ref := spec
+	if registeredPatch(s.Patch) {
+		ref.Units = nil
+	}
+	return regLead{d, spec, ref}
 }
 
 func (s LeadSpec) build() (leadDef, error) {
@@ -220,6 +412,15 @@ func (s LeadSpec) build() (leadDef, error) {
 	}
 	if s.Gate < 1 || s.Gate > rows {
 		return leadDef{}, fmt.Errorf("gate %d rows: want 1 to %d", s.Gate, rows)
+	}
+	if s.Patch != "" {
+		// the lead plays a named patch, built-in or registered: its units,
+		// if it gives them too, must be that patch's
+		p, err := PatchSpec{s.Patch, s.Units}.build()
+		if err != nil {
+			return leadDef{}, err
+		}
+		return leadDef{s.Name, p, s.Gate}, nil
 	}
 	p, err := buildPatch(s.Units, musicBounds)
 	if err != nil {
@@ -239,26 +440,26 @@ func builtinPatch(name string) (Patch, bool) {
 
 func (ps PatchSpec) zero() bool { return ps.Name == "" && len(ps.Units) == 0 }
 
-// build builds a palette's patch. A built-in comes back as itself, not a
-// copy: a voice sounding it carries on legato across a change to a palette
-// that shares it (Voice.trigger, samePatch).
+// build builds a palette's patch. A named patch, built-in or registered,
+// comes back as itself, not a copy: a voice sounding it carries on legato
+// across a change to a palette that shares it (Voice.trigger, samePatch).
 func (ps PatchSpec) build() (Patch, error) {
-	bp, builtin := builtinPatch(ps.Name)
+	np, named := lookupPatch(ps.Name)
 	if len(ps.Units) == 0 {
-		if builtin {
-			return bp, nil
+		if named {
+			return np, nil
 		}
-		return nil, fmt.Errorf("patch %q: want units, or the name of a built-in patch", ps.Name)
+		return nil, fmt.Errorf("patch %q: want units, or the name of a patch, built-in or registered", ps.Name)
 	}
 	p, err := buildPatch(ps.Units, musicBounds)
 	if err != nil {
 		return nil, err
 	}
-	if builtin {
-		if !reflect.DeepEqual(p, bp) {
-			return nil, fmt.Errorf("the units differ from the built-in %q: rename the patch, or clear its name", ps.Name)
+	if named {
+		if !reflect.DeepEqual(p, np) {
+			return nil, fmt.Errorf("the units differ from the patch %q: rename the patch, or clear its name", ps.Name)
 		}
-		return bp, nil
+		return np, nil
 	}
 	return p, nil
 }
@@ -340,17 +541,25 @@ func (s PaletteSpec) EDN() string {
 	return b.String()
 }
 
+// EDN writes the patch as an lg map, the form undertone/register-patch takes.
+func (ps PatchSpec) EDN() string {
+	return fmt.Sprintf("{:name :%s\n :patch %s}", ps.Name, unitsEDN(ps.Units, "         "))
+}
+
 // EDN writes the spec as an lg map, the form undertone/register-lead takes.
 func (s LeadSpec) EDN() string {
+	if s.Patch != "" {
+		return fmt.Sprintf("{:name :%s :gate %d :patch :%s}", s.Name, s.Gate, s.Patch)
+	}
 	return fmt.Sprintf("{:name :%s :gate %d\n :patch %s}", s.Name, s.Gate, unitsEDN(s.Units, "         "))
 }
 
 // edn writes a palette's patch, starting at column col: a built-in as its
 // name, else its units, in a map with its name if it has one.
 func (ps PatchSpec) edn(col int) string {
-	if bp, ok := builtinPatch(ps.Name); ok {
+	if np, ok := lookupPatch(ps.Name); ok {
 		p, err := buildPatch(ps.Units, musicBounds)
-		if len(ps.Units) == 0 || err == nil && reflect.DeepEqual(p, bp) {
+		if len(ps.Units) == 0 || err == nil && reflect.DeepEqual(p, np) {
 			return ":" + ps.Name
 		}
 	}

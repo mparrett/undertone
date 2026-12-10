@@ -53,7 +53,7 @@ func TestRegisterPaletteFromLg(t *testing.T) {
 	}
 
 	for _, c2 := range []struct{ palette, says string }{
-		{"{:name :lg-bad :drone :nope :fifth :pad :pad :pad :air :air :pulse :pulse}", "built-in patch"},
+		{"{:name :lg-bad :drone :nope :fifth :pad :pad :pad :air :air :pulse :pulse}", "the name of a patch"},
 		{"{:name :lg-bad :fifth :pad :pad :pad :air :air :pulse :pulse}", "drone"},
 		{"{:name :lg-bad :drone :drone :fifth :pad :pad :pad :air :air :pulse :pulse :kit [:default]}", "3 lanes"},
 		{"{:name :lg-bad :drone :drone :fifth :pad :pad :pad :air :air :pulse :pulse :kit [:default {:patch :kick} :default]}", ":note"},
@@ -94,5 +94,34 @@ func TestRegisterLeadFromLg(t *testing.T) {
 	}
 	if _, err := c.Run("(undertone/register-lead {:name :lg-x :patch [[:env 0 0.1 0 0.1] [:osc 0 :sine 0 1] [:mul] [:out 1 0.5]]})"); err == nil || !strings.Contains(err.Error(), ":gate") {
 		t.Errorf("a lead with no gate: got %v", err)
+	}
+}
+
+// The README's register-patch example, run as written: a patch registered
+// once, named by a palette's track and a lead, and followed when it changes.
+func TestRegisterPatchFromLg(t *testing.T) {
+	c, _ := lgRuntime(t)
+	for _, form := range []string{
+		`(undertone/register-patch {:name :felt :patch [[:env 0.002 0.9 0 0.4] [:osc 0 :saw 0 1]
+		                                               [:mul] [:lpf 1800] [:out 0.4 0.5]]})`,
+		`(undertone/register-palette {:name :ember :base :dungeon :pad :felt})`,
+		`(undertone/register-lead {:name :felt-lead :gate 1 :patch :felt})`,
+	} {
+		if _, err := c.Run(form); err != nil {
+			t.Fatalf("%s: %v", form, err)
+		}
+	}
+	if _, err := c.Run(`(undertone/register-patch {:name :felt :patch [[:env 0.002 0.9 0 0.4] [:osc 0 :saw 0 1] [:mul] [:out 0.2 0.5]]})`); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ := engine.PaletteSpecByName("ember")
+	ls, _ := engine.LeadSpecByName("felt-lead")
+	for what, us := range map[string][]engine.UnitSpec{"palette's pad": ps.Pad.Units, "lead": ls.Units} {
+		if len(us) != 4 || us[3].Args[0] != 0.2 {
+			t.Errorf("the %s did not follow the patch: %v", what, us)
+		}
+	}
+	if _, err := c.Run(`(undertone/register-patch {:name :haze :patch [[:osc 0 :sine 0 1] [:out 0.2 0.5]]})`); err == nil || !strings.Contains(err.Error(), "built-in patch") {
+		t.Errorf("a built-in patch's name: got %v", err)
 	}
 }

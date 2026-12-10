@@ -9,7 +9,7 @@
 // undertone/set-music-gain, undertone/glide-music-gain, undertone/set-sfx-gain,
 // undertone/glide-sfx-gain, undertone/set-queue,
 // undertone/trigger, undertone/register-shot, undertone/register-palette,
-// undertone/register-lead and undertone/render-wav
+// undertone/register-lead, undertone/register-patch and undertone/render-wav
 // directly. The natives act
 // on a default Music until a Go host points them elsewhere with SetMusic.
 //
@@ -565,7 +565,8 @@ func installNS() {
 	// A game's own palette, for a mood's :palette, in the shape
 	// engine.PaletteSpec.EDN writes: {:name :ember :drone [units] :fifth :pad
 	// ... :kit [:default {:note 35 :patch :slam} :default]}. A track is a
-	// built-in patch by keyword, a units vector, or {:name :x :patch [units]}.
+	// patch by keyword (built-in, or registered with register-patch), a units
+	// vector, or {:name :x :patch [units]}.
 	ns.Def("register-palette", native("register-palette", 1, func(a []vm.Value) (vm.Value, error) {
 		s, err := score.Palette(plain(a[0]))
 		if err == nil {
@@ -576,8 +577,22 @@ func installNS() {
 		}
 		return vm.NIL, nil
 	}))
+	// A game's own patch, for its palettes' tracks and lanes and its leads to
+	// name, in the shape engine.PatchSpec.EDN writes: {:name :felt :patch
+	// [units]}. Registering it again retunes them.
+	ns.Def("register-patch", native("register-patch", 1, func(a []vm.Value) (vm.Value, error) {
+		s, err := score.Patch(plain(a[0]))
+		if err == nil {
+			err = engine.RegisterPatch(s)
+		}
+		if err != nil {
+			return vm.NIL, fmt.Errorf("undertone/register-patch: %w", err)
+		}
+		return vm.NIL, nil
+	}))
 	// A game's own lead, for a mood's :leads or a :lead, in the shape
-	// engine.LeadSpec.EDN writes: {:name :glass :gate 1 :patch [units]}.
+	// engine.LeadSpec.EDN writes: {:name :glass :gate 1 :patch [units]}, or
+	// :patch naming a patch, {:name :glass :gate 1 :patch :felt}.
 	ns.Def("register-lead", native("register-lead", 1, func(a []vm.Value) (vm.Value, error) {
 		s, err := score.Lead(plain(a[0]))
 		if err == nil {

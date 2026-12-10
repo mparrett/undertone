@@ -56,6 +56,27 @@ var namedPatches = []struct {
 	{"kick", kick}, {"clap", clap}, {"shaker", shaker}, {"slam", slam}, {"clank", clank}, {"tick", tick},
 }
 
+// PatchNames lists the built-in patches, the names a palette's slot can
+// hold (PatchSpec.Name), in the engine's order. Leads are built on some of
+// them, under the same names.
+func PatchNames() []string {
+	out := make([]string, len(namedPatches))
+	for i, n := range namedPatches {
+		out[i] = n.name
+	}
+	return out
+}
+
+// PatchSpecByName returns a built-in patch as data. There is no registering
+// one: a palette's slot that wants other units carries them itself.
+func PatchSpecByName(name string) (PatchSpec, bool) {
+	p, ok := builtinPatch(name)
+	if !ok {
+		return PatchSpec{}, false
+	}
+	return PatchSpec{name, unitSpecs(p)}, true
+}
+
 func patchName(p Patch) string {
 	for _, n := range namedPatches {
 		if len(n.p) == len(p) && len(p) > 0 && &n.p[0] == &p[0] {

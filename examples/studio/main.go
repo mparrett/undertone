@@ -10,9 +10,9 @@
 // JS surface, on window.undertoneStudio. Specs travel as the engine's types
 // in JSON (ShotSpec, LeadSpec, PaletteSpec, field names as in Go).
 //
-//	names(kind)              "shot", "lead", "palette" or "mood": the names, as JSON
+//	names(kind)              "shot", "lead", "palette", "mood" or "patch": the names, as JSON
 //	get(kind, name)          a built-in or registered spec, as JSON, or null; "mood" gives
-//	                         a built-in mood's {Palette, Leads}
+//	                         a built-in mood's {Palette, Leads}; "patch" a built-in patch
 //	register(kind, json)     validate and register; "" or the error
 //	edn(kind, json)          the spec as the map its register-* takes
 //	stack(json)              the stack after each of a patch's units (engine.StackTrace):
@@ -176,6 +176,8 @@ func main() {
 			v, ok = engine.LeadSpecByName(name)
 		case "palette":
 			v, ok = engine.PaletteSpecByName(name)
+		case "patch":
+			v, ok = engine.PatchSpecByName(name)
 		case "mood":
 			// only what the page shows: a MoodSpec carries -Inf levels, which
 			// JSON can't encode
@@ -240,6 +242,8 @@ func main() {
 				return marshal(engine.PaletteNames())
 			case "mood":
 				return marshal(engine.MoodNames())
+			case "patch":
+				return marshal(engine.PatchNames())
 			}
 			return "[]"
 		}),

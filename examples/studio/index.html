@@ -737,7 +737,7 @@ function bedToggle() {
   const on = inBed[kind] === spec.Name;
   const b = el("span", "chip" + (on ? " on" : ""), on ? "▶ in the bed" : "▶ play in the bed");
   b.title = on ? `the bed plays this ${kind} in place of the mood's; click to go back to the mood's` : `play this ${kind} in the bed, in place of the mood's`;
-  b.onclick = () => { inBed[kind] = on ? "" : spec.Name; auditionIn = false; renderCrumb(); applyBed(); };
+  b.onclick = () => { inBed[kind] = on ? "" : spec.Name; auditionIn = soloIn = null; renderCrumb(); applyBed(); };
   return [" ", b];
 }
 function renderCrumb() {
@@ -1005,7 +1005,14 @@ document.addEventListener("focusin", (e) => { if (e.target.type === "number") e.
 // What audition switched on by itself, so its stop can switch it back off:
 // the bed the user started, or unmuted, is theirs and plays on. play, space
 // and the bed chips clear these, since then the user has chosen.
-let auditionPlaying = false, auditionBed = false, auditionIn = false;
+let auditionPlaying = false, auditionBed = false;
+// What an audition or solo put in the bed, {k, n, prev}: what it lent, and
+// what was there before, which it gets back when they end, unless the user
+// changed the bed meanwhile. Recorded by kind and name, not read off the
+// open sound, which may have changed by then.
+let auditionIn = null, soloIn = null;
+function lend(k) { const t = { k, n: spec.Name, prev: inBed[k] }; inBed[k] = spec.Name; return t; }
+function giveBack(t) { if (t && inBed[t.k] === t.n) inBed[t.k] = t.prev; }
 // What the bed plays in place of the mood's own palette and lead: only what
 // was put there, with the toggle on the editing line or by auditioning it.
 // Opening a sound edits it and leaves the bed alone.
@@ -1014,7 +1021,8 @@ const inBed = { palette: "", lead: "" };
 // in for the audition, and comes out on stop if it went in for that.
 function hearOpen() {
   if (kind === "shot" || inBed[kind] === spec.Name) return;
-  inBed[kind] = spec.Name; auditionIn = true; renderCrumb();
+  if (!auditionIn) auditionIn = lend(kind); else inBed[kind] = spec.Name;
+  renderCrumb();
 }
 function audible() {
   if (!playing) { setPlaying(true); auditionPlaying = true; }
@@ -1023,7 +1031,7 @@ function audible() {
 }
 function stopAudition() {
   stopLoop();
-  if (auditionIn) { auditionIn = false; if (kind !== "shot" && inBed[kind] === spec.Name) inBed[kind] = ""; renderCrumb(); applyBed(); }
+  if (auditionIn) { giveBack(auditionIn); auditionIn = null; renderCrumb(); applyBed(); }
   if (auditionBed) { bedOn = false; solo = false; bedChips(); }
   if (auditionPlaying) setPlaying(false);
 }
@@ -1049,6 +1057,7 @@ function commit(refire) {
     const was = spec.Name;
     if (JSON.parse(U().names(kind)).includes(spec.Name) && !registered[kind].has(spec.Name)) spec.Name = freeName(spec.Name);
     if (kind !== "shot" && inBed[kind] === was) inBed[kind] = spec.Name;  // the copy plays where the built-in did
+    for (const t of [auditionIn, soloIn]) if (t && t.k === kind && t.n === was) t.n = spec.Name;
     $("name").value = spec.Name;
     if (kind === "palette") $("trackof").textContent = spec.Name.toUpperCase();
   }
@@ -1074,8 +1083,9 @@ function commit(refire) {
 }
 let refireTimer = 0;
 function edited(fromSlider) {
-  if (kind === "palette" && patch().Name && !LANES.includes(track)) patch().Name = "";  // edited units are no longer the built-in's
-  if (kind === "palette" && LANES.includes(track)) patch().Default = false;
+  // edited units are no longer the patch's, on a bed slot or a lane, so the
+  // name goes: the engine refuses a name with units that differ from it
+  if (kind === "palette") { patch().Name = ""; if (LANES.includes(track)) patch().Default = false; }
   if (!fromSlider) renderUnits();
   else { const st = stacks(patch().Units); $("units").querySelectorAll(".stack").forEach((s, i) => drawStack(s, st[i])); }
   clearTimeout(refireTimer);
@@ -1123,7 +1133,7 @@ function renderNowPlaying(v, over) {
     if (playing !== moodOwn) {
       out.push(`in place of ${mood}'s ${moodOwn || "none"}`);
       const b = el("button", null, `back to ${moodOwn || "none"}`);
-      b.onclick = () => { inBed[k] = ""; auditionIn = false; renderCrumb(); applyBed(); };
+      b.onclick = () => { inBed[k] = ""; auditionIn = soloIn = null; renderCrumb(); applyBed(); };
       out.push(b);
     } else if (note) out.push(note);
     return out;
@@ -1589,8 +1599,10 @@ for (const o of Object.keys(OPS)) $("addop").append(el("option", null, o));
 $("play").onclick = () => { setPlaying(!playing); if (playing) applyBed(); };
 // solo and none contradict each other (only this layer vs no bed at all), so
 // at most one is on: turning one on turns the other off.
-const bedChips = () => { auditionBed = false; keepOn(); $("solo").classList.toggle("on", solo); $("silent").classList.toggle("on", !bedOn); quietCue(); applyBed(); };
-$("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && !inBed[kind]) { inBed[kind] = spec.Name; renderCrumb(); } } bedChips(); };
+const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null; renderCrumb(); } auditionBed = false; keepOn(); $("solo").classList.toggle("on", solo); $("silent").classList.toggle("on", !bedOn); quietCue(); applyBed(); };
+// solo hears the open sound alone, so it lends it to the bed; solo going off,
+// by any path, gives it back (bedChips)
+$("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && inBed[kind] !== spec.Name && !soloIn) { soloIn = lend(kind); renderCrumb(); } } bedChips(); };
 // No bed: every layer muted. The engine keeps running, so a shot's degree is
 // still read in the mood's scale; shots sit above the mute.
 $("silent").onclick = () => { bedOn = !bedOn; if (!bedOn) solo = false; bedChips(); };

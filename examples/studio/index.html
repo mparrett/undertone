@@ -96,6 +96,8 @@
     font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
   button, .chip { cursor: pointer; user-select: none; -webkit-user-select: none; }
   .chip { font-size: 13px; color: var(--mut); padding: 3px 9px; white-space: nowrap; }
+  /* in the library: what the bed plays now, apart from what is open (.on) */
+  #names .chip.bed::before { content: "▶ "; font-size: 9px; color: var(--src); }
   .chip.on { color: var(--fg); border-color: var(--src); background: color-mix(in srgb, var(--src) 18%, var(--panel)); }
   /* registered this session: dashed and in the control colour, so it can't be read as selected (solid gold) */
   .chip.reg { font-style: italic; border-style: dashed; border-color: color-mix(in srgb, var(--mod) 70%, var(--line)); }
@@ -289,7 +291,7 @@
   </div>
   <div class="open">
   <div class="lab">LIBRARY <span class="help" role="button" tabindex="0" title="what the names do" onclick="openhelp.hidden = !openhelp.hidden">[?]</span></div>
-  <p class="hint" id="openhelp" hidden>Every palette, lead and shot. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
+  <p class="hint" id="openhelp" hidden>Every palette, lead and shot. ▶ = what the bed plays now; outlined = open in the editor. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
   <div id="names"></div>
   </div>
   <div id="trackbox" class="idle">
@@ -561,6 +563,8 @@ function pick(k, n, copy) {
   }
   open(n, copy); flashLoaded();
 }
+// The palette and lead the bed plays, for the library's ▶ marks.
+const bedNow = { palette: "", lead: "" };
 function buildNames() {
   $("names").replaceChildren();
   for (const [k, label] of LIBRARY) {
@@ -571,6 +575,7 @@ function buildNames() {
       if (retired[k].has(n)) continue;
       const c = el("span", "chip" + (registered[k].has(n) ? " reg" : ""), n);
       c.classList.toggle("on", k === kind && spec && spec.Name === n);
+      c.classList.toggle("bed", bedNow[k] === n);
       c.onclick = (e) => pick(k, n, e.shiftKey);
       bar.append(c);
     }
@@ -678,7 +683,7 @@ function idleSlots() {
   const m = JSON.parse(U().get("mood", $("mood").value) || "null");
   const name = inBed.palette || m?.Palette || "";
   const ps = name && JSON.parse(U().get("palette", name) || "null");
-  $("trackof").textContent = name ? `${name.toUpperCase()} (the bed's; click one to open it)` : "";
+  $("trackof").textContent = name ? `▶ ${name.toUpperCase()}, the palette the bed plays: open a palette to edit, or click a slot` : "";
   for (const t of [...TRACKS, ...LANES]) {
     const p = ps && slotOf(ps, t);
     const holds = !p ? "none" : LANES.includes(t) && p.Default ? "default" : p.Name || (p.Units?.length ? "units" : t === "bass" ? "string bass" : "none");
@@ -1087,6 +1092,8 @@ function renderNowPlaying(v, over) {
     el("span", "linelab", "playing"), "mood ", el("b", null, mood), " ·",
     ...part("palette", over.palette || moodPal, moodPal), " ·",
     ...part("lead", over.lead || moodLead, moodLead, pickNote));
+  bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
+  for (const row of $("names").children) for (const c of row.querySelectorAll(".chip")) c.classList.toggle("bed", bedNow[row.dataset.k] === c.textContent);
   if (kind !== "palette") { $("tracks").replaceChildren(); idleSlots(); }  // they follow the bed
 }
 

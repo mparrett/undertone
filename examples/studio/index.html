@@ -87,6 +87,7 @@
   .folded .fold::before { content: "▸ "; }
   .folded .fold::after { content: " " attr(data-n); letter-spacing: 0; }
   .librow.folded > .bar, #trackbox.folded #tracks, #trackbox.folded #trackhelp { display: none; }
+  .open.folded #names, .open.folded #openhelp { display: none; }
   #patchlab .patchpick { font: inherit; font-size: 12px; letter-spacing: 0; text-transform: none; margin-left: 2px; }
   #patchlab .patchopen { font-size: 11px; margin-left: 6px; letter-spacing: 0; }
   #names .chip.used { box-shadow: inset 0 -2px 0 var(--src); }
@@ -172,7 +173,6 @@
   #scope { cursor: pointer; display: block; margin: 0; width: 100%; height: 122px; background: #07090a; border: 1px solid var(--line); border-radius: 8px; }
   #play { min-width: 6.5em; border-color: #3d5a47; background: #18241d; }
   #play.on { border-color: var(--src); background: #2a2414; }
-  #names { max-height: 300px; overflow: auto; }
   label.sl { display: grid; grid-template-columns: 5.5em 1fr 6ch; gap: 8px; align-items: center; font-size: 13px; color: var(--mut); margin: 4px 0; }
   label.sl output { color: var(--fg); text-align: right; }
   input[type=range] { width: 100%; accent-color: var(--src); }
@@ -294,6 +294,11 @@
   .e-cm { color: var(--mut); font-style: italic; } .e-off { opacity: .6; }
   .hint { color: var(--mut); font-size: 12px; }
   #guide { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px; margin: 0 0 16px; font-size: 13px; }
+  /* shown, it floats over the page, under the header, rather than sitting at its foot */
+  #guide:not([hidden]) { position: fixed; top: 6vh; left: 50%; transform: translateX(-50%); z-index: 20; margin: 0;
+                         width: min(760px, calc(100vw - 24px)); max-height: 88vh; overflow-y: auto; box-shadow: 0 12px 48px #000a; }
+  #guideback { position: fixed; inset: 0; z-index: 19; background: #0008; }
+  #guide summary::after { content: "  ✕ close"; color: var(--mut); font-weight: 400; letter-spacing: 0; }
   #guide summary { cursor: pointer; color: var(--src); padding: 8px 0; font-weight: 600; letter-spacing: .05em; }
   #guide h3 { font-size: 12px; letter-spacing: .1em; color: var(--mut); margin: 14px 0 4px; }
   #guide p, #guide li { color: var(--fg); margin: 4px 0; }
@@ -316,7 +321,7 @@
   </div>
   <div class="open">
   <div class="lab">LIBRARY <span class="help" role="button" tabindex="0" title="what the names do" onclick="openhelp.hidden = !openhelp.hidden">[?]</span></div>
-  <p class="hint" id="openhelp" hidden>Every palette, lead and shot, and the built-in patches that palettes' slots and leads are built from (a click puts one in the open slot, or under the open lead). ▶ = what the bed plays now; outlined = open in the editor. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
+  <p class="hint" id="openhelp" hidden>Every palette, lead, shot and patch: patches are the sounds palettes' slots and leads are built from, and the picker in the PATCH heading puts one in the open slot or under the open lead. Click a heading to fold its row, or LIBRARY to fold them all. ▶ = what the bed plays now; outlined = open in the editor. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
   <div id="names"></div>
   </div>
   <div id="trackbox" class="idle" data-k="palette">
@@ -349,6 +354,7 @@
   <div class="meterbox"><div id="meters"></div><div id="meterlbl"></div></div>
   </div>
   </div>
+  <div id="guideback" hidden></div>
   <details id="guide">
     <summary>HOW TO USE THE STUDIO</summary>
     <p>Every sound undertone plays is a <b>patch</b>: a short list of units run once per sample, left to right, on a
@@ -367,6 +373,9 @@
         and for the drum lanes (kick, clap, shaker). Each of these is a <b>slot</b>, holding a built-in patch by name or units of
         its own. The music plays them all at once, so you edit one slot at a time.
         <b>bass</b> is what a theme's bass lane plays (left alone, the string bass); the pads play it as a bass note under the bed.</li>
+      <li><b>patch</b> on its own: a sound with a name, that slots and leads hold by name. Open one from PATCHES (or
+        <b>open</b> in the PATCH heading) to edit it; it plays as a lead of one gate row. Your copy goes under a new name, and
+        every slot and lead that names it follows your edits.</li>
     </ul>
     <p>A <b>mood</b> ties them together. It is the arrangement: scales and key, tempo, how loud each layer is and how busy the
     drums are at each level, the room, and which palette and leads to play. The game moves the mood's
@@ -1707,6 +1716,7 @@ $("play").onclick = () => { setPlaying(!playing); if (playing) applyBed(); };
 // at most one is on: turning one on turns the other off.
 const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null; renderCrumb(); } auditionBed = false; keepOn(); $("solo").classList.toggle("on", solo); $("silent").classList.toggle("on", !bedOn); quietCue(); applyBed(); };
 foldable($("trackbox"), "slots", $("trackbox").querySelector(".lab"));
+foldable(document.querySelector("header.top > .open"), "library", document.querySelector("header.top > .open > .lab"));
 // solo hears the open sound alone, so it lends it to the bed; solo going off,
 // by any path, gives it back (bedChips)
 $("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && !onBed() && !soloIn) { soloIn = lend(bedSlot()); renderCrumb(); } } bedChips(); };
@@ -1943,12 +1953,18 @@ const setCompact = (on) => { $("units").classList.toggle("compact", on); if (spe
   try { localStorage.setItem("studio-compact", on ? "1" : ""); } catch {} };
 try { setCompact(localStorage.getItem("studio-compact") === "1"); } catch { setCompact(false); }
 $("compact").onclick = () => setCompact(!$("units").classList.contains("compact"));
-// The guide is out of the way until the guide chip shows it; closing it
-// hides it again.
-const showGuide = (on) => { $("guide").hidden = !on; $("guide").open = on; $("guidechip").classList.toggle("on", on); };
+// The guide is out of the way until the guide chip shows it, over the page;
+// its summary, the backdrop, the chip again or Escape closes it.
+const showGuide = (on) => {
+  $("guide").hidden = $("guideback").hidden = !on; $("guide").open = on; $("guidechip").classList.toggle("on", on);
+  if (on) $("guide").scrollTop = 0;
+};
 showGuide(false);
-$("guidechip").onclick = () => { showGuide($("guide").hidden); if (!$("guide").hidden) $("guide").scrollIntoView({ behavior: "smooth" }); };
+$("guidechip").onclick = () => showGuide($("guide").hidden);
+$("guideback").onclick = () => showGuide(false);
 $("guide").addEventListener("toggle", () => { if (!$("guide").open) showGuide(false); });
+// capture, so Escape closes the guide before anything under it sees the key
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("guide").hidden) { e.stopPropagation(); e.preventDefault(); showGuide(false); } }, true);
 // Open with a link: #shot=<EDN>, #lead=<EDN> or #palette=<EDN> imports a sound,
 // and &take=<JSON> (a vector of undertone/trigger maps) adds a button that
 // plays it. Other pages (an sfx board) link a card here this way.

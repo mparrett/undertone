@@ -129,21 +129,21 @@
   .chip.on { color: var(--fg); border-color: var(--src); background: color-mix(in srgb, var(--src) 18%, var(--panel)); }
   /* registered this session: dashed and in the control colour, so it can't be read as selected (solid gold) */
   .chip.reg { font-style: italic; border-style: dashed; border-color: color-mix(in srgb, var(--mod) 70%, var(--line)); }
-  #scope.thin { height: 34px; }  /* full, it is the bed card's height */
-  /* the bed card on top, the scope that draws it under it, full width; the tab sits on the scope's top edge, fade under it */
-  .scoperow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 10px; align-items: start;
+  #scope.thin { height: 34px; }  /* full, about the bed card's height */
+  /* the bed card on top, the scope that draws it under it; the tab sits on the scope's top edge, fade under it */
+  .scoperow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 12px; align-items: start;
               grid-template-areas: "bed" "tab" "scope" "fade"; }
   .scoperow > #bed { margin-bottom: 10px; }
+  /* wide enough, the scope sits beside the card instead (not thin: the thin strip stays a row of its own) */
+  @media (min-width: 760px) {
+    .scoperow:not(.thin) { grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); grid-template-areas: "bed tab" "bed scope" "bed fade"; }
+    .scoperow:not(.thin) > #bed { margin-bottom: 0; } }
   .scoperow > .scopetab { grid-area: tab; margin: 0 0 -1px; }
   .scopetab .lab { margin: 0 auto 4px 0; } .scoperow > #scope { grid-area: scope; }
   .scoperow > .scopefade { grid-area: fade; margin: 4px 0 8px; } .scoperow > #bed { grid-area: bed; }
-  #bed { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; height: 122px;
-         display: grid; grid-template-columns: minmax(0, 300px) minmax(150px, 1fr); column-gap: 14px; align-content: start; }
-  #bed > .bar, #bed > label.sl { grid-column: 1; }
-  #bed .meterbox { grid-column: 2; grid-row: 1 / span 4; display: flex; flex-direction: column; height: 108px; }
-  /* a phone: the meters go under the controls */
-  @media (max-width: 640px) { #bed { height: auto; grid-template-columns: minmax(0, 1fr); }
-                              #bed .meterbox { grid-column: 1; grid-row: auto; height: 64px; margin-top: 6px; } }
+  /* the controls, and under them the layers' meters, small: each one's column mutes its layer */
+  #bed { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  #bed .meterbox { display: flex; flex-direction: column; height: 46px; margin-top: 6px; }
   #bed .num { display: none; }
   /* the seed's box shows in the full card too, in place of its readout: it is the only way to type a seed past 64 */
   #bed .num[data-for=seed] { display: inline-block; width: 9ch; padding: 1px 3px; height: 22px; font-size: 12px; text-align: right; }
@@ -163,21 +163,21 @@
   .scoperow.thin #bed .num[data-for=level] { width: 3.5ch; }
   .scoperow.thin #bed .num[data-for=tension] { width: 6ch; }
   .scoperow.thin #bed .num[data-for=seed] { width: 9ch; }
-  .scoperow.thin #bed .meterbox { width: 48px; height: auto; }
+  .scoperow.thin #bed .meterbox { width: 48px; height: auto; margin-top: 0; }
   .scoperow.thin #bed #meters { flex: none; height: 20px; margin: 0; gap: 2px; }
   .scoperow.thin #bed #meterlbl { display: none; }
   #bed .bar { flex-wrap: nowrap; gap: 6px; margin: 0 0 4px; }
   #bed #play { min-width: 5em; }
   #bed #mood { flex: 1; min-width: 0; }
   #bed label.sl { grid-template-columns: 4.5em 1fr 3ch; margin: 1px 0; font-size: 12px; }
-  #scope { cursor: pointer; display: block; margin: 0; width: 100%; height: 122px; background: #07090a; border: 1px solid var(--line); border-radius: 8px; }
+  #scope { cursor: pointer; display: block; margin: 0; width: 100%; height: 132px; background: #07090a; border: 1px solid var(--line); border-radius: 8px; }
   #play { min-width: 6.5em; border-color: #3d5a47; background: #18241d; }
   #play.on { border-color: var(--src); background: #2a2414; }
   label.sl { display: grid; grid-template-columns: 5.5em 1fr 6ch; gap: 8px; align-items: center; font-size: 13px; color: var(--mut); margin: 4px 0; }
   label.sl output { color: var(--fg); text-align: right; }
   input[type=range] { width: 100%; accent-color: var(--src); }
   #meters { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; height: 54px; align-items: end; }
-  #meters div[title] { cursor: default; }
+  #meters div { cursor: pointer; }
   #meters div { background: var(--line); border-radius: 3px; position: relative; height: 100%; }
   #meters div i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--out); border-radius: 3px; }
   #meterlbl { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; font-size: 10px; color: var(--mut); text-align: center; }
@@ -338,7 +338,7 @@
 </header>
 
 <section>
-  <!-- the bed's controls, its meters at the end, over the scope that draws it -->
+  <!-- the bed's controls with its meters under them, and the scope that draws it beside them (under, narrow) -->
   <div class="scoperow" id="scoperow">
   <div class="edgebar top scopetab"><span class="lab">SCOPE</span><button id="thinscope" class="edge"></button></div>
   <canvas id="scope" title="each layer's notes and level, swept left to right; marks fade over a few seconds. Click for the thin strip."></canvas>
@@ -710,7 +710,7 @@ function open(name, copy) {
 function preview() {
   $("edn").value = U().edn(kind, JSON.stringify(spec));
   buildNames(); applyBed();
-  say(`built-in ${kind} ${spec.Name}: your first edit makes it your own copy`);
+  say("");  // the editing line says what a built-in's first edit does
 }
 function freeName(n) {
   const taken = new Set(JSON.parse(U().names(kind)));
@@ -1789,11 +1789,12 @@ function showLayerMutes() {
   LAYERS.forEach((l, i) => {
     const off = layerMuted.has(l), lbl = $("meterlbl").children[i];
     lbl.classList.toggle("off", off); $("meters").children[i].classList.toggle("off", off);
-    lbl.title = off ? `${l} is muted: click to bring it back` : `click to mute ${l}`;
+    lbl.title = $("meters").children[i].title = off ? `${l} is muted: click to bring it back` : `click to mute ${l}`;
   });
 }
+// a layer's bar and its name both mute it
 [...$("meterlbl").children].forEach((lbl, i) => {
-  lbl.onclick = () => { const l = LAYERS[i]; layerMuted.has(l) ? layerMuted.delete(l) : layerMuted.add(l); showLayerMutes(); applyBed(); };
+  lbl.onclick = $("meters").children[i].onclick = () => { const l = LAYERS[i]; layerMuted.has(l) ? layerMuted.delete(l) : layerMuted.add(l); showLayerMutes(); applyBed(); };
 });
 showLayerMutes();
 function meters() {

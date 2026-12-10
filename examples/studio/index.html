@@ -543,7 +543,17 @@ let mutedNow = [];
 // mute list; solo's mutes are worked out on top of these.
 const layerMuted = new Set();
 const last = {};
-function resume(st) { spec = st.spec; specKind = kind; track = st.track; builtin = st.builtin; render(); builtin ? preview() : commit(); }
+function resume(st) { spec = st.spec; specKind = kind; track = st.track; builtin = st.builtin; followPatches(); render(); builtin ? preview() : commit(); }
+// A lead or slot naming a registered patch carries its units too, and the
+// engine refuses them if they differ from the patch's: a patch edited while
+// this sound was put away has moved on, so take its units again.
+function followPatches() {
+  if (!patchUnits || kind === "shot" || kind === "patch") return;
+  for (const p of patchesOf(spec, kind)) {
+    const n = kind === "lead" ? spec.Patch : p?.Name;
+    if (p && n && registered.patch.has(n) && patchUnits[n]) p.Units = JSON.parse(patchUnits[n]);
+  }
+}
 let builtin = false;  // spec is a built-in, unedited: shown and played, not registered
 let specKind = "";  // the kind spec was opened as: a read-back carries ↺ snapshots only within a sound
 // the library rows and slots folded away, by key (foldable)
@@ -691,7 +701,6 @@ function freeName(n) {
 
 // ---- the editor ----
 function render() {
-  syncAud();
   $("name").value = spec.Name;
   $("regkind").textContent = kind;
   $("gatebox").hidden = kind === "palette" || kind === "patch";  // a patch's gate is its lead's
@@ -767,10 +776,10 @@ function idleSlots() {
 // editing line, since opening one no longer does.
 function bedToggle() {
   if (kind === "shot" || !spec) return [];
-  const k = bedSlot(), on = inBed[k] === bedName(), what = kind === "patch" ? "patch, as a lead," : kind;
+  const k = bedSlot(), on = onBed(), what = kind === "patch" ? "patch, as a lead," : kind;
   const b = el("span", "chip" + (on ? " on" : ""), on ? "▶ in the bed" : "▶ play in the bed");
   b.title = on ? `the bed plays this ${what} in place of the mood's ${k}; click to go back to the mood's` : `play this ${what} in the bed, in place of the mood's ${k}`;
-  b.onclick = () => { inBed[k] = on ? "" : bedName(); auditionIn = soloIn = null; renderCrumb(); applyBed(); };
+  b.onclick = () => { inBed[k] = on ? "" : claim(); auditionIn = soloIn = null; renderCrumb(); applyBed(); };
   return [" ", b];
 }
 function renderCrumb() {
@@ -1079,13 +1088,18 @@ const AUD = "studio-patch";
 let audFor = "";
 const bedSlot = () => kind === "patch" ? "lead" : kind;
 const bedName = () => kind === "patch" ? AUD : spec.Name;
+// onBed: the open sound is what the bed plays (for a patch, AUD playing it);
+// claim registers AUD for the open patch as it goes into the bed, so opening
+// another patch leaves the bed alone.
+const onBed = () => kind === "patch" ? inBed.lead === AUD && audFor === spec.Name : inBed[kind] === spec.Name;
+const claim = () => { syncAud(); return bedName(); };
 function syncAud() {
   if (kind !== "patch" || !spec) return;
   const err = U().register("lead", JSON.stringify({ Name: AUD, Gate: 1, Patch: spec.Name }));
   if (err) return say(err, true);
   audFor = spec.Name;
 }
-function lend(k) { const t = { k, n: bedName(), prev: inBed[k] }; inBed[k] = bedName(); return t; }
+function lend(k) { const n = claim(); const t = { k, n, prev: inBed[k] }; inBed[k] = n; return t; }
 function giveBack(t) { if (t && inBed[t.k] === t.n) inBed[t.k] = t.prev; }
 // What the bed plays in place of the mood's own palette and lead: only what
 // was put there, with the toggle on the editing line or by auditioning it.
@@ -1094,8 +1108,8 @@ const inBed = { palette: "", lead: "" };
 // An audition of an open palette or lead plays it through the bed, so it goes
 // in for the audition, and comes out on stop if it went in for that.
 function hearOpen() {
-  if (kind === "shot" || inBed[bedSlot()] === bedName()) return;
-  if (!auditionIn) auditionIn = lend(bedSlot()); else inBed[bedSlot()] = bedName();
+  if (kind === "shot" || onBed()) return;
+  if (!auditionIn) auditionIn = lend(bedSlot()); else inBed[bedSlot()] = claim();
   renderCrumb();
 }
 function audible() {
@@ -1126,11 +1140,13 @@ function fire(d) {
 // Register what is on screen, then retune the bed to it. Every edit runs this.
 function commit(refire) {
   showKeyTake();
+  let audMoves = false;
   if (builtin) {  // the first edit of a built-in: it becomes a copy
     builtin = false;
     const was = spec.Name;
     if (JSON.parse(U().names(kind)).includes(spec.Name) && !registered[kind].has(spec.Name)) spec.Name = freeName(spec.Name);
-    if (kind !== "shot" && kind !== "patch" && inBed[kind] === was) inBed[kind] = spec.Name;  // the copy plays where the built-in did (a patch's AUD follows it in syncAud)
+    if (kind !== "shot" && kind !== "patch" && inBed[kind] === was) inBed[kind] = spec.Name;  // the copy plays where the built-in did
+    audMoves = kind === "patch" && inBed.lead === AUD && audFor === was;  // and AUD moves to the copy, once it is registered
     for (const t of [auditionIn, soloIn]) if (t && t.k === kind && t.n === was) t.n = spec.Name;
     $("name").value = spec.Name;
     if (kind === "palette") $("trackof").textContent = spec.Name.toUpperCase();
@@ -1151,7 +1167,7 @@ function commit(refire) {
   const fresh = !registered[kind].has(spec.Name);
   registered[kind].add(spec.Name);
   if (fresh) buildNames();  // a new copy joins the list, lit
-  if (kind === "patch") { syncAud(); readPatchUnits(); }  // palettes and leads naming it were retuned with it
+  if (kind === "patch") { readPatchUnits(); if (audMoves) { syncAud(); renderCrumb(); } }  // palettes and leads naming it (AUD too) were retuned with it
   say(`${kind} ${spec.Name} registered`);
   applyBed();
   if (refire && kind === "shot" && loopDeg < 0) fire(lastDeg);  // auto-audition: hear each edit (a loop already repeats it)
@@ -1683,7 +1699,7 @@ const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null;
 foldable($("trackbox"), "slots", $("trackbox").querySelector(".lab"));
 // solo hears the open sound alone, so it lends it to the bed; solo going off,
 // by any path, gives it back (bedChips)
-$("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && inBed[bedSlot()] !== bedName() && !soloIn) { soloIn = lend(bedSlot()); renderCrumb(); } } bedChips(); };
+$("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && !onBed() && !soloIn) { soloIn = lend(bedSlot()); renderCrumb(); } } bedChips(); };
 // No bed: every layer muted. The engine keeps running, so a shot's degree is
 // still read in the mood's scale; shots sit above the mute.
 $("silent").onclick = () => { bedOn = !bedOn; if (!bedOn) solo = false; bedChips(); };

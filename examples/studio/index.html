@@ -20,20 +20,24 @@
                            display: grid; place-items: center; font-weight: 600; }
   header.top > .brand { flex: 0 1 250px; }
   header.top > .open { flex: 1 1 360px; min-width: 0; }
-  header.top > #trackbox { flex: 1 1 260px; min-width: 0; }
+  /* the slots: a row of their own under the library, always there so opening a
+     palette doesn't reflow the header; dimmed while no palette is open */
+  header.top > #trackbox { flex: 1 1 100%; min-width: 0; margin-top: 10px; }
+  #trackbox.idle { opacity: .4; }
+  #trackbox.idle:hover { opacity: .7; }
   header.top > .stat { flex: 0 1 220px; }
-  /* full width: fixed columns, so a palette's slot picker doesn't push status onto a second line;
-     without it, the library takes its column too */
+  /* full width: fixed columns, the slots in a row under the library and status */
   @media (min-width: 1180px) {
     header.top { display: grid; grid-template-columns: 200px minmax(0, 1.4fr) minmax(0, 1fr) 190px; gap: 0 24px; }
-    header.top > .brand { grid-column: 1; } header.top > .open { grid-column: 2; }
-    header.top > #trackbox { grid-column: 3; } header.top > .stat { grid-column: 4; }
-    header.top:has(#trackbox[hidden]) > .open { grid-column: 2 / 4; } }
+    header.top > .brand { grid-column: 1; } header.top > .open { grid-column: 2 / 4; }
+    header.top > #trackbox { grid-column: 2 / -1; grid-row: 2; } header.top > .stat { grid-column: 4; grid-row: 1; } }
   /* the library: a row per kind, its label in a fixed column so the chips line up */
   .librow { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 6px; }
   .liblab { color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
   /* what the bed plays, a line above what the editor has open */
-  #nowplaying { margin-bottom: 4px; }
+  /* the bed's line and the editor's: a rule and a label each keep them apart */
+  #nowplaying { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line, #2a2a2a); }
+  .crumb .linelab { display: inline-block; width: 72px; color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
   #nowplaying .chip { font-size: 12px; padding: 1px 8px; margin: 0 6px 0 4px; display: inline-block; }
   header.top .lab:first-child { margin-top: 0; }
   main.loading { opacity: .45; pointer-events: none; }
@@ -288,7 +292,7 @@
   <p class="hint" id="openhelp" hidden>Every palette, lead and shot. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
   <div id="names"></div>
   </div>
-  <div id="trackbox" hidden>
+  <div id="trackbox" class="idle">
     <div class="lab">SLOTS OF <span id="trackof"></span> <span class="help" role="button" tabindex="0" title="what the slots are" onclick="trackhelp.hidden = !trackhelp.hidden">[?]</span></div>
     <p class="hint" id="trackhelp" hidden>A palette's slots: the bed layers (drone to pulse), the bass a theme plays, and the drum lanes (kick, clap, shaker, dashed). Each holds one patch, shown after the arrow: a built-in patch by name (<code>bass → pluck</code>), or units of its own (<code>→ units</code>), which override the built-in. A slot never holds a lead; to use a lead's sound in one, paste the lead's <code>:patch</code> units.</p>
     <div class="bar" id="tracks"></div>
@@ -376,7 +380,7 @@
     <h3>HEARING IT</h3>
     <ul>
       <li>Every edit <b>registers</b> the sound. If the engine refuses it, the status says why and outlines the unit; the last good version keeps playing.</li>
-      <li>A lead or palette you edit replaces the bed's own, so you hear it in the music. <b>solo</b> mutes the rest.</li>
+      <li>Opening a sound only puts it in the editor. To hear a lead or palette in the music, click <b>▶ play in the bed</b> on the editing line: it plays in place of the mood's own until you click it again, or <b>back to</b> on the playing line. The pads, ♫ and <b>solo</b> put it in the bed while they play. <b>solo</b> mutes the rest.</li>
       <li><b>mute</b> (on at first) silences the bed (music gain 0) for a shot on its own: the room and delay still ring, and the mood still sets the key its degrees land in. Click it off to hear the music; leads and palettes need it off.</li>
       <li>Change <b>mood, level, tension, seed</b> to hear it in other keys, tempos and densities. The meters show each layer (not shots).</li>
       <li>Clicking a name loads it into the editor. A built-in plays as it is; your first edit makes it your own copy (<code>name-2</code>), since built-in names can't be replaced. <b>Shift-click</b> makes a copy straight away. Sounds you registered are in <i>italic</i>.</li>
@@ -406,7 +410,7 @@
     <span class="chip" id="kitdef" title="leave this lane to the default kit">default kit</span>
   </div>
 
-  <p class="crumb" id="nowplaying" title="what the bed plays: the mood's palette and the lead its seed picks, or the palette or lead open in the editor; click one to open it"></p>
+  <p class="crumb" id="nowplaying" title="what the bed plays: the mood's palette and the lead its seed picks, or one you put in the bed; click a name to open it in the editor"></p>
   <p class="crumb" id="crumb"></p>
   <div class="unitstop">
   <div class="unitshead">
@@ -628,7 +632,7 @@ function render() {
     : "gate rows: how long each note of the lead is held, in sequencer rows";
   // A palette is a patch per bed layer and drum lane; the sidebar picks which
   // one the editor shows, as a second step under the palette list.
-  $("tracks").replaceChildren(); $("trackbox").hidden = kind !== "palette";
+  $("tracks").replaceChildren(); $("trackbox").classList.toggle("idle", kind !== "palette");
   $("trackof").textContent = kind === "palette" ? spec.Name.toUpperCase() : "";
   $("kitbox").hidden = !(kind === "palette" && LANES.includes(track));
   if (kind === "palette") {
@@ -641,7 +645,7 @@ function render() {
       const d = patch();
       $("kitnote").value = d.Note; $("kitdef").classList.toggle("on", !!d.Default);
     }
-  }
+  } else idleSlots();
   renderCrumb();
   renderUnits();
   renderAudition();
@@ -667,9 +671,39 @@ function holds(t) {
 // overrides and go back to it.
 let slotsAsOpened = null;
 const slotOf = (s, t) => { const li = LANES.indexOf(t); return li >= 0 ? s.Kit?.[li] : s[cap(t)]; };
+// With no palette open, the slots of the one the bed plays, dimmed: the row
+// keeps its place, so opening a palette doesn't reflow the page, and a slot
+// opens that palette at that slot.
+function idleSlots() {
+  const m = JSON.parse(U().get("mood", $("mood").value) || "null");
+  const name = inBed.palette || m?.Palette || "";
+  const ps = name && JSON.parse(U().get("palette", name) || "null");
+  $("trackof").textContent = name ? `${name.toUpperCase()} (the bed's; click one to open it)` : "";
+  for (const t of [...TRACKS, ...LANES]) {
+    const p = ps && slotOf(ps, t);
+    const holds = !p ? "none" : LANES.includes(t) && p.Default ? "default" : p.Name || (p.Units?.length ? "units" : t === "bass" ? "string bass" : "none");
+    const c = el("span", "chip" + (LANES.includes(t) ? " lane" : ""), `${t} → ${holds}`);
+    if (ps) c.onclick = () => { pick("palette", name, false); track = t; render(); };
+    $("tracks").append(c);
+  }
+}
+// The toggle that puts the open palette or lead in the bed, at the end of the
+// editing line, since opening one no longer does.
+function bedToggle() {
+  if (kind === "shot" || !spec) return [];
+  const on = inBed[kind] === spec.Name;
+  const b = el("span", "chip" + (on ? " on" : ""), on ? "▶ in the bed" : "▶ play in the bed");
+  b.title = on ? `the bed plays this ${kind} in place of the mood's; click to go back to the mood's` : `play this ${kind} in the bed, in place of the mood's`;
+  b.onclick = () => { inBed[kind] = on ? "" : spec.Name; auditionIn = false; renderCrumb(); applyBed(); };
+  return [" ", b];
+}
 function renderCrumb() {
   const c = $("crumb");
-  c.replaceChildren("editing ", el("b", null, kindLabel(kind)), " ", el("b", null, spec.Name));
+  renderCrumbText(c);
+  c.append(...bedToggle());
+}
+function renderCrumbText(c) {
+  c.replaceChildren(el("span", "linelab", "editing"), el("b", null, kindLabel(kind)), " ", el("b", null, spec.Name));
   if (kind !== "palette") {
     if (builtin) c.append(" (built-in: your first edit makes a copy)");
     return;
@@ -827,7 +861,7 @@ function renderAudition() {
   $("audhint").innerHTML = shot
     ? "keys <kbd>1</kbd>–<kbd>8</kbd> fire the shot on that degree of the bed's scale; every edit refires it. Paste takes in TAKE EDN and each gets a row like this one, plus <kbd>t</kbd>: the take as pasted. The keyboard plays the row marked · keys; a click selects a row"
     : kind === "lead"
-      ? "keys <kbd>1</kbd>–<kbd>8</kbd> play this lead on that degree (it plays solo); ♫ plays the title theme with it. The bed also plays it in the generator's place"
+      ? "keys <kbd>1</kbd>–<kbd>8</kbd> play this lead on that degree (it plays solo); ♫ plays the title theme with it. ▶ play in the bed keeps it in the music"
       : (track === "bass" ? "keys <kbd>1</kbd>–<kbd>8</kbd> play a theme's bass note through this palette's bass, under the bed;"
         : "keys <kbd>1</kbd>–<kbd>8</kbd> play a lead note over this palette;") + " ♫ plays the title theme through it. <b>solo</b> hears the track being edited alone";
 }
@@ -925,13 +959,25 @@ document.addEventListener("focusin", (e) => { if (e.target.type === "number") e.
 // What audition switched on by itself, so its stop can switch it back off:
 // the bed the user started, or unmuted, is theirs and plays on. play, space
 // and the bed chips clear these, since then the user has chosen.
-let auditionPlaying = false, auditionBed = false;
+let auditionPlaying = false, auditionBed = false, auditionIn = false;
+// What the bed plays in place of the mood's own palette and lead: only what
+// was put there, with the toggle on the editing line or by auditioning it.
+// Opening a sound edits it and leaves the bed alone.
+const inBed = { palette: "", lead: "" };
+// An audition of an open palette or lead plays it through the bed, so it goes
+// in for the audition, and comes out on stop if it went in for that.
+function hearOpen() {
+  if (kind === "shot" || inBed[kind] === spec.Name) return;
+  inBed[kind] = spec.Name; auditionIn = true; renderCrumb();
+}
 function audible() {
   if (!playing) { setPlaying(true); auditionPlaying = true; }
+  hearOpen();
   if (!bedOn || (kind === "palette" && solo)) { const was = !bedOn; bedOn = true; solo = kind === "lead"; bedChips(); auditionBed = was; }
 }
 function stopAudition() {
   stopLoop();
+  if (auditionIn) { auditionIn = false; if (kind !== "shot" && inBed[kind] === spec.Name) inBed[kind] = ""; renderCrumb(); applyBed(); }
   if (auditionBed) { bedOn = false; solo = false; bedChips(); }
   if (auditionPlaying) setPlaying(false);
 }
@@ -954,7 +1000,9 @@ function commit(refire) {
   showKeyTake();
   if (builtin) {  // the first edit of a built-in: it becomes a copy
     builtin = false;
+    const was = spec.Name;
     if (JSON.parse(U().names(kind)).includes(spec.Name) && !registered[kind].has(spec.Name)) spec.Name = freeName(spec.Name);
+    if (kind !== "shot" && inBed[kind] === was) inBed[kind] = spec.Name;  // the copy plays where the built-in did
     $("name").value = spec.Name;
     if (kind === "palette") $("trackof").textContent = spec.Name.toUpperCase();
   }
@@ -1000,12 +1048,13 @@ function applyBed() {
   // mute is music gain 0, not a layer mute: the bed goes silent but its delay and
   // room still carry the shots, as a game with its music off hears them
   const muted = mutedNow = LAYERS.filter((l) => layerMuted.has(l) || (solo && kind !== "shot" && l !== layer));
-  // The bed is a mood derived, with what is being edited laid over it: the
-  // map a game hands undertone/set-parameters.
+  // The bed is a mood derived, with what was put in the bed laid over it:
+  // the map a game hands undertone/set-parameters.
   const d = U().deriveSpec($("mood").value, seedText, +$("level").value, +$("tension").value);
+  const known = (k, n) => n && (registered[k].has(n) || JSON.parse(U().names(k)).includes(n));
   const over = {
-    ...(kind === "palette" && (builtin || registered.palette.has(spec.Name)) ? { palette: spec.Name } : {}),
-    ...(kind === "lead" && (builtin || registered.lead.has(spec.Name)) ? { lead: spec.Name } : {}), mute: muted };
+    ...(known("palette", inBed.palette) ? { palette: inBed.palette } : {}),
+    ...(known("lead", inBed.lead) ? { lead: inBed.lead } : {}), mute: muted };
   const err = d.error || U().setParameters({ ...d.value, ...over }, "now").error;
   U().musicGain(bedOn ? 1 : 0);
   if (err) say(err, true);
@@ -1013,8 +1062,8 @@ function applyBed() {
   padNotes();
 }
 // What the bed plays: the mood's palette and the lead its seed picks, unless
-// the editor has a palette or lead open, which plays in their place. Each is
-// a chip that opens it, so the sound you hear is one click from the editor.
+// one was put in the bed in its place. Each is a chip that opens it, so the
+// sound you hear is one click from the editor.
 function renderNowPlaying(v, over) {
   const mood = $("mood").value, m = JSON.parse(U().get("mood", mood) || "null");
   const moodPal = m?.Palette || "", moodLead = v.lead || "", leads = [...new Set(m?.Leads || [])];  // a lead listed twice is weighted, not two leads
@@ -1025,15 +1074,20 @@ function renderNowPlaying(v, over) {
   };
   const part = (k, playing, moodOwn, note) => {
     const out = [` ${k}`, playing ? chip(k, playing) : " none "];
-    if (playing !== moodOwn) out.push(`(open here; ${mood} has ${moodOwn || "none"})`);
-    else if (note) out.push(note);
+    if (playing !== moodOwn) {
+      out.push(`in place of ${mood}'s ${moodOwn || "none"}`);
+      const b = el("button", null, `back to ${moodOwn || "none"}`);
+      b.onclick = () => { inBed[k] = ""; auditionIn = false; renderCrumb(); applyBed(); };
+      out.push(b);
+    } else if (note) out.push(note);
     return out;
   };
   const pickNote = leads.length > 1 ? `(seed ${seedText}'s pick of ${leads.join(", ")})` : "";
   $("nowplaying").replaceChildren(
-    "playing", el("b", null, ` ${mood}`), ":",
+    el("span", "linelab", "playing"), "mood ", el("b", null, mood), " ·",
     ...part("palette", over.palette || moodPal, moodPal), " ·",
     ...part("lead", over.lead || moodLead, moodLead, pickNote));
+  if (kind !== "palette") { $("tracks").replaceChildren(); idleSlots(); }  // they follow the bed
 }
 
 const quietCue = () => $("mood").classList.toggle("quiet", playing && !bedOn);
@@ -1488,7 +1542,7 @@ $("play").onclick = () => { setPlaying(!playing); if (playing) applyBed(); };
 // solo and none contradict each other (only this layer vs no bed at all), so
 // at most one is on: turning one on turns the other off.
 const bedChips = () => { auditionBed = false; keepOn(); $("solo").classList.toggle("on", solo); $("silent").classList.toggle("on", !bedOn); quietCue(); applyBed(); };
-$("solo").onclick = () => { solo = !solo; if (solo) bedOn = true; bedChips(); };
+$("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && !inBed[kind]) { inBed[kind] = spec.Name; renderCrumb(); } } bedChips(); };
 // No bed: every layer muted. The engine keeps running, so a shot's degree is
 // still read in the mood's scale; shots sit above the mute.
 $("silent").onclick = () => { bedOn = !bedOn; if (!bedOn) solo = false; bedChips(); };
@@ -1818,7 +1872,8 @@ function playLinked(again = false) {
     if (btn.classList.contains("loop")) return btn.classList.add("forever");
     stopLoop(); btn.classList.add("loop");
     if (!playing) { setPlaying(true); auditionPlaying = true; }
-    if (!bedOn) { bedOn = true; bedChips(); auditionBed = true; }
+    hearOpen();
+    if (!bedOn) { bedOn = true; bedChips(); auditionBed = true; } else applyBed();
   }
   const err = U().playTheme(themeNow()); if (err) { stopLoop(); return say(err, true); }
   const then = themeThen;  // of the theme now playing: the box may change under it

@@ -117,3 +117,35 @@ func TestRegisterPatchRefuses(t *testing.T) {
 		t.Error("a lead naming no patch was registered")
 	}
 }
+
+// A palette that already gave a name to units of its own, before a patch of
+// that name was registered: the same units make it follow the patch, other
+// units refuse the patch, so its read-back still registers either way.
+func TestRegisterPatchOverALocalName(t *testing.T) {
+	same, other := felt(t, 0.35), felt(t, 0.15)
+	same.Name, other.Name = "rp-local", "rp-local"
+	if err := RegisterPalette(PaletteSpec{Name: "rp-local-pal", Base: "dungeon", Pad: same}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterPatch(other); err == nil || !strings.Contains(err.Error(), "rp-local-pal") {
+		t.Errorf("a patch over a palette's own units of that name: %v", err)
+	}
+	if _, ok := PatchSpecByName("rp-local"); ok {
+		t.Fatal("the refused patch was registered")
+	}
+	if err := RegisterPatch(same); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterPatch(func() PatchSpec { p := felt(t, 0.55); p.Name = "rp-local"; return p }()); err != nil {
+		t.Fatal(err)
+	}
+	want, _ := lookupPatch("rp-local")
+	pl, _ := lookupPalette("rp-local-pal")
+	if !samePatch(pl.Pad, want) {
+		t.Error("the palette with the same units does not follow the patch")
+	}
+	ps, _ := PaletteSpecByName("rp-local-pal")
+	if err := RegisterPalette(ps); err != nil {
+		t.Errorf("its read-back no longer registers: %v", err)
+	}
+}

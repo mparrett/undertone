@@ -169,16 +169,20 @@ func RegisterPalette(s PaletteSpec) error {
 	}
 }
 
+// slots lists the spec's track and kit-lane patches.
+func (s *PaletteSpec) slots() []*PatchSpec {
+	out := s.tracks()
+	for i := range s.Kit {
+		out = append(out, &s.Kit[i].PatchSpec)
+	}
+	return out
+}
+
 // names reports whether the palette plays the patch by its name, so that
 // registering the patch again reaches it.
 func (s PaletteSpec) names(patch string) bool {
-	for _, ps := range s.tracks() {
+	for _, ps := range s.slots() {
 		if ps.Name == patch && len(ps.Units) == 0 {
-			return true
-		}
-	}
-	for _, d := range s.Kit {
-		if d.Name == patch && len(d.Units) == 0 {
 			return true
 		}
 	}
@@ -324,13 +328,41 @@ func RegisterPatch(s PatchSpec) error {
 	if err != nil {
 		return fmt.Errorf("patch %q: %w", s.Name, err)
 	}
-	patchMu.Lock()
-	patchReg[s.Name] = p
-	patchMu.Unlock()
-	patchGen.Add(1)
 
 	regMu.Lock()
 	defer regMu.Unlock()
+	// A palette registered before the patch may already use its name for
+	// units of its own. The same units make it a palette that names the
+	// patch; others would leave it holding a name that means something else,
+	// whose read-back no longer registers, so the patch is refused.
+	for n, r := range paletteReg {
+		for _, ps := range r.ref.slots() {
+			if ps.Name != s.Name || len(ps.Units) == 0 {
+				continue
+			}
+			if own, err := buildPatch(ps.Units, musicBounds); err != nil || !reflect.DeepEqual(own, p) {
+				return fmt.Errorf("patch %q: palette %q already gives that name to units of its own; rename one of them", s.Name, n)
+			}
+		}
+	}
+	for n, r := range paletteReg {
+		follows := false
+		for _, ps := range r.ref.slots() {
+			if ps.Name == s.Name && len(ps.Units) != 0 {
+				ps.Units, follows = nil, true
+			}
+		}
+		if follows {
+			paletteReg[n] = r // r is a copy; its ref now names the patch
+		}
+	}
+	// the generation moves before the patch can be seen, so a palette or lead
+	// built from the old one meanwhile is built again (RegisterPalette)
+	patchMu.Lock()
+	patchGen.Add(1)
+	patchReg[s.Name] = p
+	patchMu.Unlock()
+
 	var errs []error
 	for n, r := range paletteReg {
 		if !r.ref.names(s.Name) {

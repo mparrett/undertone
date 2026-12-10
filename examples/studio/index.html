@@ -6,7 +6,14 @@
 <title>Undertone Studio</title>
 <style>
   :root { --bg: #0d0d10; --panel: #15151a; --line: #26262e; --fg: #d6d1c2; --mut: #8a8576; --err: #c96a5f;
-          --src: #e0b84f; --mod: #b48ad6; --fx: #5fa8c9; --out: #9cc46a; --amber: #f0962e; }
+          --src: #e0b84f; --mod: #b48ad6; --fx: #5fa8c9; --out: #9cc46a; --amber: #f0962e;
+          /* a colour per kind of sound, after the grid editor's lanes: palettes the bed's, leads the lead's */
+          --k-palette: #a08fd0; --k-lead: #e0b84f; --k-shot: #ec5a9d; --k-patch: #58c4b3; }
+  /* a head takes its kind's colour, as a lane's name does in the grid editor */
+  [data-k=palette] { --k: var(--k-palette); } [data-k=lead] { --k: var(--k-lead); }
+  [data-k=shot] { --k: var(--k-shot); } [data-k=patch] { --k: var(--k-patch); }
+  .librow .liblab, #trackbox > .lab, #patchlab, #crumbkind, #ednlab, #audlab { color: var(--k, var(--mut)); }
+  .librow .chip.on { border-color: var(--k); background: color-mix(in srgb, var(--k) 18%, var(--panel)); }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 14px/1.45 ui-monospace, Menlo, monospace; }
@@ -118,14 +125,13 @@
   /* registered this session: dashed and in the control colour, so it can't be read as selected (solid gold) */
   .chip.reg { font-style: italic; border-style: dashed; border-color: color-mix(in srgb, var(--mod) 70%, var(--line)); }
   #scope.thin { height: 34px; }  /* full, it is the bed card's height */
-  /* the tab sits on the scope's top edge and fade under it; the bed card lines up with the scope itself */
+  /* the bed card on top, the scope that draws it under it, full width; the tab sits on the scope's top edge, fade under it */
   .scoperow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 10px; align-items: start;
-              grid-template-areas: "tab" "scope" "fade" "bed"; }
+              grid-template-areas: "bed" "tab" "scope" "fade"; }
+  .scoperow > #bed { margin-bottom: 10px; }
   .scoperow > .scopetab { grid-area: tab; margin: 0 0 -1px; }
   .scopetab .lab { margin: 0 auto 4px 0; } .scoperow > #scope { grid-area: scope; }
   .scoperow > .scopefade { grid-area: fade; margin: 4px 0 8px; } .scoperow > #bed { grid-area: bed; }
-  /* side by side only where the scope keeps most of the width; narrower, the same stacking point as audition and EDN */
-  @media (min-width: 900px) { .scoperow { grid-template-columns: minmax(0, 1fr) minmax(0, 560px); grid-template-areas: "tab ." "scope bed" "fade ."; } }
   #bed { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; height: 122px;
          display: grid; grid-template-columns: minmax(0, 300px) minmax(150px, 1fr); column-gap: 14px; align-content: start; }
   #bed > .bar, #bed > label.sl { grid-column: 1; }
@@ -141,7 +147,6 @@
   #bed #meters { flex: 1; height: auto; gap: 3px; }
   #bed #meterlbl { gap: 3px; }
   /* thin: one row, the sliders as number boxes and the meters as a mini strip; the scope takes what is left */
-  @media (min-width: 900px) { .scoperow.thin { grid-template-columns: minmax(0, 1fr) auto; } }
   .scoperow.thin #bed { height: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 3px 6px; }
   .scoperow.thin #bed .bar { margin: 0; }
   .scoperow.thin #bed #mood { flex: 0 1 auto; width: 7em; }
@@ -310,7 +315,7 @@
   <p class="hint" id="openhelp" hidden>Every palette, lead and shot, and the built-in patches that palettes' slots and leads are built from (a click puts one in the open slot, or under the open lead). ▶ = what the bed plays now; outlined = open in the editor. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
   <div id="names"></div>
   </div>
-  <div id="trackbox" class="idle">
+  <div id="trackbox" class="idle" data-k="palette">
     <div class="lab">SLOTS OF <span id="trackof"></span> <span class="help" role="button" tabindex="0" title="what the slots are" onclick="trackhelp.hidden = !trackhelp.hidden">[?]</span></div>
     <p class="hint" id="trackhelp" hidden>A palette's slots: the bed layers (drone to pulse), the bass a theme plays, and the drum lanes (kick, clap, shaker, dashed). Each holds one patch, shown after the arrow: a built-in patch by name (<code>bass → pluck</code>), or units of its own (<code>→ units</code>), which override the built-in. A slot never holds a lead; to use a lead's sound in one, paste the lead's <code>:patch</code> units.</p>
     <div class="bar" id="tracks"></div>
@@ -324,7 +329,7 @@
 </header>
 
 <section>
-  <!-- the bed's controls sit beside the scope that draws it, its meters at the end -->
+  <!-- the bed's controls, its meters at the end, over the scope that draws it -->
   <div class="scoperow" id="scoperow">
   <div class="edgebar top scopetab"><span class="lab">SCOPE</span><button id="thinscope" class="edge"></button></div>
   <canvas id="scope" title="each layer's notes and level, swept left to right; marks fade over a few seconds. Click for the thin strip."></canvas>
@@ -433,7 +438,7 @@
     <input type="text" id="name" spellcheck="false" title="the open sound's name, the one a game triggers or names it by; a new name asks before it makes a new sound"><span id="crumb"></span></p>
   <div class="unitstop">
   <div class="unitshead">
-  <div class="lab" id="patchlab" title="the patch the units below make: one sound, a stack of units read top to bottom">PATCH</div>
+  <div class="lab" id="patchlab" data-k="patch" title="the patch the units below make: one sound, a stack of units read top to bottom">PATCH</div>
   <div class="head">
     <label id="gatebox" title="how long the note is held before the envelopes release"><span id="gatelbl">gate</span>
       <input type="range" id="gaterange" min="0" max="1000"> <input type="number" id="gate"></label>
@@ -701,6 +706,7 @@ function freeName(n) {
 
 // ---- the editor ----
 function render() {
+  for (const id of ["crumbline", "ednlab", "audlab"]) $(id).dataset.k = kind;  // the open kind's colour
   $("name").value = spec.Name;
   $("regkind").textContent = kind;
   $("gatebox").hidden = kind === "palette" || kind === "patch";  // a patch's gate is its lead's
@@ -1233,7 +1239,7 @@ function renderNowPlaying(v, over) {
   };
   const pickNote = leads.length > 1 ? `(seed ${seedText}'s pick of ${leads.join(", ")})` : "";
   $("nowplaying").replaceChildren(
-    el("span", "linelab", "playing"), "mood ", el("b", null, mood), " ·",
+    el("span", "linelab", "playing"),
     ...part("palette", over.palette || moodPal, moodPal), " ·",
     ...part("lead", over.lead || moodLead, moodLead, pickNote));
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;

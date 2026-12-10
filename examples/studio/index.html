@@ -21,12 +21,16 @@
   main > * { min-width: 0; }  /* a wide child scrolls inside its column instead of widening the page */
   @media (min-width: 900px) { body { padding: 28px; } }
   /* the header strip: what the sidebar held, side by side; it wraps to a column on a phone */
-  header.top { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-start; position: relative; padding-right: 40px; }
+  header.top { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-start; position: relative; }
   /* the guide's [?] in the page's top right corner, out of the columns' way */
   header.top > #guidechip { position: absolute; top: -4px; right: 0; width: 28px; height: 28px; padding: 0; border-radius: 50%;
                            display: grid; place-items: center; font-weight: 600; }
   header.top > .brand { flex: 0 1 250px; }
   header.top > .open { flex: 1 1 360px; min-width: 0; }
+  /* the guide's ? sits at the top right: room for it only where the library
+     shares the title's row (250 + 28 + 360 and the page's padding); on a
+     phone the library wraps under the title and takes the full width */
+  @media (min-width: 660px) { header.top > .open { padding-right: 40px; } }
   /* the slots: a row of their own under the library, always there so opening a
      palette doesn't reflow the header; dimmed while no palette is open */
   header.top > #trackbox { flex: 1 1 100%; min-width: 0; margin-top: 10px; }

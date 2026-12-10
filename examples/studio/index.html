@@ -36,8 +36,8 @@
     /* a long message scrolls in place rather than growing the header */
     header.top > .stat #status { max-height: 7.6em; overflow-y: auto; } }
   /* the library: a row per kind, its label in a fixed column so the chips line up */
-  .librow { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 6px; }
-  .liblab { color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
+  .librow { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 6px; }
+  .liblab { white-space: nowrap; color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
   /* what the bed plays, a line above what the editor has open */
   /* the bed's line and the editor's: a rule and a label each keep them apart */
   #nowplaying { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line, #2a2a2a); }
@@ -60,7 +60,7 @@
   /* the units' size toggle sits on their top edge instead */
   /* the units' tab row: the tab sits on the first unit's top edge */
   .edgebar.top { margin: 12px 0 -1px; flex-wrap: wrap; align-items: flex-end; row-gap: 8px; }
-  /* UNITS and its name and gate on the left, AUDITION in the space to their right, so the pads sit by the
+  /* PATCH and its gate on the left, AUDITION in the space to their right, so the pads sit by the
      sound being edited instead of under the whole list; stacked until the editor column is wide enough */
   .unitstop { display: grid; gap: 0 40px; }
   @media (min-width: 1180px) { .unitstop { grid-template-columns: auto minmax(0, 1fr); align-items: start; } }
@@ -68,6 +68,15 @@
   .unitshead .head { margin-bottom: 8px; }
   /* where the units below belong: kind, sound and, in a palette, the slot */
   .crumb { margin: 0 0 8px; font-size: 13px; color: var(--mut); }
+  /* the open sound's name, in the editing line it heads */
+  #crumbline #name { width: 16ch; margin: 0 2px 0 6px; padding: 1px 6px; font: inherit; color: var(--fg); font-weight: 600; }
+  /* a library row or the slots fold away by their label; folded, the label says how many */
+  .fold { cursor: pointer; user-select: none; }
+  .fold::before { content: "▾ "; font-size: 9px; }
+  .folded .fold::before { content: "▸ "; }
+  .folded .fold::after { content: " " attr(data-n); letter-spacing: 0; }
+  .librow.folded > .bar, #trackbox.folded #tracks, #trackbox.folded #trackhelp { display: none; }
+  #patchlab .of { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--fg); }
   .crumb b { color: var(--fg); font-weight: 600; }
   .crumb button { margin-left: 8px; font-size: 11px; }
   .unitsbar { justify-content: flex-start; } .unitsbar #compact { margin-left: auto; }  /* keys wrap from the left; the tab stays right */
@@ -417,12 +426,12 @@
   </div>
 
   <p class="crumb" id="nowplaying" title="what the bed plays: the mood's palette and the lead its seed picks, or one you put in the bed; click a name to open it in the editor"></p>
-  <p class="crumb" id="crumb"></p>
+  <p class="crumb" id="crumbline"><span class="linelab">editing</span><b id="crumbkind"></b>
+    <input type="text" id="name" spellcheck="false" title="the open sound's name, the one a game triggers or names it by; a new name asks before it makes a new sound"><span id="crumb"></span></p>
   <div class="unitstop">
   <div class="unitshead">
-  <div class="lab">UNITS</div>
+  <div class="lab" id="patchlab" title="the patch the units below make: one sound, a stack of units read top to bottom">PATCH</div>
   <div class="head">
-    <label title="the name a game triggers it by; a new name asks before it makes a new sound"><span id="namelbl">name</span> <input type="text" id="name" spellcheck="false"></label>
     <label id="gatebox" title="how long the note is held before the envelopes release"><span id="gatelbl">gate</span>
       <input type="range" id="gaterange" min="0" max="1000"> <input type="number" id="gate"></label>
   </div>
@@ -534,6 +543,8 @@ const last = {};
 function resume(st) { spec = st.spec; specKind = kind; track = st.track; builtin = st.builtin; render(); builtin ? preview() : commit(); }
 let builtin = false;  // spec is a built-in, unedited: shown and played, not registered
 let specKind = "";  // the kind spec was opened as: a read-back carries ↺ snapshots only within a sound
+// the library rows and slots folded away, by key (foldable)
+const folded = (() => { try { return new Set(JSON.parse(localStorage.getItem("undertone-studio-folded") || "[]")); } catch { return new Set(); } })();
 let kind = "shot", spec = null, track = "drone", playing = false, solo = false, bedOn = false;  // the bed starts silent: shots are most of the work
 const registered = { shot: new Set(), lead: new Set(), palette: new Set() };
 // Names renamed away. The engine can't unregister a name, so a renamed sound
@@ -574,7 +585,9 @@ function buildNames() {
   for (const [k, label] of LIBRARY) {
     const row = el("div", "librow"), bar = el("div", "bar");
     row.dataset.k = k;
-    row.append(el("span", "liblab", label), bar);
+    const lab = el("span", "liblab", label);
+    row.append(lab, bar);
+    foldable(row, `lib:${k}`, lab);
     for (const n of JSON.parse(U().names(k))) {
       if (retired[k].has(n)) continue;
       const c = el("span", "chip" + (registered[k].has(n) ? " reg" : ""), n);
@@ -583,9 +596,21 @@ function buildNames() {
       c.onclick = (e) => pick(k, n, e.shiftKey);
       bar.append(c);
     }
+    lab.dataset.n = `(${bar.children.length})`;
     $("names").append(row);
   }
   buildPatches();
+}
+// Rows that fold away by their label, remembered per browser (folded).
+function foldable(box, key, lab) {
+  lab.classList.add("fold");
+  box.classList.toggle("folded", folded.has(key));
+  lab.onclick = (e) => {
+    if (e.target.closest(".help")) return;  // its [?] opens its help
+    folded.has(key) ? folded.delete(key) : folded.add(key);
+    try { localStorage.setItem("undertone-studio-folded", JSON.stringify([...folded])); } catch {}
+    box.classList.toggle("folded", folded.has(key));
+  };
 }
 // The built-in patches: what a palette's slot holds by name, and what a lead
 // is built on. A click puts the patch in the open slot, or gives the open lead
@@ -604,7 +629,10 @@ function buildPatches() {
   const row = el("div", "librow" + (kind === "shot" ? " idle" : "")), bar = el("div", "bar"), used = usedPatch();
   row.dataset.k = "patch";
   row.title = kind === "shot" ? "open a palette or a lead to use a patch" : kind === "lead" ? "click one to build this lead on it" : `click one to put it in slot ${track}`;
-  row.append(el("span", "liblab", "patches"), bar);
+  const lab = el("span", "liblab", "patches");
+  row.append(lab, bar);
+  foldable(row, "lib:patch", lab);
+  lab.dataset.n = `(${Object.keys(patchUnits).length})`;
   for (const n of Object.keys(patchUnits)) {
     const c = el("span", "chip" + (n === used ? " on" : ""), n);
     if (kind !== "shot") c.onclick = () => putPatch(n);
@@ -662,7 +690,6 @@ function render() {
   $("name").value = spec.Name;
   $("regkind").textContent = kind;
   $("gatebox").hidden = kind === "palette";
-  $("namelbl").textContent = `${kind} name`;
   // a shot's sits beside TAKE EDN, and the two boxes take different maps
   $("ednlab").textContent = `${kindLabel(kind).toUpperCase()} EDN`;
   if (kind === "shot") { $("gatelbl").textContent = "gate ms"; $("gate").value = spec.GateMS; $("gate").min = 1; $("gate").max = 10000; }
@@ -748,8 +775,19 @@ function renderCrumb() {
   // the patches row's outline follows the edit
   if (patchUnits) { const u = usedPatch(); for (const x of document.querySelectorAll('#names .librow[data-k="patch"] .chip')) x.classList.toggle("on", x.textContent === u); }
 }
+// The units' heading says whose patch they are: the open slot's in a palette,
+// else the open lead's or shot's, and what it holds.
+function renderPatchLab() {
+  const of = el("span", "of");
+  if (kind === "palette") of.textContent = `${track} of ${spec.Name} → ${holds(track)}`;
+  else if (kind === "lead") { const u = usedPatch(); of.textContent = `lead ${spec.Name}${u ? ` → ${u}` : ""}`; }
+  else of.textContent = `shot ${spec.Name}`;
+  $("patchlab").replaceChildren("PATCH · ", of);
+}
 function renderCrumbText(c) {
-  c.replaceChildren(el("span", "linelab", "editing"), el("b", null, kindLabel(kind)), " ", el("b", null, spec.Name));
+  $("crumbkind").textContent = kindLabel(kind);
+  c.replaceChildren();
+  renderPatchLab();
   if (kind !== "palette") {
     if (kind === "lead") { const u = usedPatch(); c.append(" › ", u ? el("b", null, `patch ${u}`) : "its own units"); }
     if (builtin) c.append(" (built-in: your first edit makes a copy)");
@@ -1226,7 +1264,9 @@ function askName(k, from, to, near, onOk, onCancel) {
   if (canRename) btn(`rename ${from} → ${to}`, () => onOk("rename"));
   btn("cancel", () => onCancel && onCancel());
   if (!canRename && from && !mine) bar.append(el("span", "hint", `${from} is a built-in: it can be copied, not renamed`));
-  if (near.closest(".hl")) near.closest(".hl").after(bar); else (near.closest(".unitstop, .edgebar") || near.closest(".bar, .head")).before(bar);  // by the name field, or under the EDN box
+  if (near.closest(".hl")) near.closest(".hl").after(bar);
+  else if (near.closest("#crumbline")) near.closest("#crumbline").after(bar);  // under the name field's line
+  else (near.closest(".unitstop, .edgebar") || near.closest(".bar, .head")).before(bar);  // by the EDN box
   bar.hidden = false; bar.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
@@ -1602,6 +1642,7 @@ $("play").onclick = () => { setPlaying(!playing); if (playing) applyBed(); };
 // solo and none contradict each other (only this layer vs no bed at all), so
 // at most one is on: turning one on turns the other off.
 const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null; renderCrumb(); } auditionBed = false; keepOn(); $("solo").classList.toggle("on", solo); $("silent").classList.toggle("on", !bedOn); quietCue(); applyBed(); };
+foldable($("trackbox"), "slots", $("trackbox").querySelector(".lab"));
 // solo hears the open sound alone, so it lends it to the bed; solo going off,
 // by any path, gives it back (bedChips)
 $("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && inBed[kind] !== spec.Name && !soloIn) { soloIn = lend(kind); renderCrumb(); } } bedChips(); };

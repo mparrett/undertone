@@ -331,19 +331,19 @@ edge/forge/pulse2 9ebdd3008be21e88
 edge/forge/no-lead de5f2409186ebbdd
 edge/forge/fifth+7 87ef8c869e9729a3
 edge/forge/lift+5 7f8ca22bf5035ce8
-play/village/full 61a75ccb2c20cc34 pcm=8ed55cb22351e33e
-play/village/no-memory 75b2468895dce0d9 pcm=a116bf0957cfd2a2
-play/village/no-phrasing cf8dd7e5b1ca15ad pcm=a696f39f7b86c591
-play/village/bare ed11394b3b0e0834 pcm=73f141bea25c9963
-play/dungeon/low db7058bd7a6f08b9 pcm=ae3646576c1e6921
-play/rust/tense 131e4d8d2524b336 pcm=37709c6da8397dd3
-play/village/muted-pad 95790da59659f1e9 pcm=de1ec10dd4b16771
-play/village/written-lead 103224cdbc8c11c6 pcm=33430d99893386f5
-play/village/written-hand-back 713f1afdeb36a54c pcm=64707bd86a9e5e90
-play/village/dense-written 9337367a11078a43 pcm=45e7761888388e3e
-play/village/sparse-lead 10dee390dbb57a6e pcm=a88a6bc5c5d9a982
-play/village/memory-off-at-once 95790da59659f1e9 pcm=95c212cba37b0589
-play/village/hand-back 188ff1db3a00d6da pcm=ca925273f4d7bd66
-play/village/at-once 3d2bdd50b4a0f6f2 pcm=b40ce211d2076556
-play/village/next-pattern 6a45890a89319703 pcm=5b781913a37711c6
-play/village/glide 0f7627272149506a pcm=6453e49048e21f6e
+play/village/full 11737d16cfd4d7ff pcm=a8acb60d383d236b
+play/village/no-memory 83c0e42054a4dfad pcm=6b5167fa09c8e134
+play/village/no-phrasing cbe1280c1da80ccc pcm=d331a88014125953
+play/village/bare 8f57c9fe879a9757 pcm=854da973e07b3049
+play/dungeon/low d8a64f0871f17416 pcm=87a5e501f495436e
+play/rust/tense 826e2806cc4d7f34 pcm=0a1e0859c96035cf
+play/village/muted-pad b17ff143e40876b1 pcm=1dfcdb44d66b4461
+play/village/written-lead 2bdd72a72293f003 pcm=e9b9981f76194c95
+play/village/written-hand-back f3051ef54e921304 pcm=ea5c66f1ddf767c2
+play/village/dense-written f37b0bb730435f69 pcm=6b4e7b537e18c3d4
+play/village/sparse-lead 2a78ba1191f5d7d4 pcm=b482e771eee699a7
+play/village/memory-off-at-once 02d13f08edc1e39c pcm=7467889173f43be0
+play/village/hand-back 595b1e9f7dc97baa pcm=48ed6151ed4eb6e3
+play/village/at-once 10b3d9e671026e59 pcm=f02c156ec2f3aa6a
+play/village/next-pattern 980eb70587fac54e pcm=845ba55bb5cca17d
+play/village/glide 0f1a301b0e8e01a1 pcm=a06d3e53e3e678a6

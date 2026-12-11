@@ -146,14 +146,18 @@ func rawGenerator(w io.Writer, p Params) {
 func playTrace(w io.Writer, s *Synth, n int, at func(s *Synth, pat, row int)) string {
 	pcm := sha256.New()
 	buf := make([]byte, 4*1024)
-	for s.pat < n {
+	for {
 		if s.rowLeft == 0 {
 			// pats still holds the pattern that finished when the row about
-			// to step is a new pattern's first
+			// to step is a new pattern's first; the last pattern ends here,
+			// its final row read out whole
 			if s.row == 0 && s.pat > 0 {
 				fmt.Fprintf(w, "pat %d\n", s.pat-1)
 				traceRows(w, &s.pats)
 				traceDrums(w, &s.drums)
+				if s.pat == n {
+					break
+				}
 			}
 			if at != nil {
 				at(s, s.pat, s.row)

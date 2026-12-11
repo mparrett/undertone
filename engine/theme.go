@@ -268,15 +268,13 @@ func (s *Synth) endThemeAt() {
 		return
 	}
 	s.themeEnds = false
-	g := s.theme.Grids[s.themeAt]
 	if s.theme.Then == ThenSilence {
 		s.silent = true
 	}
 	s.theme = nil
 	s.finishTheme(s.themeOf)
-	if s.row != 0 && !s.silent {
-		s.resumeBed(g.Generated)
-	}
+	// the generator's bed comes back from this row: step re-sounds what the
+	// grid left out, as it does for any bed layer gained mid-pattern
 }
 
 // bedTracks are the generator's tracks a grid without a bed silences.
@@ -285,8 +283,17 @@ var bedTracks = []int{0, trackFifth, 2, 4}
 // trackLayers is track t's layer, as a set of one.
 func trackLayers(t int) Layers { return Layers(1) << trackLayer[t] }
 
+// bedPlaying is the bed layers the generator plays on this row: all of them
+// with no grid, else those the playing grid leaves to it.
+func (s *Synth) bedPlaying() Layers {
+	if g := s.playingGrid(); g != nil {
+		return g.Generated & BedLayers
+	}
+	return BedLayers
+}
+
 // resumeBed re-sounds, from the row about to step, the generator's bed notes
-// that would still be held there. The drone and fifth trigger only at row 0
+// that would still be held there, for each bed layer not in playing. The drone and fifth trigger only at row 0
 // and the pad at rows 0 and 8, and a grid without a bed blanked those rows,
 // so without this a mid-pattern hand-back leaves them out until the next
 // pattern: a dropout right where the music changes hands.

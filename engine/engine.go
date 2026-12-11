@@ -576,6 +576,9 @@ type Synth struct {
 	// the row stepped last, which the drum countdowns fire within: not
 	// s.row-1 after a theme cuts the pattern short
 	stepRow, stepPat int
+	// bedWas is the bed layers the generator played on the last row stepped,
+	// so a row that gains one mid-pattern can re-sound it (resumeBed)
+	bedWas Layers
 
 	// sweep counts the boundary mailbox being emptied, twice each time, and
 	// swept is the pattern after the last boundary to do so (SetParameters)
@@ -921,6 +924,16 @@ func (s *Synth) step() {
 		s.glide.row(s)
 	}
 	s.motifRow()
+	// A bed layer gained mid-pattern, by SetGrid, a theme's grid or the end
+	// of a theme, would otherwise wait for the next row 0: the drone and
+	// fifth trigger only there and the pad at rows 0 and 8, and the grid
+	// that left it out blanked those rows as they played (#192). Before
+	// finishRow, so the arc shapes the re-sounded note like any other.
+	bed := s.bedPlaying()
+	if s.row != 0 && bed&^s.bedWas != 0 {
+		s.resumeBed(s.bedWas | BedLayers&^bed)
+	}
+	s.bedWas = bed
 	s.finishRow(s.pat, s.row)
 	s.rowLog.add(s.nframe, s.row, s.pat, s.themeWord(), s.pat*rows+s.row-s.runFrom)
 	s.stepRow, s.stepPat = s.row, s.pat

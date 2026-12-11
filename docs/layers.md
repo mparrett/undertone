@@ -99,30 +99,32 @@ depends on them.
 ### Today's layers, written as steps
 
 ```clojure
-[{:name :drone :on :gain
+[{:name :drone :on :drone-gain :gain :drone-gain
   :steps [{:row 0 :pitch {:from :chord :octave -1} :gate 16}]}
- {:name :fifth :on :gain
+ {:name :fifth :on :fifth-gain :gain :fifth-gain
   :steps [{:row 0 :pitch {:from :chord :interval :fifth-offset} :gate 16}]}
  {:name :pad :memory true
-  :steps [{:row 0 :chance :density :pitch {:from :chord :tones [0 2 4]} :gate 6 :gain 0.7}
-          {:row 8 :chance :density :pitch {:from :chord :tones [0 2 4]} :gate 6 :gain 0.7}]}
+  :steps [{:row 0 :chance :pad-density :pitch {:from :chord :tones [0 2 4]} :gate 6 :gain 0.7}
+          {:row 8 :chance :pad-density :pitch {:from :chord :tones [0 2 4]} :gate 6 :gain 0.7}]}
  {:name :lead :memory true
   :start {:from :chord :tones :random-octave-up}
-  :steps [{:rows :all :chance :density :pitch {:from :previous :move [-2 2] :range [3 :2oct+3]}}]}
- {:name :air :every 2
+  :steps [{:rows :all :chance :lead-density :pitch {:from :previous :move [-2 2] :range [3 :2oct+3]}}]}
+ {:name :air :every 2 :gain :air-gain
   :steps [{:row 0 :pitch {:note 45} :gate 10}]}
- {:name :pulse :on :tension
+ {:name :pulse :on :pulse-gain :gain {:knob :pulse-gain :times 0.45 :plus 0.35}
   :steps [{:row 0  :pitch {:from :chord :octave -2} :gate 1}
           {:row 8  :pitch {:from :chord :octave -2} :gate 1}
-          {:row 4  :chance :tension :gain 0.8 :pitch {:from :chord :octave -2} :gate 1}
-          {:row 12 :chance :tension :gain 0.8 :pitch {:from :chord :octave -2} :gate 1}
-          {:row 6  :chance {:tension 2 :base -1.4} :on 0.7 :gain 0.5 :pitch {:from :chord :octave -1} :gate 1}
-          {:row 14 :chance {:tension 2 :base -1.4} :on 0.7 :gain 0.5 :pitch {:from :chord :octave -1} :gate 1}]}]
+          {:row 4  :chance :pulse-gain :gain 0.8 :pitch {:from :chord :octave -2} :gate 1}
+          {:row 12 :chance :pulse-gain :gain 0.8 :pitch {:from :chord :octave -2} :gate 1}
+          {:row 6  :chance {:knob :pulse-gain :minus 0.7 :times 2} :on {:knob :pulse-gain :above 0.7} :gain 0.5 :pitch {:from :chord :octave -1} :gate 1}
+          {:row 14 :chance {:knob :pulse-gain :minus 0.7 :times 2} :on {:knob :pulse-gain :above 0.7} :gain 0.5 :pitch {:from :chord :octave -1} :gate 1}]}]
 ```
 
-The keywords standing for today's knobs (`:density`, `:fifth-offset`) become
-curves taken from the mood's existing lines when the built-ins are written out.
-The lead's shape (`:start`, `:rows :all`) is the least settled part.
+The keywords are today's knobs, by their settings' names. The pulse also does a
+little arithmetic on its knob (its gain is 0.35 + 0.45 × `pulse-gain`, its
+accents' chance (`pulse-gain` − 0.7) × 2), written here as `{:knob … :times …}`;
+that form, and the lead's shape (`:start`, `:rows :all`), are the least settled
+parts.
 
 ### Memory is a transform over past patterns
 

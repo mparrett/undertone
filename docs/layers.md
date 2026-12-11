@@ -69,23 +69,32 @@ A layer also has:
 - `:every`: plays only every *n*th pattern;
 - `:memory`: whether its line is remembered (below).
 
-### Any number can be a curve
+### Any number can be a knob, and a knob can be a curve
 
 Any number in a layer, whether a chance, an interval, a gain or a threshold,
-may be a constant or a curve over level and tension, written the way a mood's
-lines already are:
+is either a constant or the name of a **knob**: a field the layer reads from
+`Params`. A mood gives each knob a curve over level and tension, written the
+way its lines already are, and the derivation resolves it:
 
 ```clojure
-:interval -5                        ; fixed
-:interval {:base -5 :tension -2}    ; slides as tension rises
-:chance   {:base 0.6 :level 0.05 :tension -0.6}
+;; in a layer
+:interval -5                 ; fixed
+:interval :fifth-offset      ; a knob
+;; in the mood
+:knobs {:fifth-offset {:base -5 :tension -2}}   ; slides as tension rises
 ```
 
-That replaces the special cases in `Params` (`FifthOffset`, `PulseGain` as a
-gain and as a chance) with one mechanism. Curves are resolved where level and
-tension are resolved now, in the derivation. The synth still sees only numbers.
-Named signals a mood or a game provides (`:gain :mood/calm`) are a later
-extension of the same idea. Nothing here depends on them.
+Today's knobs (`FifthOffset`, `PulseGain`, `PadDensity`, `LeadDensity`) keep
+their names and their place in `Params`, so the settings a host sends after the
+derivation (`pulse-gain`, `pad-density`, `lead-density`) and a raw
+`SetParameters` still win over the mood's curve, as they do now. A mood may
+add knobs of its own for layers it defines; those are new `Params` entries a
+host can set too. Curves are resolved where level and tension are resolved now,
+in the derivation. The synth still sees only numbers.
+
+Named signals that one layer definition reads across many moods
+(`:gain :mood/calm`) are a later extension of the same idea. Nothing here
+depends on them.
 
 ### Today's layers, written as steps
 
@@ -167,8 +176,12 @@ notes. Today's draws, in order:
 
 So the interpreter's rules are:
 
-- a step with a constant chance of 1 draws nothing;
-- a chance step draws one `f()`;
+- whether a step draws is fixed by how it is written, never by the value it
+  resolves to: a step with no `:chance`, or a literal 1, draws nothing; a step
+  whose chance is a knob draws one `f()` every time, even when the knob is 1, 0
+  or above 1 (a host may set `pulse-gain` up to 4). At full tension the pulse's
+  fills resolve to chance 1 and must still draw, or the accents after them
+  read other numbers;
 - a drawn pitch draws only if the step sounds;
 - a layer below its `:on` threshold draws nothing at all;
 - layers draw in position order;
@@ -188,15 +201,17 @@ patterns, so the first slice adds that pin.
 
 1. **Pin the generator.** A golden of drawn patterns (every row's note, gain
    bits, gate and patch) for every built-in mood over seeds, levels and
-   tensions, with memory and phrasing on, written per architecture. It lands
+   tensions, with memory and phrasing on, written per architecture. It also
+   covers knobs a host overrides after the derivation, at their edges: a
+   density at 0 and at 1, `pulse-gain` at full tension and above 1. It lands
    before any change, so every later slice is checked against it.
 2. **Interpret built-in data.** `drawPattern` runs the six layers from Go
    values in the step shape, built from today's numbers, and the golden passes
    unchanged. Nothing new is public yet.
-3. **Curves.** A step's numbers may be curves, resolved in the derivation. The
-   built-ins' knobs (`FifthOffset`, `PulseGain`, the densities) become curves
-   over the mood's existing lines. The golden is unchanged, and `derive.golden`
-   too.
+3. **Knobs.** A step's numbers may name knobs, and a mood may give its own
+   knobs curves, resolved in the derivation. The built-in knobs keep their
+   `Params` fields and their curves, and host settings still override them.
+   The golden is unchanged, and `derive.golden` too.
 4. **Expose it.** `MoodSpec` gains `:layers`, read by `score` (so lg, JS and EDN
    read it alike), validated like every spec, with `letgo/parity_test.go`
    updated. A mood without `:layers` plays the built-ins.

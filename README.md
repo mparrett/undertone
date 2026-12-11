@@ -43,6 +43,7 @@ Everything there is to look at or listen to, in one place.
 | [layers, decided](docs/architecture/decided/diagram.png) | The same layers with each issue placed where it lands, as decided on 2026-10-18. |
 | [glossary](docs/architecture/GLOSSARY.md) | The vocabulary, from mood and tension to sample, block and control rate. |
 | [docs/vm.md](docs/vm.md) | How the synth VM makes a sample, and its limits. |
+| [docs/layers.md](docs/layers.md) | A proposal: the generator's layers as data a mood carries, with today's music kept byte for byte. |
 | [examples/README.md](examples/README.md) | Building and running each demo locally. |
 | [tesserae: the one-VM audio spike](https://github.com/mparrett/tesserae/blob/main/docs/audio/one-vm-spike.md) | How a let-go game plays undertone in the browser from its own worker, the design let-go's browser audio grew from. |
 | [tesserae: the two-VM bridge](https://github.com/mparrett/tesserae/blob/main/docs/audio/two-vm-bridge.html) | The earlier design it replaced: a second wasm on the page. |

@@ -299,9 +299,7 @@ var playFixtures = []struct {
 	{name: "village/written-lead", params: func() Params { return moodParams("village", 3, 5, 0.3) }, patterns: 16,
 		setup: func(s *Synth) {
 			g := Grid{Generated: BedLayers | LayerPulse, Varies: LayerLead, Arc: LayerLead}
-			for r, d := range []int{1, 0, 3, 0, 5, 0, 0, 4, 3, 0, 2, 0, 1, 0, 0, 0} {
-				g.Lead[r] = d
-			}
+			copy(g.Lead[:], []int{1, 0, 3, 0, 5, 0, 0, 4, 3, 0, 2, 0, 1, 0, 0, 0})
 			s.SetGrid(&g)
 		}},
 	{name: "village/written-hand-back", params: func() Params { return moodParams("village", 3, 5, 0.3) }, patterns: 12,

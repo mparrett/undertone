@@ -492,8 +492,16 @@ func drawPattern(p Params, pat, chordIdx int) (out [nTracks][rows]trackRow, l li
 			}
 		}
 	}
+	if drawTap != nil {
+		drawTap(r)
+	}
 	return out, l
 }
+
+// drawTap, when set (by the pattern golden), is handed the generator's random
+// stream as drawPattern finishes. Its state pins how many numbers a pattern
+// drew, which the notes alone cannot show when the last draws sound nothing.
+var drawTap func(rng)
 
 // ---- synth: io.Reader producing 16-bit LE stereo ----
 

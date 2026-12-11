@@ -102,3 +102,37 @@ func sameRows(a, b [rows]trackRow) bool {
 	}
 	return true
 }
+
+// Switching arrangement with memory on starts memory afresh at the next
+// pattern: its remembered pads carry the old table's strikes, which would
+// otherwise keep playing, both ways.
+func TestArrangementSwitchResetsMemory(t *testing.T) {
+	for _, c := range []struct{ from, to string }{{"", "flooded-ruins"}, {"flooded-ruins", ""}} {
+		p, _ := DeriveMood("dungeon", 3, 4, 0.3)
+		p.PadDensity = 1
+		p.Arrangement = c.from
+		s := NewSynth(p)
+		for s.pat < 6 {
+			render(s, s.samplesPerRow)
+		}
+		p.Arrangement = c.to
+		s.SetParameters(p, AtNextPattern)
+		for s.pat < 7 {
+			render(s, s.samplesPerRow)
+		}
+		late, held := false, false
+		for s.pat < 18 {
+			render(s, s.samplesPerRow)
+			for row := 1; row < rows; row++ {
+				late = late || s.pats[2][row].note != 0
+			}
+			held = held || s.pats[2][0].gateRows == rows
+		}
+		if c.to == "flooded-ruins" && late {
+			t.Errorf("%q to %q: the pad still strikes after row 0", c.from, c.to)
+		}
+		if c.to == "" && held {
+			t.Errorf("%q to %q: the pad still holds 16 rows", c.from, c.to)
+		}
+	}
+}

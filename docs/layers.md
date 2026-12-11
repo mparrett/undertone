@@ -70,6 +70,8 @@ a layer runs its steps in the order they are written:
     from the layer's last note (the lead's rule).
 - `:gate`: how many rows the note rings.
 - `:gain`: a multiplier on the layer's gain.
+- `:on`: a guard on the step alone; when it fails the step is silent and
+  draws nothing, chance included (the pulse's accents draw only above 0.7).
 
 The order steps are written in is the order they run and draw, which is not
 always row order: today's pulse draws its fills on rows 4 and 12 before its
@@ -255,14 +257,16 @@ notes. Today's draws, in order:
 So the interpreter's rules are:
 
 - steps run and draw in written order, not row order;
-- whether a step draws is fixed by how it is written, never by the value it
-  resolves to: a step with no `:chance`, or a literal 1, draws nothing; a step
+- whether a step that passes its guard draws is fixed by how it is written,
+  never by the value it resolves to: a step with no `:chance`, or a literal 1, draws nothing; a step
   whose chance is a knob draws one `f()` every time, even when the knob is 1, 0
   or above 1 (nothing caps `pulse-gain` at 1). At full tension the pulse's
   fills resolve to chance 1 and must still draw, or the accents after them
   read other numbers. Folding a chance of 1 out of the program, or skipping a
   slot a grid overwrites, would shift every draw after it;
 - a drawn pitch draws only if the step sounds;
+- a step's `:on` guard is checked before its chance: when it fails the step
+  draws nothing;
 - a layer whose `:on` guard fails draws nothing at all;
 - layers draw in slot order;
 - the lead draws its walk even when the mood has no lead, or a host sets

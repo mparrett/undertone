@@ -76,6 +76,7 @@ var lgSide = map[string]string{
 	"SectionNames":         "go:the arc's section names, for the Designer's colour editor",
 	"PhrasingPreset.Apply": "go:lays a Designer preset over a mood's phrasing",
 	"GrooveNames":          "go:listing for the studio's pickers; lg names a groove in a mood",
+	"ArrangementNames":     "go:listing for the studio's picker; lg names one with the arrangement key",
 	"LeadNames":            "go:listing for the studio's pickers; an unknown :lead or :bass errors with the list",
 	"LaneNames":            "go:labels for NoteEvent.Lane; note-events gives lanes as keywords",
 	"LayerNames":           "go:labels for Layers bits; lg names layers as keywords",
@@ -125,7 +126,7 @@ var paramKey = map[string]string{
 	"Palette": "palette", "Seed": "seed", "Groove": "groove",
 	"DrumGain": "drum-gain", "DrumBusy": "drum-busy", "Swing": "swing",
 	"Grit": "grit", "Open": "open", "Room.Size": "room-size", "Room.Damp": "room-damp",
-	"Mute": "mute", "LeadDB": "lead-db", "PadDB": "pad-db", "BassDB": "bass-db", "Feel": "feel",
+	"Mute": "mute", "Arrangement": "arrangement", "LeadDB": "lead-db", "PadDB": "pad-db", "BassDB": "bass-db", "Feel": "feel",
 	"MoodLeadDB": "mood-lead-db", "MoodPadDB": "mood-pad-db",
 	// the arc: lg plays the mood's own, handed on by derive-spec, and turns each part off
 	"MoodPhrasing": "mood-phrasing", "MoodMemory": "mood-memory", "NoPhrasing": "phrasing", "NoMemory": "memory",

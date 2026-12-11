@@ -778,7 +778,7 @@ func padShade(pad *padLine, sh Shade) {
 	switch {
 	case sh.Pad < 0:
 		pad.on[1] = false
-	case sh.Pad > 0 && !pad.on[1]:
+	case sh.Pad > 0 && !pad.on[1] && pad.n > 1:
 		pad.on[1], pad.voice[1] = true, (pad.voice[0]+1)%3
 	}
 }
@@ -1001,6 +1001,9 @@ func (m *motifState) decidePad(p *Params, drawn *padLine, r *rng, rate float64) 
 	case x < rate:
 		// a strike in or out toward the pad's density, or a strike revoiced
 		k := r.n(2)
+		if k >= int(pad.n) {
+			return "repeat" // a held pad's one strike: nothing to add
+		}
 		want := p.PadDensity * 2
 		count := 0
 		for _, on := range pad.on {

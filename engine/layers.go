@@ -1,5 +1,10 @@
 package engine
 
+import (
+	"maps"
+	"slices"
+)
+
 // The generator's layers as data (docs/layers.md, slice 2): each layer is a
 // table entry of steps, and drawLayers runs the table. The table here is the
 // built-in six, written from the rules drawPattern used to spell out in Go,
@@ -199,8 +204,8 @@ var builtinLayers = [...]layer{
 	// open voicing pentatonic music uses
 	{track: 2, patch: slotPad,
 		steps: []step{
-			{row: 0, draws: true, chance: value{knob: knobPadDensity}, pitch: pitch{kind: pitchStrike, tones: 3}},
-			{row: 8, draws: true, chance: value{knob: knobPadDensity}, pitch: pitch{kind: pitchStrike, tones: 3}},
+			{row: 0, draws: true, chance: value{knob: knobPadDensity}, pitch: pitch{kind: pitchStrike, tones: 3}, gate: 6},
+			{row: 8, draws: true, chance: value{knob: knobPadDensity}, pitch: pitch{kind: pitchStrike, tones: 3}, gate: 6},
 		}},
 	{track: trackLead, patch: slotLead, needsLead: true,
 		steps: []step{{draws: true, chance: value{knob: knobLeadDensity}, pitch: pitch{kind: pitchWalk}}}},
@@ -219,58 +224,137 @@ var builtinLayers = [...]layer{
 		}},
 }
 
-// drawLayers runs the layers for pattern pat on chord, drawing from r, into
+// arrangement is a layer table, one layer per slot, and which slots
+// replace the built-in six's.
+type arrangement struct {
+	ls       [len(builtinLayers)]layer
+	replaced [len(builtinLayers)]bool
+}
+
+var builtinArrangement = arrangement{ls: builtinLayers}
+
+// drawLayers runs a's layers for pattern pat on chord, drawing from r, into
 // out's tracks and l's lines.
-func drawLayers(ls []layer, p *Params, r *rng, pat, chord int, out *[nTracks][rows]trackRow, l *lines) {
-	for i := range ls {
-		ly := &ls[i]
-		if !ly.on.pass(p) || ly.every > 1 && pat%ly.every != 0 {
+//
+// A replaced slot's built-in layer still draws from r, into scratch nobody
+// hears, as a muted layer still plays: the layers after it then draw the
+// numbers they draw without the arrangement, so a slot the arrangement keeps
+// plays what the mood plays. The replacement draws from a stream of its own,
+// keyed by seed, pattern and slot.
+func drawLayers(a *arrangement, p *Params, r *rng, pat, chord int, out *[nTracks][rows]trackRow, l *lines) {
+	for i := range a.ls {
+		if !a.replaced[i] {
+			drawLayer(&a.ls[i], p, r, pat, chord, out, l)
 			continue
 		}
-		g := ly.gain.at(p)
-		patch := ly.patch.of(&p.Palette)
-		strike := 0
-		for j := range ly.steps {
-			st := &ly.steps[j]
-			if !st.on.pass(p) {
+		var scratchOut [nTracks][rows]trackRow
+		var scratchLines lines
+		drawLayer(&builtinLayers[i], p, r, pat, chord, &scratchOut, &scratchLines)
+		own := rng{p.Seed ^ uint64(pat)*0x9e3779b97f4a7c15 ^ uint64(i+1)*0xbf58476d1ce4e5b9 | 1}
+		drawLayer(&a.ls[i], p, &own, pat, chord, out, l)
+	}
+}
+
+// drawLayer runs one layer.
+func drawLayer(ly *layer, p *Params, r *rng, pat, chord int, out *[nTracks][rows]trackRow, l *lines) {
+	if !ly.on.pass(p) || ly.every > 1 && pat%ly.every != 0 {
+		return
+	}
+	g := ly.gain.at(p)
+	patch := ly.patch.of(&p.Palette)
+	strike := 0
+	for j := range ly.steps {
+		st := &ly.steps[j]
+		if !st.on.pass(p) {
+			continue
+		}
+		switch st.pitch.kind {
+		case pitchStrike:
+			l.pad.row[strike], l.pad.gate[strike] = int8(st.row), int8(st.gate)
+			if !st.draws || r.f() < st.chance.at(p) {
+				l.pad.on[strike], l.pad.voice[strike] = true, int8(r.n(st.pitch.tones))
+			}
+			strike++
+			l.pad.n = int8(strike)
+		case pitchWalk:
+			n := len(p.Scale)
+			deg := n + r.n(n)
+			for row := range rows {
+				if !st.draws || r.f() < st.chance.at(p) {
+					deg += r.n(5) - 2
+					deg = max(3, min(deg, 2*n+3))
+					l.lead.on[row], l.lead.deg[row] = true, int8(deg)
+				}
+			}
+		default:
+			if st.draws && !(r.f() < st.chance.at(p)) {
 				continue
 			}
-			switch st.pitch.kind {
-			case pitchStrike:
-				if !st.draws || r.f() < st.chance.at(p) {
-					l.pad.on[strike], l.pad.voice[strike] = true, int8(r.n(st.pitch.tones))
-				}
-				strike++
-			case pitchWalk:
-				n := len(p.Scale)
-				deg := n + r.n(n)
-				for row := range rows {
-					if !st.draws || r.f() < st.chance.at(p) {
-						deg += r.n(5) - 2
-						deg = max(3, min(deg, 2*n+3))
-						l.lead.on[row], l.lead.deg[row] = true, int8(deg)
-					}
-				}
-			default:
-				if st.draws && !(r.f() < st.chance.at(p)) {
-					continue
-				}
-				note := st.pitch.note
-				if st.pitch.kind == pitchChord {
-					note = chord + st.pitch.semis + st.pitch.semisKnob.of(p)
-				}
-				out[ly.track][st.row] = trackRow{note, g * st.gain, st.gate, patch}
+			note := st.pitch.note
+			if st.pitch.kind == pitchChord {
+				note = chord + st.pitch.semis + st.pitch.semisKnob.of(p)
 			}
-		}
-		if ly.needsLead && p.LeadName == "" {
-			switch ly.track {
-			case trackLead:
-				l.lead = leadLine{}
-			case 2:
-				l.pad = padLine{}
-			default:
-				out[ly.track] = [rows]trackRow{}
-			}
+			out[ly.track][st.row] = trackRow{note, g * st.gain, st.gate, patch}
 		}
 	}
+	if ly.needsLead && p.LeadName == "" {
+		switch ly.track {
+		case trackLead:
+			l.lead = leadLine{}
+		case 2:
+			l.pad = padLine{}
+		default:
+			out[ly.track] = [rows]trackRow{}
+		}
+	}
+}
+
+// arrangements are the named layer tables a Params may choose. Each starts
+// from the built-in six and replaces some slots; the rest are the built-ins.
+var arrangements = map[string]*arrangement{
+	"flooded-ruins": withSlots(map[int]layer{
+		// one chord tone held through the pattern: a long breath under it
+		2: {track: 2, patch: slotPad,
+			steps: []step{{row: 0, draws: true, chance: value{knob: knobPadDensity},
+				pitch: pitch{kind: pitchStrike, tones: 3}, gate: rows}}},
+		// the air follows the harmony, an octave up, entering late
+		4: {track: 4, gain: value{knob: knobAirGain}, patch: slotAir,
+			steps: []step{{row: 4, pitch: pitch{kind: pitchChord, semis: 12}, gate: 12, gain: 1}}},
+		// an uneven heartbeat on 0, 5 and 11, with hits on 3, 8 and 14 as
+		// the water (tension) rises and an accent on 13 past 0.7
+		trackPulse: {track: trackPulse, on: audible(knobPulseGain), gain: value{knob: knobPulseLevel}, patch: slotPulse,
+			steps: []step{
+				pulseStep(0, value{}, false, guard{}, -24, 1),
+				pulseStep(5, value{}, false, guard{}, -24, 0.8),
+				pulseStep(11, value{}, false, guard{}, -24, 0.9),
+				pulseStep(3, value{knob: knobPulseGain}, true, guard{}, -24, 0.6),
+				pulseStep(8, value{knob: knobPulseGain}, true, guard{}, -24, 0.6),
+				pulseStep(14, value{knob: knobPulseGain}, true, guard{}, -24, 0.6),
+				pulseStep(13, value{knob: knobAccentChance}, true, guard{knobPulseGain, 0.7}, -12, 0.5),
+			}},
+	}),
+}
+
+// withSlots is the built-in six with the given slots replaced.
+func withSlots(over map[int]layer) *arrangement {
+	a := builtinArrangement
+	for i, l := range over {
+		a.ls[i], a.replaced[i] = l, true
+	}
+	return &a
+}
+
+// arrangementFor is the table name plays; an unknown name plays the
+// built-ins (Settings refuses one, so only a raw Params can carry it).
+func arrangementFor(name string) *arrangement {
+	if a, ok := arrangements[name]; ok {
+		return a
+	}
+	return &builtinArrangement
+}
+
+// ArrangementNames lists the named arrangements, sorted; "" (the built-in
+// six) is not among them. Experimental, as Params.Arrangement is.
+func ArrangementNames() []string {
+	return slices.Sorted(maps.Keys(arrangements))
 }

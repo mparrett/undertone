@@ -357,6 +357,7 @@
   <div id="bed">
   <div class="bar"><label class="moodlbl" for="mood">mood</label>
     <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
+    <select id="arrangement" title="experimental: an arrangement replaces some of the mood's layers (what they play, not their patches) and keeps the rest"><option value="none">built-in</option></select>
     <button id="play" disabled>loading…</button>
     <span class="chip" id="solo" title="hear only the layer being edited">solo</span>
     <span class="chip on" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
@@ -1233,7 +1234,7 @@ function applyBed() {
   const known = (k, n) => n && (registered[k].has(n) || JSON.parse(U().names(k)).includes(n));
   const over = {
     ...(known("palette", inBed.palette) ? { palette: inBed.palette } : {}),
-    ...(known("lead", inBed.lead) ? { lead: inBed.lead } : {}), mute: muted };
+    ...(known("lead", inBed.lead) ? { lead: inBed.lead } : {}), mute: muted, arrangement: $("arrangement").value };
   const err = d.error || U().setParameters({ ...d.value, ...over }, "now").error;
   U().musicGain(bedOn ? 1 : 0);
   if (err) say(err, true);
@@ -1763,6 +1764,7 @@ let seedText = $("seed").value;
   r.onchange = () => bedMark("seed", `seed ${seedText}`);
 }
 $("mood").onchange = () => { applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; };
+$("arrangement").onchange = () => applyBed();
 const NOTE = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("edn").value); say("EDN copied"); } catch { $("edn").select(); say("select the EDN to copy it"); } };
 $("save").onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([$("edn").value + "\n"], { type: "application/edn" })); a.download = `${spec.Name}.edn`; a.click(); };
@@ -2134,6 +2136,7 @@ setListenVol(listenVol);
 window.undertoneStudioReady = () => {
   setListenVol(listenVol); // the engine's output starts at full scale
   for (const m of JSON.parse(U().names("mood"))) { const o = el("option", null, m); o.selected = m === "dungeon"; $("mood").append(o); }
+  for (const a of JSON.parse(U().names("arrangement"))) $("arrangement").append(el("option", null, a));
   openFirst(); restoreTake(); $("themehint").textContent = NOTES_ONLY; showTheme();
   $("play").disabled = false; setPlaying(false);
   document.querySelector("main").classList.remove("loading");

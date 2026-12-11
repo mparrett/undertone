@@ -437,61 +437,7 @@ func drawPattern(p Params, pat, chordIdx int) (out [nTracks][rows]trackRow, l li
 		k = chordIdx
 	}
 	l.chord = k
-	chord := chordAt(p, k)
-
-	if p.DroneGain > 0.01 { // aurora has none; don't run a silent voice
-		out[0][0] = trackRow{chord - 12, p.DroneGain, rows, p.Palette.Drone}
-	}
-	if p.FifthGain > 0.01 {
-		// pad patch (sine pair), not the saw drone: the fifth should
-		// thicken with depth, not brighten
-		out[1][0] = trackRow{chord + p.FifthOffset, p.FifthGain, rows, p.Palette.Fifth}
-	}
-	for k := range l.pad.on {
-		if r.f() < p.PadDensity {
-			l.pad.on[k], l.pad.voice[k] = true, int8(r.n(3))
-		}
-	}
-	// The lead starts an octave above the chord and walks between the
-	// chord's fourth tone and the fourth tone two octaves up, counted in the
-	// scale's own tones.
-	n := len(p.Scale)
-	deg := n + r.n(n)
-	for i := 0; i < rows; i++ {
-		if r.f() < p.LeadDensity {
-			deg += r.n(5) - 2
-			deg = max(3, min(deg, 2*n+3))
-			l.lead.on[i], l.lead.deg[i] = true, int8(deg)
-		}
-	}
-	// Without a lead the walk is still drawn, so the pulse below draws the
-	// same numbers, but nothing strikes.
-	if p.LeadName == "" {
-		l.lead = leadLine{}
-	}
-	if pat%2 == 0 {
-		out[4][0] = trackRow{45, p.AirGain, 10, p.Palette.Air}
-	}
-	// tension pulse: heartbeat on 0/8, agitation fills as tension rises.
-	// Guarded so tension 0 draws no rng and leaves the stream untouched.
-	if p.PulseGain > 0.01 {
-		note := chord - 24
-		g := 0.35 + 0.45*p.PulseGain
-		out[5][0] = trackRow{note, g, 1, p.Palette.Pulse}
-		out[5][8] = trackRow{note, g, 1, p.Palette.Pulse}
-		for _, row := range []int{4, 12} {
-			if r.f() < p.PulseGain {
-				out[5][row] = trackRow{note, g * 0.8, 1, p.Palette.Pulse}
-			}
-		}
-		if p.PulseGain > 0.7 {
-			for _, row := range []int{6, 14} {
-				if r.f() < (p.PulseGain-0.7)*2 {
-					out[5][row] = trackRow{note + 12, g * 0.5, 1, p.Palette.Pulse}
-				}
-			}
-		}
-	}
+	drawLayers(builtinLayers[:], &p, &r, pat, chordAt(p, k), &out, &l)
 	if drawTap != nil {
 		drawTap(r)
 	}

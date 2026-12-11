@@ -140,6 +140,9 @@ const (
 	pitchChord pitchKind = iota
 	// pitchNote is a fixed MIDI note that ignores the harmony.
 	pitchNote
+	// pitchRoot is the key's root plus semis: a pedal that stays put while
+	// the chords move over it.
+	pitchRoot
 	// pitchStrike is one of tones scale tones, drawn, as a strike of the
 	// pad's line; voicing turns it into a note (lines.voice).
 	pitchStrike
@@ -291,8 +294,11 @@ func drawLayer(ly *layer, p *Params, r *rng, pat, chord int, out *[nTracks][rows
 				continue
 			}
 			note := st.pitch.note
-			if st.pitch.kind == pitchChord {
+			switch st.pitch.kind {
+			case pitchChord:
 				note = chord + st.pitch.semis + st.pitch.semisKnob.of(p)
+			case pitchRoot:
+				note = p.Root + st.pitch.semis
 			}
 			out[ly.track][st.row] = trackRow{note, g * st.gain, st.gate, patch}
 		}
@@ -312,7 +318,28 @@ func drawLayer(ly *layer, p *Params, r *rng, pat, chord int, out *[nTracks][rows
 // arrangements are the named layer tables a Params may choose. Each starts
 // from the built-in six and replaces some slots; the rest are the built-ins.
 var arrangements = map[string]*arrangement{
-	"flooded-ruins": withSlots(map[int]layer{
+	"flooded-ruins": withSlots(floodedRuins()),
+	// the same, with the fifth turned into a quiet rub a whole tone above
+	// the drone's pedal, held: murk where dungeon has an open fifth
+	"flooded-ruins-murk": withSlots(floodedRuins(map[int]layer{
+		trackFifth: {track: trackFifth, on: audible(knobFifthGain), gain: value{knob: knobFifthGain}, patch: slotFifth,
+			steps: []step{{row: 0, pitch: pitch{kind: pitchRoot, semis: -10}, gate: rows, gain: 0.5}}},
+	})),
+}
+
+// floodedRuins is flooded-ruins' slots, with more laid over them.
+func floodedRuins(more ...map[int]layer) map[int]layer {
+	slots := map[int]layer{
+		// the drone breathes on the key's root instead of holding the
+		// chord's: a pedal the chords rub against, quieter than the mood's,
+		// swelling twice a pattern and throbbing a third time past mid
+		// tension
+		0: {track: 0, on: audible(knobDroneGain), gain: value{knob: knobDroneGain}, patch: slotDrone,
+			steps: []step{
+				{row: 0, pitch: pitch{kind: pitchRoot, semis: -12}, gate: 7, gain: 0.7},
+				{row: 8, pitch: pitch{kind: pitchRoot, semis: -12}, gate: 7, gain: 0.6},
+				{row: 12, on: guard{knobPulseGain, 0.5}, pitch: pitch{kind: pitchRoot, semis: -12}, gate: 3, gain: 0.4},
+			}},
 		// one chord tone held through the pattern: a long breath under it
 		2: {track: 2, patch: slotPad,
 			steps: []step{{row: 0, draws: true, chance: value{knob: knobPadDensity},
@@ -332,7 +359,11 @@ var arrangements = map[string]*arrangement{
 				pulseStep(14, value{knob: knobPulseGain}, true, guard{}, -24, 0.6),
 				pulseStep(13, value{knob: knobAccentChance}, true, guard{knobPulseGain, 0.7}, -12, 0.5),
 			}},
-	}),
+	}
+	for _, m := range more {
+		maps.Copy(slots, m)
+	}
+	return slots
 }
 
 // withSlots is the built-in six with the given slots replaced.

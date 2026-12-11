@@ -3,9 +3,10 @@ package engine
 import "testing"
 
 // An arrangement replaces the slots it names and keeps the rest: over the
-// same mood, seed and level, flooded-ruins plays dungeon's drone, fifth and
-// lead note for note, holds one pad tone through the pattern, pitches its
-// air to the chord late in the pattern, and beats its pulse on 0, 5 and 11.
+// same mood, seed and level, flooded-ruins plays dungeon's fifth and lead
+// note for note, breathes its drone on the key's root at rows 0 and 8, holds
+// one pad tone through the pattern, pitches its air to the chord late in the
+// pattern, and beats its pulse on 0, 5 and 11.
 func TestFloodedRuinsReplacesItsSlots(t *testing.T) {
 	base, _ := DeriveMood("dungeon", 7, 3, 0.5)
 	base.NoMemory, base.NoPhrasing = true, true // the generator's own patterns
@@ -17,10 +18,17 @@ func TestFloodedRuinsReplacesItsSlots(t *testing.T) {
 	held := false
 	for pat := range 8 {
 		a, b := buildPatterns(base, pat), buildPatterns(flood, pat)
-		for _, tr := range []int{0, trackFifth, trackLead} {
+		for _, tr := range []int{trackFifth, trackLead} {
 			if !sameRows(a[tr], b[tr]) {
 				t.Errorf("pattern %d: track %d differs, though the arrangement keeps it", pat, tr)
 			}
+		}
+		d := b[0]
+		if d[0].note != flood.Root-12 || d[8].note != flood.Root-12 || d[0].gateRows != 7 {
+			t.Errorf("pattern %d: the drone does not breathe on the key's root: %+v / %+v", pat, d[0], d[8])
+		}
+		if d[12].note != 0 {
+			t.Errorf("pattern %d: the drone throbs at row 12 below half tension", pat)
 		}
 		for row := 1; row < rows; row++ {
 			if b[2][row].note != 0 {

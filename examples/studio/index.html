@@ -216,7 +216,7 @@
     border: 1px solid color-mix(in srgb, var(--mut, #999) 55%, transparent); border-radius: 99px; }
   .unit .stack b { width: 6px; height: 12px; border-radius: 2px; background: var(--mod); }
   .unit .stack b.sig { background: var(--src); }
-  .unit .args { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 14px; }
+  .unit .args { display: flex; flex-wrap: wrap; gap: 4px 6px; }
   .unit .args label.sl { grid-template-columns: 5.6em 1fr 8.5ch; margin: 0; }  /* fits "transpose" and "0.001" */
   /* one height for every control in a full unit, so a row's height comes from its arguments, not from a tall dropdown */
   .unit select, .unit .args input[type=number], .unit .ops button { height: 24px; box-sizing: border-box; padding: 2px 6px; font-size: 12px; }
@@ -225,7 +225,7 @@
   /* phone: a unit's arguments take a full row under its name and buttons */
   @media (max-width: 560px) {
     .unit, #units.compact .unit { grid-template-columns: 3.5ch 5.5em 96px minmax(0, 1fr) auto; }
-    .unit .args { grid-column: 1 / -1; grid-row: 2; grid-template-columns: 1fr; }  /* one argument a line, so each slider has room */
+    .unit .args { grid-column: 1 / -1; grid-row: 2; }  /* a unit's chips wrap on the line under its name */
     .unit .doc { grid-column: 1 / -1; grid-row: 3; }
   }
   /* compact: a unit to a line, for long patches and palettes */
@@ -233,7 +233,7 @@
   #units.compact .unit { padding: 2px 6px; gap: 6px; grid-template-columns: 3.5ch 5em 82px 1fr auto; border-radius: 6px; }
   #units.compact .unit .doc { display: none; }
   #units.compact .unit select { padding: 1px 4px; font-size: 12px; height: 20px; }
-  #units.compact .unit .args { display: flex; flex-wrap: wrap; gap: 0 12px; }
+  #units.compact .unit .args { display: flex; flex-wrap: wrap; gap: 2px 4px; }
   #units.compact .unit .args label.sl { display: flex; gap: 4px; font-size: 11px; align-items: center; }
   #units.compact .unit .args label.sl > span { white-space: nowrap; }
   #units.compact .unit .args input[type=range] { width: 56px; }
@@ -241,6 +241,20 @@
   #units.compact .unit .args select { width: auto; }
   #units.compact .unit .args output { display: none; }
   #units.compact .unit .args input[type=range] { height: 12px; }
+  /* a scrub chip: the fill behind the text is where the value sits in its range */
+  .unit .args { align-items: center; }
+  .chip { display: inline-flex; align-items: baseline; gap: 5px; box-sizing: border-box; min-height: 24px; padding: 3px 8px;
+    border: 1px solid var(--line); border-radius: 6px; font-size: 12px; cursor: ns-resize; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+    background: linear-gradient(to right, color-mix(in srgb, var(--k, var(--src)) 22%, transparent) calc(var(--p, 0) * 100%), transparent 0); }
+  .chip .k { color: var(--mut); white-space: nowrap; }
+  .chip .v { color: var(--fg); margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip:focus-visible { outline: 2px solid var(--src); outline-offset: 1px; }
+  .chip.scrub { border-color: var(--k, var(--src)); }
+  .chip.typing { cursor: text; }
+  .unit .args label.sl { display: inline-flex; gap: 5px; margin: 0; font-size: 12px; }
+  .unit .args label.sl output { display: none; }
+  .chip input { width: 8ch; height: 18px; padding: 0 3px; font-size: 12px; text-align: right; }
+  #units.compact .chip { min-height: 20px; padding: 1px 6px; font-size: 11px; }
   #units.compact .unit .ops button { padding: 0 5px; font-size: 11px; height: 20px; }
   #units.compact .unit .stack b { height: 9px; width: 5px; }
   #units.compact .unit .stack { min-width: calc(8 * 5px + 7 * 2px); min-height: 9px; padding: 2px 6px; }
@@ -402,7 +416,7 @@
     <ol>
       <li>Press <b>play</b> (or <kbd>space</kbd>; <kbd>m</kbd> mutes and unmutes) to start the bed (dungeon is a good quiet one).</li>
       <li>Under <b>shots</b> in the library, open <b>tink</b>, and press <kbd>1</kbd>–<kbd>8</kbd>: the shot plays on that degree of the bed's scale.</li>
-      <li>Drag the <b>env</b> unit's decay: every edit fires the shot, so you hear it change as you drag. <b>Shift-click</b> a pad to repeat it while you work; shift-click again (or click any pad) to stop.</li>
+      <li>Drag the <b>env</b> unit's <b>decay</b> chip up or down: every edit fires the shot, so you hear it change as you drag. Drag out to the side for finer steps; tap a chip to type a value, double-tap for the default. <b>Shift-click</b> a pad to repeat it while you work; shift-click again (or click any pad) to stop.</li>
       <li><b>+ add a unit… → svf</b>, then drag it by its <b>⠿</b> grip to just before <code>out</code>: a resonant filter. Turn up <i>res</i>.</li>
       <li>Rename it, then <b>download</b> the EDN.</li>
     </ol>
@@ -564,6 +578,9 @@ const DEFAULT_ARGS = { env: [.005, .3, 0, .2], osc: [0, 0, 0], pluck: [0, .99], 
 const SHORT = { attack: "atk", decay: "dec", sustain: "sus", release: "rel", transpose: "tr", sweep: "sw", "sweep dec": "sw.d",
   feedback: "fb", cutoff: "cut", depth: "dep", amount: "amt", offset: "off" };
 const compact = () => $("units").classList.contains("compact");
+// a chip's label is short in compact units and on a phone, where a full
+// envelope then fits on a line; dragging shows the full name
+const shortLabels = () => compact() || matchMedia("(max-width: 560px)").matches;
 const SHAPES = ["sine", "saw", "pulse", "noise"];
 const TRACKS = ["drone", "fifth", "pad", "air", "pulse", "bass"];  // a palette has no melody track: a melody sound is a registered lead
 const LANES = ["kick", "clap", "shaker"];
@@ -967,22 +984,105 @@ function dragUnit(e, from, row) {
   };
   grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
 }
+// An argument is a scrub chip: drag up or down to change it, sideways out
+// of the chip for a finer drag; tap to type a value, double-tap for the
+// op's default. A finger holds the chip a moment before it drags, because
+// on a phone the chips cover most of a unit and a swipe that starts on one
+// is usually a scroll. Arrow keys nudge it, shift for bigger steps. A slider took a
+// line of its own on a phone and was hard to hit at small values; a chip
+// keeps a unit to a line or two, and times and frequencies drag on a log
+// scale, so 0.001 to 0.01 takes the same drag as 0.1 to 1.
 function argControl(box, u, j, label, lo, hi, mode, unit) {
-  const l = el("label", "sl"), r = el("input"), n = el("input");
-  r.type = "range"; n.type = "number";
-  const isLog = mode === "log", isInt = mode === "int";
-  const toPos = (v) => isLog ? Math.log(Math.max(v, lo || .0005) / (lo || .0005)) / Math.log(hi / (lo || .0005)) : (v - lo) / (hi - lo);
-  const fromPos = (p) => isLog ? (lo || .0005) * Math.pow(hi / (lo || .0005), p) : lo + p * (hi - lo);
+  const isLog = mode === "log", isInt = mode === "int", floor = lo || .0005;
+  const toPos = (v) => Math.min(1, Math.max(0, isLog ? Math.log(Math.max(v, floor) / floor) / Math.log(hi / floor) : (v - lo) / (hi - lo)));
+  const fromPos = (p) => isLog ? (lo === 0 && p <= 0 ? 0 : floor * Math.pow(hi / floor, p)) : lo + p * (hi - lo);
   const round = (v) => isInt ? Math.round(v) : Math.abs(v) >= 100 ? Math.round(v) : +v.toPrecision(3);
-  r.min = 0; r.max = 1; r.step = isInt ? 1 / (hi - lo) : .001;
-  n.step = "any"; n.min = lo; n.max = hi;
-  const show = () => { r.value = toPos(u.Args[j]); n.value = u.Args[j]; n.title = Array.isArray(unit) ? unit[u.Args[j]] : unit || ""; };
-  r.oninput = () => { u.Args[j] = round(isLog && lo === 0 && +r.value === 0 ? 0 : fromPos(+r.value)); n.value = u.Args[j]; edited(true); };
-  n.onchange = () => { u.Args[j] = +n.value; show(); edited(true); };
-  const name = el("span", null, compact() ? SHORT[label] || label : label); name.title = label;
-  l.append(name, r, n);
-  if (Array.isArray(unit)) l.title = unit.map((s, i) => `${i} ${s}`).join(", ");
-  box.append(l); show();
+  const named = Array.isArray(unit);
+  const chip = el("span", "chip"), k = el("span", "k", shortLabels() ? SHORT[label] || label : label), v = el("span", "v");
+  chip.tabIndex = 0; chip.setAttribute("role", "slider"); chip.setAttribute("aria-label", label);
+  chip.setAttribute("aria-valuemin", lo); chip.setAttribute("aria-valuemax", hi);
+  chip.title = `${label}${named ? ": " + unit.map((s, i) => `${i} ${s}`).join(", ") : unit ? ` (${unit})` : ""}: drag up or down, tap to type, double-tap resets`;
+  chip.append(k, v);
+  const text = (x) => named && unit[x] != null ? unit[x] : `${x}`;
+  const show = () => {
+    const x = u.Args[j];
+    v.textContent = text(x);
+    chip.style.setProperty("--p", toPos(x));
+    chip.setAttribute("aria-valuenow", x); chip.setAttribute("aria-valuetext", `${text(x)}${!named && unit ? " " + unit : ""}`);
+  };
+  const set = (x) => { if (!Number.isFinite(x) || x === u.Args[j]) return; u.Args[j] = x; show(); edited(true); };
+  const reset = () => { const d = (DEFAULT_ARGS[u.Op] || [])[j]; if (d != null) set(d); };
+
+  let tapTimer = 0, lastTap = 0, armed = false;
+  // once a held finger drags, the page must not scroll under it
+  chip.addEventListener("touchmove", (e) => { if (armed) e.preventDefault(); }, { passive: false });
+  chip.addEventListener("pointerdown", (e) => {
+    if (e.button || chip.classList.contains("typing")) return;
+    const touch = e.pointerType === "touch";
+    if (!touch) { e.preventDefault(); chip.focus({ preventScroll: true }); }
+    let pos = toPos(u.Args[j]), y = e.clientY, moved = false;
+    const x0 = e.clientX, y0 = e.clientY;
+    armed = !touch;
+    const hold = touch ? setTimeout(() => {
+      armed = true; chip.setPointerCapture(e.pointerId);
+      chip.classList.add("scrub"); k.textContent = label; navigator.vibrate?.(8);
+    }, 250) : 0;
+    if (!touch) chip.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      if (!armed) {
+        // a finger that moves before the hold is up is scrolling the page
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) { moved = true; done(); }
+        return;
+      }
+      if (!moved && !touch && Math.abs(ev.clientY - y0) < 4) return;
+      if (!moved) { moved = true; chip.classList.add("scrub"); k.textContent = label; }
+      // 150 px of drag spans the range; a finger moved well out to the side
+      // of the chip, or shift, drags eight times finer
+      const fine = ev.shiftKey || Math.abs(ev.clientX - x0) > 60 ? 8 : 1;
+      pos = Math.min(1, Math.max(0, pos + (y - ev.clientY) / 150 / fine)); y = ev.clientY;
+      set(round(fromPos(pos)));
+      if (!named && unit) v.textContent = `${text(u.Args[j])} ${unit}`;
+    };
+    const done = () => {
+      clearTimeout(hold); armed = false;
+      chip.removeEventListener("pointermove", move); chip.removeEventListener("pointerup", up); chip.removeEventListener("pointercancel", done);
+      chip.classList.remove("scrub"); k.textContent = shortLabels() ? SHORT[label] || label : label; show();
+    };
+    const up = () => {
+      const held = armed && touch;
+      done();
+      if (moved || held) return;
+      const now = performance.now();
+      if (now - lastTap < 300) { clearTimeout(tapTimer); lastTap = 0; reset(); return; }
+      // wait out a second tap before opening the editor, so a double tap resets
+      lastTap = now; tapTimer = setTimeout(type, 300);
+    };
+    chip.addEventListener("pointermove", move); chip.addEventListener("pointerup", up); chip.addEventListener("pointercancel", done);
+  });
+  const type = () => {
+    const n = el("input"); n.type = "text"; n.inputMode = "decimal"; n.value = u.Args[j]; n.setAttribute("aria-label", label);
+    chip.classList.add("typing"); v.replaceWith(n); n.focus(); n.select();
+    let done = false;
+    const close = (keep) => {
+      if (done) return; done = true;
+      n.replaceWith(v); chip.classList.remove("typing");
+      if (keep && n.value.trim() !== "") set(+n.value);
+      show(); chip.focus({ preventScroll: true });
+    };
+    n.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") close(true); else if (e.key === "Escape") close(false); });
+    n.addEventListener("blur", () => close(true));
+  };
+  chip.addEventListener("keydown", (e) => {
+    if (chip.classList.contains("typing")) return;
+    const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+    if (dir) {
+      e.preventDefault(); e.stopPropagation();
+      const x = isInt ? Math.min(hi, Math.max(lo, u.Args[j] + dir * (e.shiftKey ? 5 : 1)))
+        : round(fromPos(Math.min(1, Math.max(0, toPos(u.Args[j]) + dir * (e.shiftKey ? .1 : .01)))));
+      set(x);
+    } else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); type(); }
+  });
+  box.append(chip); show();
 }
 
 // ---- audition ----
@@ -1964,7 +2064,7 @@ window.undertoneStudioFailed = (msg) => say("audio failed: " + msg, true);
 // Compact rows are a viewer's preference, kept across visits.
 const setCompact = (on) => { $("units").classList.toggle("compact", on); if (spec) renderUnits();
   $("compact").textContent = on ? "▾ expand" : "▴ shrink";
-  $("compact").title = on ? "full units: each argument with its name and slider" : "compact units: one line each";
+  $("compact").title = on ? "full units: each argument named in full, with the op's help line" : "compact units: one line each";
   try { localStorage.setItem("studio-compact", on ? "1" : ""); } catch {} };
 try { setCompact(localStorage.getItem("studio-compact") === "1"); } catch { setCompact(false); }
 $("compact").onclick = () => setCompact(!$("units").classList.contains("compact"));

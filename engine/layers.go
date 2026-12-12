@@ -320,10 +320,12 @@ func drawLayer(ly *layer, p *Params, r *rng, pat, chord int, out *[nTracks][rows
 var arrangements = map[string]*arrangement{
 	"flooded-ruins": withSlots(floodedRuins()),
 	// the same, with the fifth turned into a quiet rub a whole tone above
-	// the drone's pedal, held: murk where dungeon has an open fifth
+	// the drone's pedal, held: murk where dungeon has an open fifth. Its
+	// level follows the drone's, which it rubs against, not the fifth's,
+	// which dungeon brings in only with depth (none at level 0)
 	"flooded-ruins-murk": withSlots(floodedRuins(map[int]layer{
-		trackFifth: {track: trackFifth, on: audible(knobFifthGain), gain: value{knob: knobFifthGain}, patch: slotFifth,
-			steps: []step{{row: 0, pitch: pitch{kind: pitchRoot, semis: -10}, gate: rows, gain: 0.5}}},
+		trackFifth: {track: trackFifth, on: audible(knobDroneGain), gain: value{knob: knobDroneGain}, patch: slotFifth,
+			steps: []step{{row: 0, pitch: pitch{kind: pitchRoot, semis: -10}, gate: rows, gain: 0.45}}},
 	})),
 }
 

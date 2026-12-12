@@ -243,18 +243,22 @@
   #units.compact .unit .args input[type=range] { height: 12px; }
   /* a scrub chip: the fill behind the text is where the value sits in its range */
   .unit .args { align-items: center; }
-  .chip { display: inline-flex; align-items: baseline; gap: 5px; box-sizing: border-box; min-height: 24px; padding: 3px 8px;
+  .arg { display: inline-flex; align-items: baseline; gap: 5px; box-sizing: border-box; min-height: 24px; padding: 3px 8px;
     border: 1px solid var(--line); border-radius: 6px; font-size: 12px; cursor: ns-resize; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
     background: linear-gradient(to right, color-mix(in srgb, var(--k, var(--src)) 22%, transparent) calc(var(--p, 0) * 100%), transparent 0); }
-  .chip .k { color: var(--mut); white-space: nowrap; }
-  .chip .v { color: var(--fg); margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .chip:focus-visible { outline: 2px solid var(--src); outline-offset: 1px; }
-  .chip.scrub { border-color: var(--k, var(--src)); }
-  .chip.typing { cursor: text; }
+  .arg .k { color: var(--mut); white-space: nowrap; }
+  .arg .v { color: var(--fg); margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+  .arg:focus-visible { outline: 2px solid var(--src); outline-offset: 1px; }
+  .arg.scrub { border-color: var(--k, var(--src)); }
+  .arg.typing { cursor: text; }
   .unit .args label.sl { display: inline-flex; gap: 5px; margin: 0; font-size: 12px; }
   .unit .args label.sl output { display: none; }
-  .chip input { width: 8ch; height: 18px; padding: 0 3px; font-size: 12px; text-align: right; }
-  #units.compact .chip { min-height: 20px; padding: 1px 6px; font-size: 11px; }
+  .arg input { box-sizing: border-box; min-width: 5ch; height: 18px; padding: 0 2px; font-size: 12px; text-align: right; }
+  #scrubtip { position: fixed; z-index: 50; pointer-events: none; padding: 3px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap;
+    background: var(--fg); color: var(--bg, #111); font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
+  #scrubtip[hidden] { display: none; }
+  #units.compact .arg { min-height: 20px; padding: 1px 6px; font-size: 11px; }
+  @media (max-width: 560px) { .arg { padding: 3px 6px; gap: 4px; } }
   #units.compact .unit .ops button { padding: 0 5px; font-size: 11px; height: 20px; }
   #units.compact .unit .stack b { height: 9px; width: 5px; }
   #units.compact .unit .stack { min-width: calc(8 * 5px + 7 * 2px); min-height: 9px; padding: 2px 6px; }
@@ -591,7 +595,7 @@ let mutedNow = [];
 // mute list; solo's mutes are worked out on top of these.
 const layerMuted = new Set();
 const last = {};
-function resume(st) { spec = st.spec; specKind = kind; track = st.track; builtin = st.builtin; followPatches(); render(); builtin ? preview() : commit(); }
+function resume(st) { spec = st.spec; specKind = kind; track = st.track; builtin = st.builtin; copiedFrom = ""; followPatches(); render(); builtin ? preview() : commit(); }
 // A lead or slot naming a registered patch carries its units too, and the
 // engine refuses them if they differ from the patch's: a patch edited while
 // this sound was put away has moved on, so take its units again.
@@ -603,6 +607,7 @@ function followPatches() {
   }
 }
 let builtin = false;  // spec is a built-in, unedited: shown and played, not registered
+let copiedFrom = "";  // the built-in the open sound was copied from by its first edit
 let specKind = "";  // the kind spec was opened as: a read-back carries ↺ snapshots only within a sound
 // the library rows and slots folded away, by key (foldable)
 const folded = (() => { try { return new Set(JSON.parse(localStorage.getItem("undertone-studio-folded") || "[]")); } catch { return new Set(); } })();
@@ -726,7 +731,7 @@ function openFirst() {
 function open(name, copy) {
   const s = JSON.parse(U().get(kind, name));
   if (!s) return say(`no ${kind} ${name}`, true);
-  builtin = !registered[kind].has(name);
+  builtin = !registered[kind].has(name); copiedFrom = "";
   if (copy) { s.Name = freeName(name); builtin = false; }
   if (kind === "palette") {
     for (const t of TRACKS) s[cap(t)] = s[cap(t)] || { Name: "", Units: [] };
@@ -869,7 +874,7 @@ function renderCrumbText(c) {
   renderPatchLab();
   if (kind !== "palette") {
     if (kind === "lead") { const u = usedPatch(); c.append(" › ", u ? el("b", null, `patch ${u}`) : "its own units"); }
-    if (builtin) c.append(" (built-in: your first edit makes a copy)");
+    copyNote(c);
     return;
   }
   c.append(" › slot ", el("b", null, track));
@@ -885,7 +890,13 @@ function renderCrumbText(c) {
     };
     c.append(b);
   } else c.append(` → ${holds(track)}`);
+  copyNote(c);
+}
+// The built-in note, and after the first edit the copy's: about as long, so
+// on a phone, where it wraps, the units under it don't jump up a line mid-drag.
+function copyNote(c) {
   if (builtin) c.append(" (built-in: your first edit makes a copy)");
+  else if (copiedFrom) c.append(` (your copy of ${copiedFrom}; the built-in stays)`);
 }
 
 // The stack after each unit, from the engine's own walk (StackTrace), so the
@@ -992,23 +1003,52 @@ function dragUnit(e, from, row) {
 // line of its own on a phone and was hard to hit at small values; a chip
 // keeps a unit to a line or two, and times and frequencies drag on a log
 // scale, so 0.001 to 0.01 takes the same drag as 0.1 to 1.
+const scrubTip = Object.assign(document.createElement("div"), { id: "scrubtip", hidden: true });
+document.body.append(scrubTip);
 function argControl(box, u, j, label, lo, hi, mode, unit) {
   const isLog = mode === "log", isInt = mode === "int", floor = lo || .0005;
   const toPos = (v) => Math.min(1, Math.max(0, isLog ? Math.log(Math.max(v, floor) / floor) / Math.log(hi / floor) : (v - lo) / (hi - lo)));
   const fromPos = (p) => isLog ? (lo === 0 && p <= 0 ? 0 : floor * Math.pow(hi / floor, p)) : lo + p * (hi - lo);
-  const round = (v) => isInt ? Math.round(v) : Math.abs(v) >= 100 ? Math.round(v) : +v.toPrecision(3);
+  // a drag through zero on a linear range lands a hair off it, 1.4e-15,
+  // which would read as noise and widen the chip: snap that to 0. A log
+  // range has no such noise, and its small values are real.
+  const nearZero = !isLog && lo <= 0 && hi >= 0 ? (hi - lo) * 1e-6 : 0;
+  const round = (v) => isInt ? Math.round(v) : Math.abs(v) < nearZero ? 0 : Math.abs(v) >= 100 ? Math.round(v) : +v.toPrecision(3);
   const named = Array.isArray(unit);
-  const chip = el("span", "chip"), k = el("span", "k", shortLabels() ? SHORT[label] || label : label), v = el("span", "v");
+  const chip = el("span", "arg"), k = el("span", "k", shortLabels() ? SHORT[label] || label : label), v = el("span", "v");
   chip.tabIndex = 0; chip.setAttribute("role", "slider"); chip.setAttribute("aria-label", label);
   chip.setAttribute("aria-valuemin", lo); chip.setAttribute("aria-valuemax", hi);
   chip.title = `${label}${named ? ": " + unit.map((s, i) => `${i} ${s}`).join(", ") : unit ? ` (${unit})` : ""}: drag up or down, tap to type, double-tap resets`;
   chip.append(k, v);
   const text = (x) => named && unit[x] != null ? unit[x] : `${x}`;
+  // the chip's own figure is short, so its slot is narrow: no leading zero,
+  // and two figures under 0.01 (.00051). The readout and the editor show it whole.
+  const brief = (x) => {
+    if (named || isInt || x === 0 || Math.abs(x) >= 1) return text(x);
+    const t = `${Math.abs(x) < .01 ? +x.toPrecision(2) : x}`;
+    return t.replace(/^(-?)0\./, "$1.");
+  };
+  // the value's slot is as wide as the widest value a drag can reach, so the
+  // chip never resizes under a finger and its neighbours never reflow. The
+  // samples sit off the round positions (a fine drag lands on .123, not .12)
+  // and fine enough for its steps; a value typed past the range may still widen it.
+  let slot = Math.max(brief(round(fromPos(0))).length, brief(round(fromPos(1))).length);
+  for (let i = 0; i < 1200; i++) slot = Math.max(slot, brief(round(fromPos((i + .618) / 1200))).length);
+  v.style.minWidth = `${slot}ch`;
   const show = () => {
     const x = u.Args[j];
-    v.textContent = text(x);
+    v.textContent = brief(x);
     chip.style.setProperty("--p", toPos(x));
     chip.setAttribute("aria-valuenow", x); chip.setAttribute("aria-valuetext", `${text(x)}${!named && unit ? " " + unit : ""}`);
+  };
+  // the full name, value and unit float above the chip while it drags, out
+  // of the layout and clear of the finger on it
+  const tip = () => {
+    scrubTip.textContent = `${label} ${text(u.Args[j])}${!named && unit ? " " + unit : ""}`;
+    scrubTip.hidden = false;
+    const r = chip.getBoundingClientRect(), w = scrubTip.offsetWidth;
+    scrubTip.style.left = `${Math.min(innerWidth - w - 4, Math.max(4, r.left + r.width / 2 - w / 2))}px`;
+    scrubTip.style.top = `${r.top - scrubTip.offsetHeight - 6}px`;
   };
   const set = (x) => { if (!Number.isFinite(x) || x === u.Args[j]) return; u.Args[j] = x; show(); edited(true); };
   const reset = () => { const d = (DEFAULT_ARGS[u.Op] || [])[j]; if (d != null) set(d); };
@@ -1025,7 +1065,7 @@ function argControl(box, u, j, label, lo, hi, mode, unit) {
     armed = !touch;
     const hold = touch ? setTimeout(() => {
       armed = true; chip.setPointerCapture(e.pointerId);
-      chip.classList.add("scrub"); k.textContent = label; navigator.vibrate?.(8);
+      chip.classList.add("scrub"); tip(); navigator.vibrate?.(8);
     }, 250) : 0;
     if (!touch) chip.setPointerCapture(e.pointerId);
     const move = (ev) => {
@@ -1035,18 +1075,18 @@ function argControl(box, u, j, label, lo, hi, mode, unit) {
         return;
       }
       if (!moved && !touch && Math.abs(ev.clientY - y0) < 4) return;
-      if (!moved) { moved = true; chip.classList.add("scrub"); k.textContent = label; }
+      if (!moved) { moved = true; chip.classList.add("scrub"); }
       // 150 px of drag spans the range; a finger moved well out to the side
       // of the chip, or shift, drags eight times finer
       const fine = ev.shiftKey || Math.abs(ev.clientX - x0) > 60 ? 8 : 1;
       pos = Math.min(1, Math.max(0, pos + (y - ev.clientY) / 150 / fine)); y = ev.clientY;
       set(round(fromPos(pos)));
-      if (!named && unit) v.textContent = `${text(u.Args[j])} ${unit}`;
+      tip();
     };
     const done = () => {
       clearTimeout(hold); armed = false;
       chip.removeEventListener("pointermove", move); chip.removeEventListener("pointerup", up); chip.removeEventListener("pointercancel", done);
-      chip.classList.remove("scrub"); k.textContent = shortLabels() ? SHORT[label] || label : label; show();
+      chip.classList.remove("scrub"); scrubTip.hidden = true; show();
     };
     const up = () => {
       const held = armed && touch;
@@ -1061,6 +1101,7 @@ function argControl(box, u, j, label, lo, hi, mode, unit) {
   });
   const type = () => {
     const n = el("input"); n.type = "text"; n.inputMode = "decimal"; n.value = u.Args[j]; n.setAttribute("aria-label", label);
+    n.style.width = `${v.offsetWidth}px`;
     chip.classList.add("typing"); v.replaceWith(n); n.focus(); n.select();
     let done = false;
     const close = (keep) => {
@@ -1275,7 +1316,7 @@ function commit(refire) {
   let audMoves = false;
   if (builtin) {  // the first edit of a built-in: it becomes a copy
     builtin = false;
-    const was = spec.Name;
+    const was = spec.Name; copiedFrom = was;
     if (JSON.parse(U().names(kind)).includes(spec.Name) && !registered[kind].has(spec.Name)) spec.Name = freeName(spec.Name);
     if (kind !== "shot" && kind !== "patch" && inBed[kind] === was) inBed[kind] = spec.Name;  // the copy plays where the built-in did
     audMoves = kind === "patch" && inBed.lead === AUD && audFor === was;  // and AUD moves to the copy, once it is registered

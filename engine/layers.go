@@ -322,9 +322,11 @@ var arrangements = map[string]*arrangement{
 	// the same, with the fifth turned into a quiet rub a whole tone above
 	// the drone's pedal, held: murk where dungeon has an open fifth. Its
 	// level follows the drone's, which it rubs against, not the fifth's,
-	// which dungeon brings in only with depth (none at level 0)
+	// which dungeon brings in only with depth (none at level 0). It plays on
+	// the drone's patch: the fifth's sine pair this low is lost on a laptop
+	// or phone speaker, where a saw's harmonics carry and beat
 	"flooded-ruins-murk": withSlots(floodedRuins(map[int]layer{
-		trackFifth: {track: trackFifth, on: audible(knobDroneGain), gain: value{knob: knobDroneGain}, patch: slotFifth,
+		trackFifth: {track: trackFifth, on: audible(knobDroneGain), gain: value{knob: knobDroneGain}, patch: slotDrone,
 			steps: []step{{row: 0, pitch: pitch{kind: pitchRoot, semis: -10}, gate: rows, gain: 0.45}}},
 	})),
 }

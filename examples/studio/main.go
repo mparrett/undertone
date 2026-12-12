@@ -251,6 +251,8 @@ func main() {
 				return marshal(engine.PaletteNames())
 			case "mood":
 				return marshal(engine.MoodNames())
+			case "arrangement":
+				return marshal(engine.ArrangementNames())
 			case "patch":
 				return marshal(engine.PatchNames())
 			}

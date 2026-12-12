@@ -127,7 +127,13 @@ func rawGenerator(w io.Writer, p Params) {
 			drawTap = func(r rng) { end = r.s }
 			out, l := drawPattern(p, pat, c)
 			drawTap = nil
-			fmt.Fprintf(w, "pat %d chord %d drew %d lead %v pad %v rng %x\n", pat, c, l.chord, l.lead, l.pad, end)
+			// the pad's strikes as on and voice: their rows and gates show in
+			// the voiced rows below
+			pad := struct {
+				on    [2]bool
+				voice [2]int8
+			}{l.pad.on, l.pad.voice}
+			fmt.Fprintf(w, "pat %d chord %d drew %d lead %v pad %v rng %x\n", pat, c, l.chord, l.lead, pad, end)
 			l.voice(&p, &out)
 			traceRows(w, &out)
 		}

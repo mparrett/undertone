@@ -70,6 +70,11 @@ type Params struct {
 	// draws are those of the full mix; zeroing a density or gain instead would
 	// change what every other layer plays.
 	Mute Layers
+	// Arrangement names the layer table the generator plays (layers.go):
+	// "" is the built-in six, and a named one replaces some of their slots
+	// and keeps the rest. Experimental: the table is the engine's own, and
+	// which names exist may change.
+	Arrangement string
 
 	// LeadDB, PadDB and BassDB trim the lead, the pad and a theme's grid bass,
 	// in dB, to balance a mix without re-authoring a patch. They are offsets,
@@ -381,11 +386,16 @@ func (l *leadLine) count() (n int) {
 	return n
 }
 
-// padLine is the pad's two strikes, at rows 0 and 8, as an index into the
-// stacked tones 0, 2, 4.
+// padLine is the pad's strikes, at most two, each an index into the
+// stacked tones 0, 2, 4 at its row, ringing gate rows. n is how many strikes
+// the pad's layer has: the built-in pad strikes at rows 0 and 8 for 6 rows,
+// and memory and the arc's shade only turn on a strike the layer has.
 type padLine struct {
 	on    [2]bool
 	voice [2]int8
+	row   [2]int8
+	gate  [2]int8
+	n     int8
 }
 
 // lines is a pattern's melody before it is voiced: the chord it stands on,
@@ -401,13 +411,14 @@ type lines struct {
 // voice writes the lead's and pad's notes into a pattern.
 func (l *lines) voice(p *Params, out *[nTracks][rows]trackRow) {
 	chord := chordAt(*p, l.chord)
-	for k, row := range []int{0, 8} {
+	for k := range l.pad.n {
+		row := l.pad.row[k]
 		out[2][row] = trackRow{}
 		if l.pad.on[k] {
 			// Every other tone: a triad in seven tones. In five it is the
 			// open voicing pentatonic music uses: root, third and sixth in
 			// major pentatonic, a stack of fourths in minor.
-			out[2][row] = trackRow{chord + p.Scale[2*l.pad.voice[k]], 0.7 * trimGain(p.PadDB, p.MoodPadDB), 6, p.Palette.Pad}
+			out[2][row] = trackRow{chord + p.Scale[2*l.pad.voice[k]], 0.7 * trimGain(p.PadDB, p.MoodPadDB), int(l.pad.gate[k]), p.Palette.Pad}
 		}
 	}
 	g := 0.55 * leadGain(p.LeadName) * trimGain(p.LeadDB, p.MoodLeadDB)
@@ -437,7 +448,7 @@ func drawPattern(p Params, pat, chordIdx int) (out [nTracks][rows]trackRow, l li
 		k = chordIdx
 	}
 	l.chord = k
-	drawLayers(builtinLayers[:], &p, &r, pat, chordAt(p, k), &out, &l)
+	drawLayers(arrangementFor(p.Arrangement), &p, &r, pat, chordAt(p, k), &out, &l)
 	if drawTap != nil {
 		drawTap(r)
 	}

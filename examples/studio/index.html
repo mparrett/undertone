@@ -1008,8 +1008,10 @@ function argControl(box, u, j, label, lo, hi, mode, unit) {
 // A chip for one number: get reads it, put stores it and passes it on, def
 // is what a double tap resets it to. mode is "log", "int", "logint" (whole
 // numbers on a log scale) or linear; unit is a suffix, or a list of names
-// for the values of an int. chip.show() redraws it after get changes elsewhere.
-function scrubChip({ label, short, lo, hi, mode, unit, get, put, def }) {
+// for the values of an int. A typed value may go past the drag's range, as
+// a unit's argument may; strict clamps it to the range, for numbers the
+// studio itself only takes within it. chip.show() redraws it after get changes elsewhere.
+function scrubChip({ label, short, lo, hi, mode, unit, get, put, def, strict }) {
   const isLog = mode === "log" || mode === "logint", isInt = mode === "int" || mode === "logint", floor = lo || .0005;
   const toPos = (v) => Math.min(1, Math.max(0, isLog ? Math.log(Math.max(v, floor) / floor) / Math.log(hi / floor) : (v - lo) / (hi - lo)));
   const fromPos = (p) => isLog ? (lo === 0 && p <= 0 ? 0 : floor * Math.pow(hi / floor, p)) : lo + p * (hi - lo);
@@ -1111,7 +1113,10 @@ function scrubChip({ label, short, lo, hi, mode, unit, get, put, def }) {
     const close = (keep) => {
       if (done) return; done = true;
       n.replaceWith(v); chip.classList.remove("typing");
-      if (keep && n.value.trim() !== "") set(isInt ? Math.round(+n.value) : +n.value);
+      if (keep && n.value.trim() !== "") {
+        const t = isInt ? Math.round(+n.value) : +n.value;
+        set(strict ? Math.min(hi, Math.max(lo, t)) : t);
+      }
       show(); chip.focus({ preventScroll: true });
     };
     n.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") close(true); else if (e.key === "Escape") close(false); });
@@ -1859,7 +1864,7 @@ function renderGate() {
   const shot = kind === "shot", key = shot ? "GateMS" : "Gate";
   if (!gateOpened.has(spec)) gateOpened.set(spec, spec[key]);
   const s = spec;
-  box.replaceChildren(scrubChip({ label: "gate", lo: 1, hi: shot ? 10000 : 16, mode: shot ? "logint" : "int", unit: shot ? "ms" : "rows",
+  box.replaceChildren(scrubChip({ label: "gate", strict: true, lo: 1, hi: shot ? 10000 : 16, mode: shot ? "logint" : "int", unit: shot ? "ms" : "rows",
     get: () => s[key], def: () => gateOpened.get(s),
     put: (x) => { s[key] = x; clearTimeout(refireTimer); refireTimer = setTimeout(() => { refireTimer = 0; commit(true); }, 60); } }));
 }
@@ -1883,7 +1888,7 @@ $("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !==
 // No bed: every layer muted. The engine keeps running, so a shot's degree is
 // still read in the mood's scale; shots sit above the mute.
 $("silent").onclick = () => { bedOn = !bedOn; if (!bedOn) solo = false; bedChips(); };
-$("gainbox").append(scrubChip({ label: "gain", lo: 0, hi: 2, get: () => shotGain, def: () => 1, put: (x) => { shotGain = x; showKeyTake(); } }));
+$("gainbox").append(scrubChip({ label: "gain", strict: true, lo: 0, hi: 2, get: () => shotGain, def: () => 1, put: (x) => { shotGain = x; showKeyTake(); } }));
 for (const id of ["level", "tension", "seed"]) {
   const r = $(id), o = r.nextElementSibling, n = document.querySelector(`.num[data-for=${id}]`); o.value = r.value;
   if (n) { n.min = r.min; n.max = r.max; n.step = r.step; n.value = r.value;

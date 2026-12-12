@@ -244,7 +244,7 @@
   /* a scrub chip: the fill behind the text is where the value sits in its range */
   .unit .args { align-items: center; }
   .chip { display: inline-flex; align-items: baseline; gap: 5px; box-sizing: border-box; min-height: 24px; padding: 3px 8px;
-    border: 1px solid var(--line); border-radius: 6px; font-size: 12px; cursor: ns-resize; user-select: none; touch-action: none;
+    border: 1px solid var(--line); border-radius: 6px; font-size: 12px; cursor: ns-resize; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
     background: linear-gradient(to right, color-mix(in srgb, var(--k, var(--src)) 22%, transparent) calc(var(--p, 0) * 100%), transparent 0); }
   .chip .k { color: var(--mut); white-space: nowrap; }
   .chip .v { color: var(--fg); margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -985,7 +985,9 @@ function dragUnit(e, from, row) {
 }
 // An argument is a scrub chip: drag up or down to change it, sideways out
 // of the chip for a finer drag; tap to type a value, double-tap for the
-// op's default. Arrow keys nudge it, shift for bigger steps. A slider took a
+// op's default. A finger holds the chip a moment before it drags, because
+// on a phone the chips cover most of a unit and a swipe that starts on one
+// is usually a scroll. Arrow keys nudge it, shift for bigger steps. A slider took a
 // line of its own on a phone and was hard to hit at small values; a chip
 // keeps a unit to a line or two, and times and frequencies drag on a log
 // scale, so 0.001 to 0.01 takes the same drag as 0.1 to 1.
@@ -1010,15 +1012,28 @@ function argControl(box, u, j, label, lo, hi, mode, unit) {
   const set = (x) => { if (!Number.isFinite(x) || x === u.Args[j]) return; u.Args[j] = x; show(); edited(true); };
   const reset = () => { const d = (DEFAULT_ARGS[u.Op] || [])[j]; if (d != null) set(d); };
 
-  let tapTimer = 0, lastTap = 0;
+  let tapTimer = 0, lastTap = 0, armed = false;
+  // once a held finger drags, the page must not scroll under it
+  chip.addEventListener("touchmove", (e) => { if (armed) e.preventDefault(); }, { passive: false });
   chip.addEventListener("pointerdown", (e) => {
     if (e.button || chip.classList.contains("typing")) return;
-    e.preventDefault(); chip.focus({ preventScroll: true });
-    chip.setPointerCapture(e.pointerId);
+    const touch = e.pointerType === "touch";
+    if (!touch) { e.preventDefault(); chip.focus({ preventScroll: true }); }
     let pos = toPos(u.Args[j]), y = e.clientY, moved = false;
     const x0 = e.clientX, y0 = e.clientY;
+    armed = !touch;
+    const hold = touch ? setTimeout(() => {
+      armed = true; chip.setPointerCapture(e.pointerId);
+      chip.classList.add("scrub"); k.textContent = label; navigator.vibrate?.(8);
+    }, 250) : 0;
+    if (!touch) chip.setPointerCapture(e.pointerId);
     const move = (ev) => {
-      if (!moved && Math.abs(ev.clientY - y0) < 4) return;
+      if (!armed) {
+        // a finger that moves before the hold is up is scrolling the page
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) { moved = true; done(); }
+        return;
+      }
+      if (!moved && !touch && Math.abs(ev.clientY - y0) < 4) return;
       if (!moved) { moved = true; chip.classList.add("scrub"); k.textContent = label; }
       // 150 px of drag spans the range; a finger moved well out to the side
       // of the chip, or shift, drags eight times finer
@@ -1027,15 +1042,21 @@ function argControl(box, u, j, label, lo, hi, mode, unit) {
       set(round(fromPos(pos)));
       if (!named && unit) v.textContent = `${text(u.Args[j])} ${unit}`;
     };
+    const done = () => {
+      clearTimeout(hold); armed = false;
+      chip.removeEventListener("pointermove", move); chip.removeEventListener("pointerup", up); chip.removeEventListener("pointercancel", done);
+      chip.classList.remove("scrub"); k.textContent = shortLabels() ? SHORT[label] || label : label; show();
+    };
     const up = () => {
-      chip.removeEventListener("pointermove", move); chip.removeEventListener("pointerup", up); chip.removeEventListener("pointercancel", up);
-      if (moved) { chip.classList.remove("scrub"); k.textContent = shortLabels() ? SHORT[label] || label : label; show(); return; }
+      const held = armed && touch;
+      done();
+      if (moved || held) return;
       const now = performance.now();
       if (now - lastTap < 300) { clearTimeout(tapTimer); lastTap = 0; reset(); return; }
       // wait out a second tap before opening the editor, so a double tap resets
       lastTap = now; tapTimer = setTimeout(type, 300);
     };
-    chip.addEventListener("pointermove", move); chip.addEventListener("pointerup", up); chip.addEventListener("pointercancel", up);
+    chip.addEventListener("pointermove", move); chip.addEventListener("pointerup", up); chip.addEventListener("pointercancel", done);
   });
   const type = () => {
     const n = el("input"); n.type = "text"; n.inputMode = "decimal"; n.value = u.Args[j]; n.setAttribute("aria-label", label);

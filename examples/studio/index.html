@@ -2465,8 +2465,9 @@ function playLinked(again = false) {
 }
 function openFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
-  // a link to a shot or a take is about that sound, so it opens with the bed muted
-  if (h.get("shot") || h.get("take")) { bedOn = false; $("silent").classList.add("on"); }
+  // a link to a shot, or to a take alone, is about that sound, so it opens
+  // with the bed muted; a take riding on a palette or lead link is not
+  if (h.get("shot") || (h.get("take") && !h.get("palette") && !h.get("lead"))) { bedOn = false; $("silent").classList.add("on"); }
   for (const k of ["shot", "lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); }
   // a theme link is about the THEME section, which sits below the units
   if (h.get("theme") && openTheme(h.get("theme"))) $("themesec").scrollIntoView({ block: "start" });

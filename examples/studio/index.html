@@ -109,9 +109,8 @@
   .ukey .to { margin: 0 1px; }
   .ukey.skey b { display: inline-block; width: 6px; height: 12px; border-radius: 2px; background: var(--mod); margin-right: 4px; }
   .ukey.skey b.sig { background: var(--src); }
-  .scoperow.thin label.fade { display: none; }
+  .scoperow.thin label.fade { display: none; }  /* the thin strip draws no fading marks worth tuning */
   .scopetab { margin: 0 0 -1px; } .scopetab .lab { margin: 0 auto 4px 0; } .scopefade { margin: 4px 0 0; }
-  #scope.thin { height: 38px; }  /* the thin strip draws no fading marks worth tuning */
   .edgebar.top + #units { margin-top: 0; }
   .edgebar.top .edge { border-radius: 8px 8px 0 0; border-top: 1px solid var(--line); border-bottom: none; white-space: nowrap; }
   .edgebar label.fade { display: flex; gap: 6px; align-items: center; color: var(--mut); font-size: 12px; }
@@ -137,7 +136,7 @@
   .chip.on { color: var(--fg); border-color: var(--src); background: color-mix(in srgb, var(--src) 18%, var(--panel)); }
   /* registered this session: dashed and in the control colour, so it can't be read as selected (solid gold) */
   .chip.reg { font-style: italic; border-style: dashed; border-color: color-mix(in srgb, var(--mod) 70%, var(--line)); }
-  #scope.thin { height: 34px; }  /* full, about the bed card's height */
+  #scope.thin { height: 34px; }
   /* the controls, and under them the layers' meters, small: each one's column mutes its layer */
   #bed { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
   #bed .meterbox { display: flex; flex-direction: column; height: 46px; margin-top: 6px; }

@@ -947,24 +947,30 @@ function copyNote(c) {
 // play in, which the mood sets.
 function renderBenchSub() {
   if (!spec) return;
-  const n = spec.Name, mood = lastBed?.mood || $("mood").value, out = [];
-  if (kind === "shot") out.push("fired by the game, over the music");
-  else if (kind === "lead") out.push(n === bedNow.lead ? "<b>the music plays this lead</b>" : `not in the music: it plays <b>${bedNow.lead || "no lead"}</b>, and a pad borrows this one in`);
-  else if (kind === "palette") out.push(n === bedNow.palette ? "<b>the music plays this palette</b>" : `not in the music: it plays <b>${bedNow.palette || "no palette"}</b>, and a pad borrows this one in`);
-  else if (kind === "patch") {
+  // nodes, not HTML: the names in it are typed or pasted
+  const n = spec.Name, mood = lastBed?.mood || $("mood").value, B = (t) => el("b", null, t), parts = [];
+  if (kind === "shot") parts.push(["fired by the game, over the music"]);
+  else if (kind === "lead" || kind === "palette") {
+    const now = kind === "lead" ? bedNow.lead : bedNow.palette;
+    parts.push(n === now ? [B(`the music plays this ${kind}`)] : ["not in the music: it plays ", B(now || `no ${kind}`), ", and a pad borrows this one in"]);
+  } else if (kind === "patch") {
     const used = usedBy(n), was = copiedFrom ? usedBy(copiedFrom).length : 0;
     // a copy starts unused: the slots and leads using the built-in keep it
-    out.push(used.length ? `used by ${used.length}: ${used.join(", ")}` : was ? `used by nothing yet: the ${was} using ${copiedFrom} keep the built-in` : "used by nothing yet");
+    parts.push([used.length ? `used by ${used.length}: ${used.join(", ")}` : was ? `used by nothing yet: the ${was} using ${copiedFrom} keep the built-in` : "used by nothing yet"]);
   }
-  out.push(`pads play in <b>${mood}</b>'s key`);
-  $("benchsub").innerHTML = out.join(" · ");
+  parts.push(["pads play in ", B(mood), "'s key"]);
+  $("benchsub").replaceChildren(...parts.flatMap((p, i) => i ? [" · ", ...p] : p));
 }
 // Every palette slot and lead whose units are this patch's: a slot names a
 // patch, or holds a copy of its units; a lead holds a copy.
 function usedBy(n) {
   const u = patchUnits[n], out = [];
   if (!u) return out;
-  const same = (p) => p && (p.Name === n || JSON.stringify(p.Units || []) === u);
+  // a named slot uses the patch it names; a nameless slot or a lead holds units,
+  // and uses the patch those units are, the first with them (as usedPatch reads it),
+  // so a copy not yet edited doesn't claim the original's users
+  const owner = (units) => Object.keys(patchUnits).find((k) => patchUnits[k] === units);
+  const same = (p) => p && (p.Name ? p.Name === n : owner(JSON.stringify(p.Units || [])) === n);
   for (const pn of JSON.parse(U().names("palette"))) {
     if (retired.palette.has(pn)) continue;
     const ps = JSON.parse(U().get("palette", pn) || "null");
@@ -973,7 +979,7 @@ function usedBy(n) {
   for (const ln of JSON.parse(U().names("lead"))) {
     if (ln === AUD || retired.lead.has(ln)) continue;
     const l = JSON.parse(U().get("lead", ln) || "null");
-    if (l && JSON.stringify(l.Units || []) === u) out.push(`lead ${ln}`);
+    if (l && owner(JSON.stringify(l.Units || [])) === n) out.push(`lead ${ln}`);
   }
   return out;
 }

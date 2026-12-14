@@ -56,7 +56,6 @@
   .liblab { white-space: nowrap; color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
   /* what the bed plays, a line above what the editor has open */
   /* the bed's line and the editor's: a rule and a label each keep them apart */
-  .crumb .linelab { display: inline-block; width: 72px; color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
   header.top .lab:first-child { margin-top: 0; }
   main.loading { opacity: .45; pointer-events: none; }
   h1 { font-size: 14px; letter-spacing: .2em; color: var(--mut); margin: 0 0 4px; font-weight: 600; }
@@ -76,6 +75,17 @@
   .edgebar.top { margin: 12px 0 -1px; flex-wrap: wrap; align-items: flex-end; row-gap: 8px; }
   /* PATCH and its gate on the left, AUDITION in the space to their right, so the pads sit by the
      sound being edited instead of under the whole list; stacked until the editor column is wide enough */
+  /* the workbench: the open sound, what it is and how you reached it, its pads; the units fold away under "edit" */
+  #bench { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  #bench > #crumbline { margin: 0; font-size: 14px; } #bench #crumbkind { text-transform: uppercase; letter-spacing: .1em; margin-right: 6px; }
+  #benchsub { margin: 4px 0 10px; } #benchsub b { color: var(--fg); font-weight: 500; }
+  .state { font-size: 11px; border-radius: 10px; padding: 1px 9px; border: 1px solid; margin: 0 6px; white-space: nowrap; }
+  .state.builtin { color: var(--mut); border-color: var(--line); }
+  .state.copy { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); }
+  .state.yours { color: var(--out); border-color: color-mix(in srgb, var(--out) 40%, var(--line)); }
+  #bench.folded .unitshead, #bench.folded .unitsbar, #bench.folded #units, #bench.folded #addopbar { display: none; }
+  .benchtab .lab { margin: 0 auto 4px 0; }
+  #bench #patchlab, #bench #audlab { margin-top: 0; }
   .unitstop { display: grid; gap: 0 40px; }
   @media (min-width: 1180px) { .unitstop { grid-template-columns: auto minmax(0, 1fr); align-items: start; } }
   .unitstop > * { min-width: 0; }
@@ -504,8 +514,11 @@
     <span class="chip" id="kitdef" title="leave this lane to the default kit">default kit</span>
   </div>
 
-  <p class="crumb" id="crumbline"><span class="linelab">editing</span><b id="crumbkind"></b>
-    <input type="text" id="name" spellcheck="false" title="the open sound's name, the one a game triggers or names it by; a new name asks before it makes a new sound"><span id="crumb"></span></p>
+  <div class="edgebar top benchtab"><span class="lab">WORKBENCH</span><button id="editfold" class="edge"></button></div>
+  <div id="bench">
+  <p class="crumb" id="crumbline"><b id="crumbkind"></b>
+    <input type="text" id="name" spellcheck="false" title="the open sound's name, the one a game triggers or names it by; a new name asks before it makes a new sound"><span id="benchstate" class="state"></span><span id="crumb"></span></p>
+  <p class="hint" id="benchsub"></p>
   <div class="unitstop">
   <div class="unitshead">
   <div class="lab" id="patchlab" data-k="patch" title="the patch the units below make: one sound, a stack of units read top to bottom">PATCH</div>
@@ -528,7 +541,8 @@
     <button id="compact" class="edge"></button></div>
   <div id="units"></div>
 
-  <div class="bar"><select id="addop"><option value="">+ add a unit…</option></select></div>
+  <div class="bar" id="addopbar"><select id="addop"><option value="">+ add a unit…</option></select></div>
+  </div>
 
   <div class="ednrow">
   <div class="edncol">
@@ -922,8 +936,46 @@ function renderCrumbText(c) {
 // The built-in note, and after the first edit the copy's: about as long, so
 // on a phone, where it wraps, the units under it don't jump up a line mid-drag.
 function copyNote(c) {
-  if (builtin) c.append(" (built-in: your first edit makes a copy)");
-  else if (copiedFrom) c.append(` (your copy of ${copiedFrom}; the built-in stays)`);
+  const b = $("benchstate");
+  b.className = "state " + (builtin ? "builtin" : copiedFrom ? "copy" : "yours");
+  b.textContent = builtin ? "built-in" : copiedFrom ? `your copy of ${copiedFrom}` : "yours";
+  b.title = builtin ? "as it ships: your first edit makes a copy under a new name" : copiedFrom ? `your edits, under a new name; the built-in ${copiedFrom} stays as it was` : "made in this session";
+  renderBenchSub();
+}
+// The line under the header: whether the music plays the open sound, what
+// uses a patch (an edit to it is heard in every one), and the key the pads
+// play in, which the mood sets.
+function renderBenchSub() {
+  if (!spec) return;
+  const n = spec.Name, mood = lastBed?.mood || $("mood").value, out = [];
+  if (kind === "shot") out.push("fired by the game, over the music");
+  else if (kind === "lead") out.push(n === bedNow.lead ? "<b>the music plays this lead</b>" : `not in the music: it plays <b>${bedNow.lead || "no lead"}</b>, and a pad borrows this one in`);
+  else if (kind === "palette") out.push(n === bedNow.palette ? "<b>the music plays this palette</b>" : `not in the music: it plays <b>${bedNow.palette || "no palette"}</b>, and a pad borrows this one in`);
+  else if (kind === "patch") {
+    const used = usedBy(n), was = copiedFrom ? usedBy(copiedFrom).length : 0;
+    // a copy starts unused: the slots and leads using the built-in keep it
+    out.push(used.length ? `used by ${used.length}: ${used.join(", ")}` : was ? `used by nothing yet: the ${was} using ${copiedFrom} keep the built-in` : "used by nothing yet");
+  }
+  out.push(`pads play in <b>${mood}</b>'s key`);
+  $("benchsub").innerHTML = out.join(" · ");
+}
+// Every palette slot and lead whose units are this patch's: a slot names a
+// patch, or holds a copy of its units; a lead holds a copy.
+function usedBy(n) {
+  const u = patchUnits[n], out = [];
+  if (!u) return out;
+  const same = (p) => p && (p.Name === n || JSON.stringify(p.Units || []) === u);
+  for (const pn of JSON.parse(U().names("palette"))) {
+    if (retired.palette.has(pn)) continue;
+    const ps = JSON.parse(U().get("palette", pn) || "null");
+    if (ps) for (const t of [...TRACKS, ...LANES]) if (same(slotOf(ps, t))) out.push(`${pn} › ${t}`);
+  }
+  for (const ln of JSON.parse(U().names("lead"))) {
+    if (ln === AUD || retired.lead.has(ln)) continue;
+    const l = JSON.parse(U().get("lead", ln) || "null");
+    if (l && JSON.stringify(l.Units || []) === u) out.push(`lead ${ln}`);
+  }
+  return out;
 }
 
 // The stack after each unit, from the engine's own walk (StackTrace), so the
@@ -1650,6 +1702,7 @@ function renderNowPlaying(v, over) {
   bedNow.patch = bedNow.lead === AUD ? audFor : "";
   for (const row of $("names").children) for (const c of row.querySelectorAll(".chip")) c.classList.toggle("bed", bedNow[row.dataset.k] === c.textContent);
   if (kind !== "palette") { $("tracks").replaceChildren(); idleSlots(); }  // they follow the bed
+  renderBenchSub();
 }
 // The mood tree: what the mood plays, as the bed derived it. Its leads, the
 // seed's pick marked ▶, and its palette with the patch in every slot; or what
@@ -2156,6 +2209,13 @@ $("play").onclick = () => { const on = !playing || shotAlone; setPlaying(on); if
 // at most one is on: turning one on turns the other off.
 const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null; renderCrumb(); } auditionBed = false; keepOn(); $("solo").classList.toggle("on", solo); $("silent").classList.toggle("on", !bedOn); quietCue(); applyBed(); };
 foldable($("trackbox"), "slots", $("trackbox").querySelector(".lab"));
+// The units fold away under "edit": the workbench opens on the sound and its
+// pads, a quiet first look; unfolded, it stays so on this browser.
+const setEdit = (on) => { $("bench").classList.toggle("folded", !on); $("editfold").textContent = on ? "edit ▴" : "edit ▾";
+  $("editfold").title = on ? "fold the units away" : "the units that make the sound: change them to change it";
+  try { localStorage.setItem("studio-edit", on ? "1" : ""); } catch {} };
+$("editfold").onclick = () => setEdit($("bench").classList.contains("folded"));
+try { setEdit(localStorage.getItem("studio-edit") === "1"); } catch { setEdit(false); }
 // The right column shows the mood's tree, or the whole library. The tree is
 // the quiet first look; a link to a sound opens on the library, where it is.
 const setRight = (lib) => { $("moodtree").hidden = lib; document.querySelector("header.top .open").hidden = !lib;

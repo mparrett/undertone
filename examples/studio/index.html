@@ -410,7 +410,7 @@
     <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
     <button id="play" disabled>loading…</button>
     <span class="chip" id="solo" title="hear only the layer being edited">solo</span>
-    <span class="chip on" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
+    <span class="chip" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
   <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>
   <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
   <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
@@ -644,7 +644,7 @@ let copiedFrom = "";  // the built-in the open sound was copied from by its firs
 let specKind = "";  // the kind spec was opened as: a read-back carries ↺ snapshots only within a sound
 // the library rows and slots folded away, by key (foldable)
 const folded = (() => { try { return new Set(JSON.parse(localStorage.getItem("undertone-studio-folded") || "[]")); } catch { return new Set(); } })();
-let kind = "shot", spec = null, track = "drone", playing = false, solo = false, bedOn = false;  // the bed starts silent: shots are most of the work
+let kind = "shot", spec = null, track = "drone", playing = false, solo = false, bedOn = true;  // the bed plays from the start; a link to a shot or a take mutes it (openFromHash)
 const registered = { shot: new Set(), lead: new Set(), palette: new Set(), patch: new Set() };
 // Names renamed away. The engine can't unregister a name, so a renamed sound
 // stays playable under its old name but leaves the list.
@@ -2465,6 +2465,8 @@ function playLinked(again = false) {
 }
 function openFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
+  // a link to a shot or a take is about that sound, so it opens with the bed muted
+  if (h.get("shot") || h.get("take")) { bedOn = false; $("silent").classList.add("on"); }
   for (const k of ["shot", "lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); }
   // a theme link is about the THEME section, which sits below the units
   if (h.get("theme") && openTheme(h.get("theme"))) $("themesec").scrollIntoView({ block: "start" });

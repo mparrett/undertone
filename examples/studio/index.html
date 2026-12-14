@@ -2209,6 +2209,10 @@ function meters() {
       if (l === 0 && ns[i + 1] !== lastDrone) { if (lastDrone >= 0) bedMark("chord", NOTE[ns[i + 1] % 12]); lastDrone = ns[i + 1]; }
     }
   }
+  // marks are trimmed here, not in scope(): the scope may be off for the whole visit,
+  // and the notes still arrive every frame
+  const t = now();
+  while (marks.length && t - marks[0].t > FADE * 4) marks.shift();
   if (!$("scoperow").hidden) scope();
   showState();
   if (U() && playing) JSON.parse(U().levels()).forEach((v, i) => { $("meters").children[i].firstChild.style.height = `${!bedOn || mutedNow.includes(LAYERS[i]) ? 0 : Math.min(100, Math.sqrt(v) * 140)}%`; });
@@ -2281,7 +2285,6 @@ function scope() {
     const p = U().position();
     if (p && `${p}` !== lastPos) { lastPos = `${p}`; if (p[0] % 2 === 0) marks.push({ t, kind: "tick", a: p[0] === 0 ? 0.32 : 0.1 }); }
   }
-  while (marks.length && t - marks[0].t > FADE * 4) marks.shift();
   g.fillStyle = "#07090a"; g.fillRect(0, 0, w, h);
   g.font = "10px system-ui"; g.textBaseline = "middle";
   // Paused, nothing sweeps: a moving cursor read as sound. The lanes breathe

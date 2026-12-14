@@ -1479,22 +1479,27 @@ document.addEventListener("focusin", (e) => { if (e.target.type === "number") e.
 // the bed the user started, or unmuted, is theirs and plays on. play, space
 // and the bed chips clear these, since then the user has chosen.
 let auditionPlaying = false, auditionBed = false;
-// Play starts the bed, and only play does. A shot or take fired while stopped
-// plays alone: the engine runs for it with the bed held silent, and stops
-// once it has rung out (a tail after the last firing). The play button stays
-// as it was, so a stopped studio still reads as stopped.
-let shotAlone = false, shotAloneTimer = 0;
+// Play starts the bed, and only play does. A pad pressed while stopped plays
+// its sound alone: a shot or take over the bed held silent; a lead, patch or
+// palette slot soloed, its own layer the only one sounding. The engine runs
+// for it and stops once it has rung out (a tail after the last press). The
+// play button stays as it was, so a stopped studio still reads as stopped.
+// shotAlone is that state for every kind; soloAlone says it plays soloed.
+let shotAlone = false, soloAlone = false, shotAloneTimer = 0;
 const SHOT_TAIL = 3000;
-function hearShotAlone(ms = SHOT_TAIL) {
-  if (playing && !shotAlone) return;  // playing: the shot sounds over the bed, as mute has it
-  if (!playing) { playing = true; shotAlone = true; U().play(); U().musicGain(0); }
+function hearAlone(ms, soloed) {
+  if (playing && !shotAlone) return;  // playing: in the mix, as mute and solo have it
+  const fresh = !playing;
+  if (fresh) { playing = true; shotAlone = true; U().play(); }
+  if (fresh || soloAlone !== soloed) { soloAlone = soloed; applyBed(); }
   clearTimeout(shotAloneTimer);
   shotAloneTimer = setTimeout(endShotAlone, ms);
 }
+const hearShotAlone = (ms = SHOT_TAIL) => hearAlone(ms, false);
 function endShotAlone() {
   clearTimeout(shotAloneTimer); shotAloneTimer = 0;
   if (!shotAlone) return;
-  shotAlone = false; playing = false; U().stop();
+  shotAlone = false; soloAlone = false; playing = false; U().stop();
 }
 // What an audition or solo put in the bed, {k, n, prev}: what it lent, and
 // what was there before, which it gets back when they end, unless the user
@@ -1532,9 +1537,8 @@ function hearOpen() {
   renderCrumb();
 }
 function audible() {
-  if (!playing || shotAlone) { setPlaying(true); auditionPlaying = true; }  // a shot alone hands the engine over
   hearOpen();
-  if (!bedOn || (kind === "palette" && solo)) { const was = !bedOn; bedOn = true; solo = kind === "lead" || kind === "patch"; bedChips(); auditionBed = was; }
+  hearAlone(SHOT_TAIL, true);  // stopped: this sound soloed for a tail; playing: in the mix
 }
 function stopAudition() {
   stopLoop();
@@ -1615,7 +1619,7 @@ function applyBed() {
   const layer = kind === "lead" || kind === "patch" ? "lead" : LANES.includes(track) ? "drums" : track;
   // mute is music gain 0, not a layer mute: the bed goes silent but its delay and
   // room still carry the shots, as a game with its music off hears them
-  const muted = mutedNow = LAYERS.filter((l) => layerMuted.has(l) || (solo && kind !== "shot" && l !== layer));
+  const muted = mutedNow = LAYERS.filter((l) => layerMuted.has(l) || ((solo || soloAlone) && kind !== "shot" && l !== layer));
   // The bed is a mood derived, with what was put in the bed laid over it:
   // the map a game hands undertone/set-parameters.
   const d = U().deriveSpec($("mood").value, seedText, +$("level").value, +$("tension").value);
@@ -1624,7 +1628,9 @@ function applyBed() {
     ...(known("palette", inBed.palette) ? { palette: inBed.palette } : {}),
     ...(known("lead", inBed.lead) ? { lead: inBed.lead } : {}), mute: muted };
   const err = d.error || U().setParameters({ ...d.value, ...over }, "now").error;
-  U().musicGain(bedOn && !shotAlone ? 1 : 0);  // a shot playing alone keeps the bed silent through edits
+  // a sound playing alone keeps its own gain through edits: a shot over the
+  // silent bed, a soloed sound with its one layer up
+  U().musicGain(shotAlone ? (soloAlone ? 1 : 0) : bedOn ? 1 : 0);
   if (err) say(err, true);
   if (!err) renderNowPlaying(d.value, over);  // a refused bed leaves the old one playing, and the line with it
   padNotes();
@@ -1665,7 +1671,7 @@ function renderNowPlaying(v, over) {
 const quietCue = () => $("mood").classList.toggle("quiet", playing && !bedOn);
 function setPlaying(on) {
   // the engine may already be running a shot alone: keep it running, with the bed back
-  const wasAlone = shotAlone; clearTimeout(shotAloneTimer); shotAlone = false;
+  const wasAlone = shotAlone; clearTimeout(shotAloneTimer); shotAlone = false; soloAlone = false;
   playing = on; quietCue(); auditionPlaying = false; keepOn();
   if (wasAlone && on) U().musicGain(bedOn ? 1 : 0);
   else playing ? U().play() : U().stop();

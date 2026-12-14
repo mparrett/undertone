@@ -1493,7 +1493,12 @@ function hearAlone(ms, soloed) {
   if (fresh) { playing = true; shotAlone = true; U().play(); }
   if (fresh || soloAlone !== soloed) { soloAlone = soloed; applyBed(); }
   clearTimeout(shotAloneTimer);
-  shotAloneTimer = setTimeout(endShotAlone, ms);
+  shotAloneTimer = setTimeout(tailOut, ms);
+}
+// a theme (♫) may outlast the tail: wait for it to finish before stopping
+function tailOut() {
+  if (themeWatch || U()?.themePlaying()) { shotAloneTimer = setTimeout(tailOut, SHOT_TAIL); return; }
+  endShotAlone();
 }
 const hearShotAlone = (ms = SHOT_TAIL) => hearAlone(ms, false);
 function endShotAlone() {
@@ -1619,7 +1624,10 @@ function applyBed() {
   const layer = kind === "lead" || kind === "patch" ? "lead" : LANES.includes(track) ? "drums" : track;
   // mute is music gain 0, not a layer mute: the bed goes silent but its delay and
   // room still carry the shots, as a game with its music off hears them
-  const muted = mutedNow = LAYERS.filter((l) => layerMuted.has(l) || ((solo || soloAlone) && kind !== "shot" && l !== layer));
+  // a palette's pads play their note on the lead lane (the bass slot's, on the
+  // bass): soloing a slot keeps that lane, or its pads would be silent
+  const lane = kind === "palette" ? (track === "bass" ? "bass" : "lead") : null;
+  const muted = mutedNow = LAYERS.filter((l) => layerMuted.has(l) || ((solo || soloAlone) && kind !== "shot" && l !== layer && l !== lane));
   // The bed is a mood derived, with what was put in the bed laid over it:
   // the map a game hands undertone/set-parameters.
   const d = U().deriveSpec($("mood").value, seedText, +$("level").value, +$("tension").value);

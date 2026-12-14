@@ -410,7 +410,7 @@
     <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
     <button id="play" disabled>loading…</button>
     <span class="chip" id="solo" title="hear only the layer being edited">solo</span>
-    <span class="chip on" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
+    <span class="chip" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
   <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>
   <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
   <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
@@ -644,7 +644,7 @@ let copiedFrom = "";  // the built-in the open sound was copied from by its firs
 let specKind = "";  // the kind spec was opened as: a read-back carries ↺ snapshots only within a sound
 // the library rows and slots folded away, by key (foldable)
 const folded = (() => { try { return new Set(JSON.parse(localStorage.getItem("undertone-studio-folded") || "[]")); } catch { return new Set(); } })();
-let kind = "shot", spec = null, track = "drone", playing = false, solo = false, bedOn = false;  // the bed starts silent: shots are most of the work
+let kind = "shot", spec = null, track = "drone", playing = false, solo = false, bedOn = true;  // mute is a choice, off at first; play is what starts the bed
 const registered = { shot: new Set(), lead: new Set(), palette: new Set(), patch: new Set() };
 // Names renamed away. The engine can't unregister a name, so a renamed sound
 // stays playable under its old name but leaves the list.
@@ -1479,6 +1479,23 @@ document.addEventListener("focusin", (e) => { if (e.target.type === "number") e.
 // the bed the user started, or unmuted, is theirs and plays on. play, space
 // and the bed chips clear these, since then the user has chosen.
 let auditionPlaying = false, auditionBed = false;
+// Play starts the bed, and only play does. A shot or take fired while stopped
+// plays alone: the engine runs for it with the bed held silent, and stops
+// once it has rung out (a tail after the last firing). The play button stays
+// as it was, so a stopped studio still reads as stopped.
+let shotAlone = false, shotAloneTimer = 0;
+const SHOT_TAIL = 3000;
+function hearShotAlone(ms = SHOT_TAIL) {
+  if (playing && !shotAlone) return;  // playing: the shot sounds over the bed, as mute has it
+  if (!playing) { playing = true; shotAlone = true; U().play(); U().musicGain(0); }
+  clearTimeout(shotAloneTimer);
+  shotAloneTimer = setTimeout(endShotAlone, ms);
+}
+function endShotAlone() {
+  clearTimeout(shotAloneTimer); shotAloneTimer = 0;
+  if (!shotAlone) return;
+  shotAlone = false; playing = false; U().stop();
+}
 // What an audition or solo put in the bed, {k, n, prev}: what it lent, and
 // what was there before, which it gets back when they end, unless the user
 // changed the bed meanwhile. Recorded by kind and name, not read off the
@@ -1524,6 +1541,7 @@ function stopAudition() {
   if (auditionIn) { giveBack(auditionIn); auditionIn = null; renderCrumb(); applyBed(); }
   if (auditionBed) { bedOn = false; solo = false; bedChips(); }
   if (auditionPlaying) setPlaying(false);
+  endShotAlone();
 }
 function fire(d) {
   lastDeg = d; keepOn();
@@ -1534,7 +1552,7 @@ function fire(d) {
     const err = U().playTheme({ grids: [{ [lane]: [d + 1], bed: true }] }); if (err) return say(err, true);
     flash($("pads").children[d]); return;
   }
-  if (!playing) { setPlaying(true); auditionPlaying = true; }
+  hearShotAlone();
   U().shot(spec.Name, d, shotGain);
   flash($("pads").children[d]); scopeNote(SHOTS, 60 + d * 2, 1); shotShape(spec.Name, d, shotGain);
 }
@@ -1606,7 +1624,7 @@ function applyBed() {
     ...(known("palette", inBed.palette) ? { palette: inBed.palette } : {}),
     ...(known("lead", inBed.lead) ? { lead: inBed.lead } : {}), mute: muted };
   const err = d.error || U().setParameters({ ...d.value, ...over }, "now").error;
-  U().musicGain(bedOn ? 1 : 0);
+  U().musicGain(bedOn && !shotAlone ? 1 : 0);  // a shot playing alone keeps the bed silent through edits
   if (err) say(err, true);
   if (!err) renderNowPlaying(d.value, over);  // a refused bed leaves the old one playing, and the line with it
   padNotes();
@@ -1646,8 +1664,11 @@ function renderNowPlaying(v, over) {
 
 const quietCue = () => $("mood").classList.toggle("quiet", playing && !bedOn);
 function setPlaying(on) {
+  // the engine may already be running a shot alone: keep it running, with the bed back
+  const wasAlone = shotAlone; clearTimeout(shotAloneTimer); shotAlone = false;
   playing = on; quietCue(); auditionPlaying = false; keepOn();
-  playing ? U().play() : U().stop();
+  if (wasAlone && on) U().musicGain(bedOn ? 1 : 0);
+  else playing ? U().play() : U().stop();
   $("play").classList.toggle("on", playing);
   $("play").innerHTML = playing ? "&#10074;&#10074; stop" : "&#9654; play";
 }
@@ -1926,7 +1947,8 @@ function autoPlay() {
 function fireTakeRow(i, d, group) {
   const tk = takes[i]; if (!tk) return;
   keepOn();
-  if (!playing) { setPlaying(true); auditionPlaying = true; }
+  // the take's last shot lands after its longest delay, and rings on past it
+  hearShotAlone(SHOT_TAIL + Math.max(0, ...tk.trs.map((t) => t["delay-ms"] ?? 0)));
   const g = shotGain, first = tk.trs.find((t) => t.degree != null);
   const shift = d === TAKE || !first ? 0 : d - first.degree;
   const trs = tk.trs.map((t) => {
@@ -2093,7 +2115,7 @@ $("addop").onchange = () => {
   const p = patch(); p.Units.push({ Op: op, Shape: op === "osc" ? "sine" : "", Args: [...DEFAULT_ARGS[op]] }); edited();
 };
 for (const o of Object.keys(OPS)) $("addop").append(el("option", null, o));
-$("play").onclick = () => { setPlaying(!playing); if (playing) applyBed(); };
+$("play").onclick = () => { const on = !playing || shotAlone; setPlaying(on); if (on) applyBed(); };
 // solo and none contradict each other (only this layer vs no bed at all), so
 // at most one is on: turning one on turns the other off.
 const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null; renderCrumb(); } auditionBed = false; keepOn(); $("solo").classList.toggle("on", solo); $("silent").classList.toggle("on", !bedOn); quietCue(); applyBed(); };
@@ -2147,7 +2169,7 @@ addEventListener("keydown", (e) => {
   const typing = /textarea|select/i.test(document.activeElement.tagName) || (document.activeElement.tagName === "INPUT" && !/range|checkbox/.test(document.activeElement.type));
   // space plays or stops the bed (and ends a repeat) rather than scrolling the page
   if (e.key === "m" && !typing && !e.metaKey && !e.ctrlKey) { $("silent").click(); return; }  // m mutes or unmutes the bed
-  if (e.key === " " && !typing) { e.preventDefault(); if (playing) { stopLoop(); setPlaying(false); } else setPlaying(true); return; }
+  if (e.key === " " && !typing) { e.preventDefault(); if (playing && !shotAlone) { stopLoop(); setPlaying(false); } else { setPlaying(true); applyBed(); } return; }
   // Enter or Escape leaves a number box, so the next 1-8 auditions instead of
   // typing into it. Escape backs out first: boxes apply as you type, so the
   // value from focus is restored and re-applied before the blur commits it.
@@ -2321,7 +2343,7 @@ function scope() {
   // bed muted (shots still sound).
   g.fillStyle = "rgba(170,255,150,0.18)"; g.fillRect(cx - 6, 2, 6, h - 4);
   g.fillStyle = "rgba(190,255,170,0.8)"; g.fillRect(cx, 2, 1, h - 4);
-  const [word, col] = bedOn ? ["playing", tok("--out")] : ["muted", tok("--amber")];
+  const [word, col] = shotAlone ? ["shot", tok("--src")] : bedOn ? ["playing", tok("--out")] : ["muted", tok("--amber")];
   const tw = g.measureText(word).width, tx = cx + 4 + tw > w - 2 ? cx - 4 - tw : cx + 4;
   g.fillStyle = "#07090acc"; g.fillRect(tx - 2, h - (thin ? 12 : 15), tw + 4, thin ? 11 : 13);
   g.fillStyle = col; g.fillText(word, tx, h - (thin ? 2 : 3));
@@ -2475,7 +2497,11 @@ function openFromHash() {
     $("takehint").textContent = "from the link: each shot with its own note or degree, gain, pan, delay and seed";
   }
 }
-$("playtake").onclick = () => { keepOn(); if (!playing) setPlaying(true); U().trigger(JSON.stringify(take)); };
+$("playtake").onclick = () => {
+  keepOn();
+  hearShotAlone(SHOT_TAIL + Math.max(0, ...[].concat(take).map((t) => t?.["delay-ms"] ?? 0)));
+  U().trigger(JSON.stringify(take));
+};
 $("playtheme").onclick = () => playLinked();
 $("themealone").onclick = () => { themeAlone = !themeAlone; showTheme(true); };
 $("themeedn").addEventListener("input", () => { clearTimeout(themeTimer); themeTimer = setTimeout(installTheme, 400); });

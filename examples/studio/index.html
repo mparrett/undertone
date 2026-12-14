@@ -21,39 +21,38 @@
   main > * { min-width: 0; }  /* a wide child scrolls inside its column instead of widening the page */
   @media (min-width: 900px) { body { padding: 28px; } }
   /* the header strip: what the sidebar held, side by side; it wraps to a column on a phone */
-  header.top { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-start; position: relative; }
+  /* the top: the music's column (title, status, the MUSIC card, the scope under it) and the library
+     beside it, taking the rest; on a phone the library goes under the music */
+  header.top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 28px; align-items: start; position: relative; }
+  header.top > .leftcol, header.top > .rightcol { min-width: 0; }
+  @media (min-width: 900px) { header.top { grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); }
+    header.top > .rightcol { padding-right: 40px; } }  /* room for the guide's ? in the corner */
+  /* the slots under the library, always there so opening a palette doesn't reflow it; dimmed while no palette is open */
+  header.top #trackbox { margin-top: 10px; }
+  #trackbox.idle, .librow.idle { opacity: .4; }
+  #trackbox.idle:hover { opacity: .7; }
+  /* status: one quiet line under the title; a long message scrolls in place rather than growing the column */
+  .leftcol .sub { margin-bottom: 6px; }
+  .leftcol #status { max-height: 4.4em; overflow-y: auto; margin: 0 0 12px; }
+  /* MUSIC's tab row: the music's state, then what you hear (VOL) and the scope's switch at the right */
+  .bedtab { gap: 8px; flex-wrap: nowrap; } .bedtab .lab { margin: 0 0 4px; }
+  #musicstate { font-size: 11px; margin: 0 0 4px; white-space: nowrap; }
+  /* VOL takes what the row leaves, its slider shrinking first, so the scope's switch never wraps */
+  .bedtab label.listen.vol { margin: 0 0 4px 8px; flex: 1 1 0; min-width: 0; max-width: 220px; margin-left: auto; }
+  .bedtab label.listen.vol input { min-width: 30px; }
+  #scopeon.on { color: var(--out); }
+  /* the scope under the card, as wide as it */
+  header.top .scoperow { margin-top: 14px; }
   /* the guide's [?] in the page's top right corner, out of the columns' way */
   header.top > #guidechip { position: absolute; top: -4px; right: 0; width: 28px; height: 28px; padding: 0; border-radius: 50%;
                            display: grid; place-items: center; font-weight: 600; }
-  header.top > .brand { flex: 0 1 250px; }
-  header.top > .open { flex: 1 1 360px; min-width: 0; }
-  /* the guide's ? sits at the top right: room for it only where the library
-     shares the title's row (250 + 28 + 360 and the page's padding); on a
-     phone the library wraps under the title and takes the full width */
-  @media (min-width: 660px) { header.top > .open { padding-right: 40px; } }
-  /* the slots: a row of their own under the library, always there so opening a
-     palette doesn't reflow the header; dimmed while no palette is open */
-  header.top > #trackbox { flex: 1 1 100%; min-width: 0; margin-top: 10px; }
-  #trackbox.idle, .librow.idle { opacity: .4; }
-  #trackbox.idle:hover { opacity: .7; }
-  header.top > .stat { flex: 0 1 220px; }
-  /* full width: the title with status under it on the left, the library and
-     under it the slots taking the rest. The library spans the first two rows,
-     so status starts right under the title rather than under the library */
-  @media (min-width: 1180px) {
-    header.top { display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 0 24px; }
-    header.top > .brand { grid-column: 1; grid-row: 1; } header.top > .open { grid-column: 2; grid-row: 1 / 3; padding-right: 40px; }
-    /* the last row is the flexible one, so status, taller than a folded library and slots, stretches it
-       rather than the row above the slots: the slots stay right under the library as they fold and unfold */
-    header.top > #trackbox { grid-column: 2; grid-row: 3; align-self: start; } header.top > .stat { grid-column: 1; grid-row: 2 / 4; margin-top: 14px; }
-    /* a long message scrolls in place rather than growing the header */
-    header.top > .stat #status { max-height: 7.6em; overflow-y: auto; } }
   /* the library: a row per kind, its label in a fixed column so the chips line up */
   .librow { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 6px; }
   .liblab { white-space: nowrap; color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
   /* what the bed plays, a line above what the editor has open */
   /* the bed's line and the editor's: a rule and a label each keep them apart */
-  #nowplaying { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line, #2a2a2a); }
+  #nowplaying { margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line, #2a2a2a); font-size: 12px; }
+  #nowplaying .chip:first-of-type { margin-left: 0; }
   .crumb .linelab { display: inline-block; width: 72px; color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
   #nowplaying .chip { font-size: 12px; padding: 1px 8px; margin: 0 6px 0 4px; display: inline-block; }
   header.top .lab:first-child { margin-top: 0; }
@@ -105,7 +104,9 @@
   .ukey .to { margin: 0 1px; }
   .ukey.skey b { display: inline-block; width: 6px; height: 12px; border-radius: 2px; background: var(--mod); margin-right: 4px; }
   .ukey.skey b.sig { background: var(--src); }
-  .scoperow.thin label.fade { display: none; }  /* the thin strip draws no fading marks worth tuning */
+  .scoperow.thin label.fade { display: none; }
+  .scopetab { margin: 0 0 -1px; } .scopetab .lab { margin: 0 auto 4px 0; } .scopefade { margin: 4px 0 0; }
+  #scope.thin { height: 38px; }  /* the thin strip draws no fading marks worth tuning */
   .edgebar.top + #units { margin-top: 0; }
   .edgebar.top .edge { border-radius: 8px 8px 0 0; border-top: 1px solid var(--line); border-bottom: none; white-space: nowrap; }
   .edgebar label.fade { display: flex; gap: 6px; align-items: center; color: var(--mut); font-size: 12px; }
@@ -132,24 +133,6 @@
   /* registered this session: dashed and in the control colour, so it can't be read as selected (solid gold) */
   .chip.reg { font-style: italic; border-style: dashed; border-color: color-mix(in srgb, var(--mod) 70%, var(--line)); }
   #scope.thin { height: 34px; }  /* full, about the bed card's height */
-  /* the bed card on top, the scope that draws it under it; the tab sits on the scope's top edge, fade under it */
-  .scoperow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 12px; align-items: start;
-              grid-template-areas: "btab" "bed" "tab" "scope" "fade"; }
-  .scoperow > #bed { margin-bottom: 10px; }
-  /* wide enough, the scope sits beside the card instead (not thin: the thin strip stays a row of its own) */
-  @media (min-width: 760px) {
-    .scoperow:not(.thin) { grid-template-columns: minmax(260px, 400px) minmax(0, 1fr); grid-template-areas: "btab tab" "bed scope" "bed fade"; }
-    .scoperow:not(.thin) > #bed { margin-bottom: 0; } }
-  /* thin: the one-row card and the strip share a row, the strip taking what the card's ~590px leaves */
-  @media (min-width: 960px) {
-    .scoperow.thin { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "btab tab" "bed scope" "fade fade"; }
-    /* the strip as tall as the card, so the two line up and the tab sits on the strip's top edge */
-    .scoperow.thin > #bed { margin-bottom: 0; } .scoperow.thin > #scope.thin { height: 38px; } }
-  .scoperow > .scopetab { grid-area: tab; margin: 0 0 -1px; }
-  /* MUSIC names the card, as SCOPE names the scope: everything it starts and mutes, lead included */
-  .scoperow > .bedtab { grid-area: btab; margin: 0 0 -1px; } .bedtab .lab { margin: 0 auto 4px 0; }
-  .scopetab .lab { margin: 0 auto 4px 0; } .scoperow > #scope { grid-area: scope; }
-  .scoperow > .scopefade { grid-area: fade; margin: 4px 0 8px; } .scoperow > #bed { grid-area: bed; }
   /* the controls, and under them the layers' meters, small: each one's column mutes its layer */
   #bed { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
   #bed .meterbox { display: flex; flex-direction: column; height: 46px; margin-top: 6px; }
@@ -160,28 +143,12 @@
   #bed label.sl:has(#seed) { grid-template-columns: 4.5em 1fr 9ch; }
   #bed #meters { flex: 1; height: auto; gap: 3px; }
   #bed #meterlbl { gap: 3px; }
-  /* thin: one row, the sliders as number boxes and the meters as a mini strip; the scope takes what is left */
-  .scoperow.thin #bed { height: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 3px 6px; }
-  .scoperow.thin #bed .bar { margin: 0; }
-  .scoperow.thin #bed #mood { flex: 0 1 auto; width: 7em; }
-  .scoperow.thin #bed label.sl { display: flex; gap: 4px; margin: 0; white-space: nowrap; }
-  .scoperow.thin #bed label.sl input[type=range], .scoperow.thin #bed label.sl output { display: none; }
-  /* no spinner: arrow keys and typing still step it, and it saves a third of the box */
-  .scoperow.thin #bed .num { display: inline-block; padding: 1px 3px; height: 22px; font-size: 12px; text-align: right; appearance: textfield; -moz-appearance: textfield; }
-  .scoperow.thin #bed .num::-webkit-inner-spin-button, .scoperow.thin #bed .num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  .scoperow.thin #bed .num[data-for=level] { width: 3.5ch; }
-  .scoperow.thin #bed .num[data-for=tension] { width: 6ch; }
-  .scoperow.thin #bed .num[data-for=seed] { width: 9ch; }
-  .scoperow.thin #bed .meterbox { width: 48px; height: auto; margin-top: 0; }
-  .scoperow.thin #bed #meters { flex: none; height: 20px; margin: 0; gap: 2px; }
-  .scoperow.thin #bed #meterlbl { display: none; }
   /* the mood's name stays whole: short of room, play, solo and mute wrap to a line of their own */
   #bed .bar { flex-wrap: wrap; gap: 4px 6px; margin: 0 0 4px; }
   #bed #play { min-width: 5em; }
   #bed #mood { flex: 1; min-width: 9.5em; }
   /* named, as the sliders under it are: the select shows a mood's name, which a palette often shares */
   #bed .moodlbl { font-size: 12px; color: var(--mut); flex: none; width: calc(4.5em + 2px); }  /* the select starts where the sliders' tracks do */
-  .scoperow.thin #bed .moodlbl { width: auto; }
   #bed label.sl { grid-template-columns: 4.5em 1fr 3ch; margin: 1px 0; font-size: 12px; }
   #scope { cursor: pointer; display: block; margin: 0; width: 100%; height: 132px; background: #07090a; border: 1px solid var(--line); border-radius: 8px; }
   #play { min-width: 6.5em; border-color: #3d5a47; background: #18241d; }
@@ -379,36 +346,18 @@
 <main class="loading">
 <header class="top">
   <span class="chip guide" id="guidechip" title="the guide: how to use the studio">?</span>
+  <div class="leftcol">
   <div class="brand">
   <h1>UNDERTONE STUDIO</h1>
   <p class="sub">shape a one-shot, a lead or a palette; hear it; take it away as EDN</p>
   </div>
-  <div class="open">
-  <div class="lab">LIBRARY <span class="help" role="button" tabindex="0" title="what the names do" onclick="openhelp.hidden = !openhelp.hidden">[?]</span></div>
-  <p class="hint" id="openhelp" hidden>Every palette, lead, shot and patch: patches are the sounds palettes' slots and leads are built from, and the picker in the PATCH heading puts one in the open slot or under the open lead. Click a heading to fold its row, or LIBRARY to fold them all. ▶ = what the bed plays now; outlined = open in the editor. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
-  <div id="names"></div>
-  </div>
-  <div id="trackbox" class="idle" data-k="palette">
-    <div class="lab">SLOTS OF <span id="trackof"></span> <span class="help" role="button" tabindex="0" title="what the slots are" onclick="trackhelp.hidden = !trackhelp.hidden">[?]</span></div>
-    <p class="hint" id="trackhelp" hidden>A palette's slots: the bed layers (drone to pulse), the bass a theme plays, and the drum lanes (kick, clap, shaker, dashed). Each holds one patch, shown after the arrow: a built-in patch by name (<code>bass → pluck</code>), or units of its own (<code>→ units</code>), which override the built-in. A slot never holds a lead; to use a lead's sound in one, paste the lead's <code>:patch</code> units.</p>
-    <div class="bar" id="tracks"></div>
-  </div>
-  <div class="stat">
-  <div class="lab">STATUS</div>
   <div id="status">loading the engine…</div>
-  <label class="listen" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">VOL <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
+  <div class="edgebar top bedtab"><span class="lab">MUSIC</span><span id="musicstate"></span>
+  <label class="listen vol" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">VOL <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
   <datalist id="listenmarks"><option value="-12"></option></datalist>
-  </div>
-</header>
-
-<section>
-  <!-- the bed's controls with its meters under them, and the scope that draws it beside them (under, narrow) -->
-  <div class="scoperow" id="scoperow">
-  <div class="edgebar top scopetab"><span class="lab">SCOPE</span><button id="thinscope" class="edge"></button></div>
-  <canvas id="scope" title="each layer's notes and level, swept left to right; marks fade over a few seconds. Click for the thin strip."></canvas>
-  <div class="edgebar scopefade"><label class="fade" title="how long the scope's marks take to fade">decay <input type="range" id="fade" min="0" max="1" step="0.01"><output id="fadeout"></output></label></div>
-  <div class="edgebar top bedtab"><span class="lab">MUSIC</span></div>
+  <button id="scopeon" class="edge" title="the scope: each layer's notes and level, swept left to right">scope</button></div>
   <div id="bed">
+  <p class="crumb" id="nowplaying" title="what the bed plays: the mood's palette and the lead its seed picks, or one you put in the bed; click a name to open it in the editor"></p>
   <div class="bar"><label class="moodlbl" for="mood">mood</label>
     <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
     <button id="play" disabled>loading…</button>
@@ -419,7 +368,27 @@
   <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
   <div class="meterbox"><div id="meters"></div><div id="meterlbl"></div></div>
   </div>
+  <div class="scoperow" id="scoperow" hidden>
+  <div class="edgebar top scopetab"><span class="lab">SCOPE</span><button id="thinscope" class="edge"></button></div>
+  <canvas id="scope" title="each layer's notes and level, swept left to right; marks fade over a few seconds. Click for the thin strip."></canvas>
+  <div class="edgebar scopefade"><label class="fade" title="how long the scope's marks take to fade">decay <input type="range" id="fade" min="0" max="1" step="0.01"><output id="fadeout"></output></label></div>
   </div>
+  </div>
+  <div class="rightcol">
+  <div class="open">
+  <div class="lab">LIBRARY <span class="help" role="button" tabindex="0" title="what the names do" onclick="openhelp.hidden = !openhelp.hidden">[?]</span></div>
+  <p class="hint" id="openhelp" hidden>Every palette, lead, shot and patch: patches are the sounds palettes' slots and leads are built from, and the picker in the PATCH heading puts one in the open slot or under the open lead. Click a heading to fold its row, or LIBRARY to fold them all. ▶ = what the bed plays now; outlined = open in the editor. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
+  <div id="names"></div>
+  </div>
+  <div id="trackbox" class="idle" data-k="palette">
+    <div class="lab">SLOTS OF <span id="trackof"></span> <span class="help" role="button" tabindex="0" title="what the slots are" onclick="trackhelp.hidden = !trackhelp.hidden">[?]</span></div>
+    <p class="hint" id="trackhelp" hidden>A palette's slots: the bed layers (drone to pulse), the bass a theme plays, and the drum lanes (kick, clap, shaker, dashed). Each holds one patch, shown after the arrow: a built-in patch by name (<code>bass → pluck</code>), or units of its own (<code>→ units</code>), which override the built-in. A slot never holds a lead; to use a lead's sound in one, paste the lead's <code>:patch</code> units.</p>
+    <div class="bar" id="tracks"></div>
+  </div>
+  </div>
+</header>
+
+<section>
   <div id="guideback" hidden></div>
   <details id="guide">
     <summary>HOW TO USE THE STUDIO</summary>
@@ -512,7 +481,6 @@
     <span class="chip" id="kitdef" title="leave this lane to the default kit">default kit</span>
   </div>
 
-  <p class="crumb" id="nowplaying" title="what the bed plays: the mood's palette and the lead its seed picks, or one you put in the bed; click a name to open it in the editor"></p>
   <p class="crumb" id="crumbline"><span class="linelab">editing</span><b id="crumbkind"></b>
     <input type="text" id="name" spellcheck="false" title="the open sound's name, the one a game triggers or names it by; a new name asks before it makes a new sound"><span id="crumb"></span></p>
   <div class="unitstop">
@@ -1670,7 +1638,6 @@ function renderNowPlaying(v, over) {
   };
   const pickNote = leads.length > 1 ? `(seed ${seedText}'s pick of ${leads.join(", ")})` : "";
   $("nowplaying").replaceChildren(
-    el("span", "linelab", "playing"),
     ...part("palette", over.palette || moodPal, moodPal), " ·",
     ...part("lead", over.lead || moodLead, moodLead, pickNote));
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
@@ -2137,7 +2104,10 @@ $("play").onclick = () => { const on = !playing || shotAlone; setPlaying(on); if
 // at most one is on: turning one on turns the other off.
 const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null; renderCrumb(); } auditionBed = false; keepOn(); $("solo").classList.toggle("on", solo); $("silent").classList.toggle("on", !bedOn); quietCue(); applyBed(); };
 foldable($("trackbox"), "slots", $("trackbox").querySelector(".lab"));
-foldable(document.querySelector("header.top > .open"), "library", document.querySelector("header.top > .open > .lab"));
+// The library starts folded, a quiet first look, unless a link opens a sound in it;
+// folding or unfolding it afterwards is the user's, and lasts the visit
+if (/[#&](shot|lead|palette)=/.test(location.hash)) folded.delete("library"); else folded.add("library");
+foldable(document.querySelector("header.top .open"), "library", document.querySelector("header.top .open > .lab"));
 // solo hears the open sound alone, so it lends it to the bed; solo going off,
 // by any path, gives it back (bedChips)
 $("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && !onBed() && !soloIn) { soloIn = lend(bedSlot()); renderCrumb(); } } bedChips(); };
@@ -2230,7 +2200,8 @@ function meters() {
       if (l === 0 && ns[i + 1] !== lastDrone) { if (lastDrone >= 0) bedMark("chord", NOTE[ns[i + 1] % 12]); lastDrone = ns[i + 1]; }
     }
   }
-  scope();
+  if (!$("scoperow").hidden) scope();
+  showState();
   if (U() && playing) JSON.parse(U().levels()).forEach((v, i) => { $("meters").children[i].firstChild.style.height = `${!bedOn || mutedNow.includes(LAYERS[i]) ? 0 : Math.min(100, Math.sqrt(v) * 140)}%`; });
   requestAnimationFrame(meters);
 }
@@ -2360,19 +2331,28 @@ function scope() {
   // bed muted (shots still sound).
   g.fillStyle = "rgba(170,255,150,0.18)"; g.fillRect(cx - 6, 2, 6, h - 4);
   g.fillStyle = "rgba(190,255,170,0.8)"; g.fillRect(cx, 2, 1, h - 4);
-  const [word, col] = shotAlone ? ["shot", tok("--src")] : bedOn ? ["playing", tok("--out")] : ["muted", tok("--amber")];
-  const tw = g.measureText(word).width, tx = cx + 4 + tw > w - 2 ? cx - 4 - tw : cx + 4;
-  g.fillStyle = "#07090acc"; g.fillRect(tx - 2, h - (thin ? 12 : 15), tw + 4, thin ? 11 : 13);
-  g.fillStyle = col; g.fillText(word, tx, h - (thin ? 2 : 3));
 }
 
 // The thin scope is a viewer's preference, kept across visits like compact units.
-const setThin = (on) => { $("scope").classList.toggle("thin", on); $("scoperow").classList.toggle("thin", on);
+const setThin = (on) => { $("scope").classList.toggle("thin", on); $("scoperow").classList.toggle("thin", on);  // the scope's strip only: the card keeps its form
   $("thinscope").textContent = on ? "▾ expand" : "▴ thin";
   $("thinscope").title = on ? "the full scope, with lane labels" : "the scope as a thin strip without labels (or click the scope)";
   try { localStorage.setItem("studio-thin-scope", on ? "1" : ""); } catch {} };
 $("thinscope").onclick = $("scope").onclick = () => setThin(!$("scope").classList.contains("thin"));
 try { setThin(localStorage.getItem("studio-thin-scope") === "1"); } catch { setThin(false); }
+// The scope is off at first: one less moving thing on a first look, and no drawing while it is.
+const setScope = (on) => { $("scoperow").hidden = !on; $("scopeon").classList.toggle("on", on);
+  $("scopeon").textContent = on ? "scope ✓" : "scope";
+  try { localStorage.setItem("studio-scope", on ? "1" : ""); } catch {} };
+$("scopeon").onclick = () => setScope($("scoperow").hidden);
+try { setScope(localStorage.getItem("studio-scope") === "1"); } catch { setScope(false); }
+// the music's state on its tab, the word the scope's cursor carried
+let stateWord = "";
+function showState() {
+  const [w, c] = !playing ? ["stopped", "--mut"] : shotAlone ? (soloAlone ? ["solo", "--src"] : ["shot", "--src"]) : bedOn ? ["playing", "--out"] : ["muted", "--amber"];
+  if (w === stateWord) return;
+  stateWord = w; $("musicstate").textContent = "· " + w; $("musicstate").style.color = `var(${c})`;
+}
 // fade runs 0.3 s to 30 s on a log scale, kept across visits
 const setFade = (s) => { FADE = s; $("fadeout").value = s < 10 ? `${s.toFixed(1)} s` : `${Math.round(s)} s`; try { localStorage.setItem("studio-fade", s); } catch {} };
 $("fade").oninput = () => setFade(0.3 * 100 ** +$("fade").value);

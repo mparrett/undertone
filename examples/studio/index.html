@@ -1137,6 +1137,7 @@ function scrubChip({ label, short, lo, hi, mode, unit, get, put, def, strict }) 
     chip.addEventListener("pointermove", move); chip.addEventListener("pointerup", up); chip.addEventListener("pointercancel", done);
   });
   const type = () => {
+    if (dialChip) closeDial();  // its keys would otherwise turn the dial under the field
     const n = el("input"); n.type = "text"; n.inputMode = "decimal"; n.value = get(); n.setAttribute("aria-label", label);
     n.style.width = `${v.offsetWidth}px`;
     chip.classList.add("typing"); v.replaceWith(n); n.focus(); n.select();
@@ -1326,9 +1327,13 @@ dialEl.querySelector(".snap").onclick = () => { dialSnap = !dialSnap; showDial()
 dialEl.querySelector(".undo").onclick = () => { if (dialHist.length) { dialChip.dial.set(dialHist.pop()); showDial(); } };
 dialEl.querySelector(".cancel").onclick = () => { dialChip.dial.set(dialWas); closeDial(); };
 addEventListener("pointerdown", (e) => { if (dialChip && !dialEl.contains(e.target) && !dialChip.contains(e.target)) closeDial(); }, true);
-// while the dial is open, the arrow keys turn it; this runs before the chip's own keys
+// while the dial is open, the arrow keys turn it; this runs before the chip's
+// own keys. Only from the chip, the dial, or nowhere in particular: a field
+// focused elsewhere keeps its keys.
 addEventListener("keydown", (e) => {
   if (!dialChip) return;
+  const at = e.target;
+  if (at !== dialChip && !dialEl.contains(at) && at !== document.body && at !== document.documentElement) return;
   if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); return closeDial(); }
   const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
   if (!dir) return;
@@ -1340,7 +1345,12 @@ addEventListener("resize", () => dialChip && placeDial());
 // iPhone Safari zooms on a quick second tap even under touch-action: none,
 // and cancelling pointer events doesn't stop it; cancelling touchend does
 let dialLastTouch = 0;
-dialEl.addEventListener("touchend", (e) => { const now = performance.now(); if (now - dialLastTouch < 350) e.preventDefault(); dialLastTouch = now; }, { passive: false });
+// Only on the dial face and the bar: a cancelled touchend fires no click, and
+// two quick taps on undo should undo twice.
+dialEl.addEventListener("touchend", (e) => {
+  if (!e.target.closest("svg, .range")) return;
+  const now = performance.now(); if (now - dialLastTouch < 350) e.preventDefault(); dialLastTouch = now;
+}, { passive: false });
 
 // ---- audition ----
 function renderAudition() {

@@ -255,6 +255,41 @@
   #scrubtip { position: fixed; z-index: 50; pointer-events: none; padding: 3px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap;
     background: var(--fg); color: var(--bg, #111); font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
   #scrubtip[hidden] { display: none; }
+  /* the dial a tap on a chip opens */
+  .arg { touch-action: manipulation; }
+  .arg.open { border-color: var(--src); }
+  #dial { position: fixed; z-index: 40; width: 236px; box-sizing: border-box; padding: 10px; border-radius: 16px; background: var(--bg);
+          border: 1px solid var(--line); box-shadow: 0 8px 28px #000b; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #dial[hidden] { display: none; }
+  #dial .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 6px; }
+  #dial .nm { color: var(--mut); font-size: 13px; }
+  #dial .vl { font-size: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #dial.moving .vl { color: #ffd77a; }
+  #dial .range { position: relative; height: 22px; border-radius: 6px; background: #1c1c24; cursor: pointer; }
+  #dial .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: color-mix(in srgb, var(--mod) 55%, #1c1c24); }
+  #dial.moving .fill { background: color-mix(in srgb, var(--src) 55%, #1c1c24); }
+  #dial .range.stop .fill { background: #b8584c; }
+  #dial .mark { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--fg); }
+  #dial .mark[hidden] { display: none; }
+  #dial .ends { display: flex; justify-content: space-between; color: var(--mut); font-size: 11px; margin: 3px 1px 6px; }
+  #dial svg { display: block; width: 176px; height: 176px; margin: 0 auto; cursor: grab; }
+  #dial .ring { fill: #1c1c24; } #dial .on .ring { fill: color-mix(in srgb, var(--src) 13%, #1c1c24); }
+  #dial .tick { stroke: #8a857680; stroke-width: 2; stroke-linecap: round; } #dial .on .tick { stroke: #d9bf7c80; }
+  #dial .hub { fill: #18181f; stroke: var(--src); stroke-width: 1.5; cursor: pointer; }
+  #dial .detent .hub { stroke: var(--fx); stroke-width: 3; }
+  #dial .stepped .hub { fill: color-mix(in srgb, var(--src) 18%, #18181f); }
+  #dial .hn { fill: var(--mut); font: 11px ui-monospace, Menlo, monospace; text-anchor: middle; }
+  #dial .hv { fill: var(--fg); font: 17px ui-monospace, Menlo, monospace; text-anchor: middle; }
+  #dial .pm { fill: #8a857690; font: 13px ui-monospace, Menlo, monospace; text-anchor: middle; }
+  /* the arc the finger has traced this drag: thin and faint while the value is
+     still where the drag began, stronger once it moves, gone soon after release */
+  #dial .trail { fill: none; stroke: var(--src); stroke-width: 7; stroke-linecap: round; opacity: .3; pointer-events: none; transition: opacity .12s, stroke-width .12s; }
+  #dial .trail.same { opacity: .12; stroke-width: 3; }
+  #dial .trail.fade { opacity: 0; transition: opacity .5s; }
+  #dial .side { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; margin-top: 8px; }
+  #dial .side button { min-height: 30px; padding: 2px 4px; font-size: 12px; }
+  #dial .side button.on { border-color: var(--src); color: var(--src); }
+  #dial .side button:disabled { opacity: .4; }
   #units.compact .arg { min-height: 20px; padding: 1px 6px; font-size: 11px; }
   @media (max-width: 560px) { .arg { padding: 3px 6px; gap: 4px; } }
   #units.compact .unit .ops button { padding: 0 5px; font-size: 11px; height: 20px; }
@@ -992,8 +1027,8 @@ function dragUnit(e, from, row) {
   grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
 }
 // A number is a scrub chip: drag up or down to change it, sideways out
-// of the chip for a finer drag; tap to type a value, double-tap for its
-// default. A finger holds the chip a moment before it drags, because
+// of the chip for a finer drag; tap it for the dial, below, which also
+// types a value and returns to the default. A finger holds the chip a moment before it drags, because
 // on a phone the chips cover most of a unit and a swipe that starts on one
 // is usually a scroll. Arrow keys nudge it, shift for bigger steps. A slider took a
 // line of its own on a phone and was hard to hit at small values; a chip
@@ -1024,7 +1059,7 @@ function scrubChip({ label, short, lo, hi, mode, unit, get, put, def, strict }) 
   const chip = el("span", "arg"), k = el("span", "k", shortLabels() ? short || label : label), v = el("span", "v");
   chip.tabIndex = 0; chip.setAttribute("role", "slider"); chip.setAttribute("aria-label", label);
   chip.setAttribute("aria-valuemin", lo); chip.setAttribute("aria-valuemax", hi);
-  chip.title = `${label}${named ? ": " + unit.map((s, i) => `${i} ${s}`).join(", ") : unit ? ` (${unit})` : ""}: drag up or down, tap to type, double-tap resets`;
+  chip.title = `${label}${named ? ": " + unit.map((s, i) => `${i} ${s}`).join(", ") : unit ? ` (${unit})` : ""}: drag up or down, or tap for a dial`;
   chip.append(k, v);
   const text = (x) => named && unit[x] != null ? unit[x] : `${x}`;
   // the chip's own figure is short, so its slot is narrow: no leading zero,
@@ -1057,9 +1092,8 @@ function scrubChip({ label, short, lo, hi, mode, unit, get, put, def, strict }) 
     scrubTip.style.top = `${r.top - scrubTip.offsetHeight - 6}px`;
   };
   const set = (x) => { if (!Number.isFinite(x) || x === get()) return; put(x); show(); };
-  const reset = () => { const d = def?.(); if (d != null) set(d); };
 
-  let tapTimer = 0, lastTap = 0, armed = false;
+  let armed = false;
   // once a held finger drags, the page must not scroll under it
   chip.addEventListener("touchmove", (e) => { if (armed) e.preventDefault(); }, { passive: false });
   chip.addEventListener("pointerdown", (e) => {
@@ -1098,10 +1132,7 @@ function scrubChip({ label, short, lo, hi, mode, unit, get, put, def, strict }) 
       const held = armed && touch;
       done();
       if (moved || held) return;
-      const now = performance.now();
-      if (now - lastTap < 300) { clearTimeout(tapTimer); lastTap = 0; reset(); return; }
-      // wait out a second tap before opening the editor, so a double tap resets
-      lastTap = now; tapTimer = setTimeout(type, 300);
+      openDial(chip);
     };
     chip.addEventListener("pointermove", move); chip.addEventListener("pointerup", up); chip.addEventListener("pointercancel", done);
   });
@@ -1135,8 +1166,181 @@ function scrubChip({ label, short, lo, hi, mode, unit, get, put, def, strict }) 
     } else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); type(); }
   });
   chip.show = show; show();
+  chip.dial = { label, unit, named, lo, hi, isLog, isInt, floor, toPos, brief, text, get, set, def, type };
   return chip;
 }
+
+// The dial a tap on a chip opens, centred on it. Circle it to turn, one
+// notch a step; tap its centre to cycle the step through the regular step,
+// fine and coarse, which follow the value's magnitude: for .461, .01, .001
+// and .1. A bar above shows where the value sits in its range, with the
+// default marked; a tap on the mark goes there. Friction: a turn that
+// passes the default stops on it for two notches, the range's ends stop it
+// dead, and the first notch of a drag takes a little more travel. A drag
+// on the chip moves a whole range in 150 px; the dial is for landing on a
+// value, a step at a time. 123 types one.
+const dialEl = el("div"); dialEl.id = "dial"; dialEl.hidden = true;
+dialEl.innerHTML = `<div class="head"><span class="nm"></span><span class="vl"></span></div>
+  <div class="range" title="where the value sits in its range; tap the mark for the default"><div class="fill"></div><div class="mark"></div></div>
+  <div class="ends"><span class="lo"></span><span class="hi"></span></div>
+  <svg viewBox="-70 -70 140 140" aria-hidden="true"></svg>
+  <div class="side"><button class="type" title="type a value">123</button><button class="snap" title="land each step on a multiple of it">snap</button><button class="undo">undo</button><button class="cancel" title="back to the value it opened with">cancel</button></div>`;
+document.body.append(dialEl);
+let dialChip = null, dialWas = 0, dialHist = [], dialStep = 1, dialHold = 0, dialSnap = false, dialTurn = 0;
+const dialSvg = dialEl.querySelector("svg"), dialRange = dialEl.querySelector(".range");
+const svgEl = (tag, at) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+const DIAL_R = 66, HUB_R = 34;
+const dialG = svgEl("g", {}), dialTicks = svgEl("g", {});
+for (let a = 0; a < 360; a += 30) dialTicks.append(svgEl("line", { class: "tick", x1: 0, y1: -(HUB_R + 7), x2: 0, y2: -(DIAL_R - 6), transform: `rotate(${a})` }));
+const dialHubName = svgEl("text", { class: "hn", y: -6 }), dialHubVal = svgEl("text", { class: "hv", y: 13 });
+dialG.append(svgEl("circle", { class: "ring", r: DIAL_R }), dialTicks, svgEl("circle", { class: "hub", r: HUB_R }), dialHubName, dialHubVal);
+for (const sx of [-1, 1]) dialG.append(Object.assign(svgEl("text", { class: "pm", x: sx * (DIAL_R + HUB_R) / 2, y: 5 }), { textContent: sx < 0 ? "−" : "+" }));
+const dialTrail = svgEl("path", { class: "trail fade" });
+dialSvg.append(dialG, dialTrail);
+const STEP_NAMES = ["fine", "step", "coarse"];
+const flashOn = (node, cls) => { node.classList.add(cls); setTimeout(() => node.classList.remove(cls), 160); };
+function dialSteps() {
+  // the magnitude of a hair below the value, so a step down from 10 is 1, to
+  // 9, not 10, to the floor. A linear range takes its magnitude from the range.
+  const d = dialChip.dial, v = d.get();
+  const m = d.isLog ? Math.max(Math.abs(v) * .999, d.floor) : Math.max((d.hi - d.lo) / 2, 1e-9);
+  const mag = 10 ** Math.floor(Math.log10(m)), st = [mag / 100, mag / 10, mag];
+  return d.isInt ? st.map((x) => Math.max(1, Math.round(x))) : st;
+}
+const stepText = (x) => `${+x.toPrecision(1)}`.replace(/^0\./, ".");
+function showDial() {
+  if (!dialChip) return;
+  if (!dialChip.isConnected) return closeDial();  // the units were redrawn under it
+  const d = dialChip.dial, v = d.get(), def = d.def?.(), suffix = !d.named && d.unit ? " " + d.unit : "";
+  dialEl.querySelector(".nm").textContent = d.label;
+  dialEl.querySelector(".vl").textContent = `${d.text(v)}${suffix}`;
+  dialEl.querySelector(".fill").style.width = `${d.toPos(v) * 100}%`;
+  const mark = dialEl.querySelector(".mark");
+  mark.hidden = def == null; if (def != null) mark.style.left = `${d.toPos(def) * 100}%`;
+  dialEl.querySelector(".lo").textContent = d.brief(d.lo);
+  dialEl.querySelector(".hi").textContent = `${d.brief(d.hi)}${suffix}`;
+  dialHubName.textContent = STEP_NAMES[dialStep];
+  dialHubVal.textContent = stepText(dialSteps()[dialStep]);
+  dialTicks.setAttribute("transform", `rotate(${dialTurn * 15})`);
+  dialEl.querySelector(".snap").classList.toggle("on", dialSnap);
+  dialEl.querySelector(".undo").disabled = !dialHist.length;
+}
+function dialNotch(dir) {
+  if (dialHold > 0) { dialHold--; return; }
+  const d = dialChip.dial, s = dialSteps()[dialStep], cur = d.get(), def = d.def?.();
+  let next = cur + dir * s;
+  if (dialSnap) next = Math.round(next / s) * s;
+  next = +next.toPrecision(12);  // float noise: .30000000000000004
+  let caught = false;
+  if (def != null && (dir > 0 ? def > cur + 1e-12 && def <= next : def < cur - 1e-12 && def >= next)) {
+    next = def; dialHold = 2; caught = true; navigator.vibrate?.(12); flashOn(dialSvg, "detent");
+  }
+  // the range's ends stop it dead; a value typed past one only moves back toward it
+  next = dir > 0 ? Math.min(next, Math.max(d.hi, cur)) : Math.max(next, Math.min(d.lo, cur));
+  if (next === cur) { flashOn(dialRange, "stop"); return; }
+  d.set(next); dialTurn += dir; if (!caught) navigator.vibrate?.(3);
+  showDial();
+}
+function placeDial() {
+  const r = dialChip.getBoundingClientRect();
+  dialEl.style.left = "0px"; dialEl.style.top = "0px"; dialEl.hidden = false;
+  const b = dialSvg.getBoundingClientRect(), pr = dialEl.getBoundingClientRect();
+  const left = r.left + r.width / 2 - (b.left - pr.left + b.width / 2), top = r.top + r.height / 2 - (b.top - pr.top + b.height / 2);
+  dialEl.style.left = `${Math.min(innerWidth - dialEl.offsetWidth - 6, Math.max(6, left))}px`;
+  dialEl.style.top = `${Math.min(innerHeight - dialEl.offsetHeight - 6, Math.max(6, top))}px`;
+}
+function openDial(chip) {
+  if (dialChip) closeDial();
+  dialChip = chip; dialWas = chip.dial.get(); dialHist = []; dialHold = 0; dialStep = 1;
+  chip.classList.add("open"); showDial(); placeDial();
+}
+function closeDial() {
+  if (!dialChip) return;
+  dialChip.classList.remove("open"); dialChip = null; dialEl.hidden = true; dialEl.classList.remove("moving");
+}
+dialSvg.addEventListener("pointerdown", (e) => {
+  if (!dialChip) return;
+  e.preventDefault(); dialSvg.setPointerCapture(e.pointerId);
+  const b = dialSvg.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, sc = b.width / 140;
+  const startVal = dialChip.dial.get();
+  dialHist.push(startVal); dialHold = 0;
+  let ang = Math.atan2(e.clientY - cy, e.clientX - cx), acc = 0, traced = 0, moved = false, first = true, reps = 0, t = 0;
+  const x0 = e.clientX, y0 = e.clientY, a0 = ang, onHub = Math.hypot(e.clientX - cx, e.clientY - cy) / sc < HUB_R;
+  const side = onHub ? 0 : e.clientX >= cx ? 1 : -1;
+  dialG.classList.add("on");
+  // a tap on either half nudges a step; held, it repeats
+  if (side) { const rep = () => { reps++; dialNotch(side); t = setTimeout(rep, 90); }; t = setTimeout(rep, 400); }
+  const trail = () => {
+    // capped short of a full turn, since a closed circle says nothing about direction
+    const sw = Math.max(-359, Math.min(359, traced)) * Math.PI / 180, r = 51;
+    const pt = (a) => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+    dialTrail.setAttribute("d", `M${pt(a0)} A${r} ${r} 0 ${Math.abs(sw) > Math.PI ? 1 : 0} ${sw > 0 ? 1 : 0} ${pt(a0 + sw)}`);
+    dialTrail.classList.remove("fade");
+    dialTrail.classList.toggle("same", dialChip.dial.get() === startVal);
+  };
+  const move = (ev) => {
+    if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+    if (!moved) clearTimeout(t);
+    moved = true; dialEl.classList.add("moving");
+    const a = Math.atan2(ev.clientY - cy, ev.clientX - cx);
+    let dd = (a - ang) * 180 / Math.PI; if (dd > 180) dd -= 360; if (dd < -180) dd += 360; ang = a;
+    if (Math.hypot(ev.clientX - cx, ev.clientY - cy) < 14 * sc) return;  // through the centre the angle means nothing
+    traced += dd;
+    // the first notch of a drag takes 18° (with the 6 px before a drag
+    // counts, about 24° at the rim), so a finger settling on the dial doesn't nudge it
+    acc += dd;
+    while (Math.abs(acc) >= (first ? 18 : 15)) { const dir = Math.sign(acc); acc -= dir * (first ? 18 : 15); first = false; dialNotch(dir); }
+    trail();
+  };
+  const up = () => {
+    clearTimeout(t); dialG.classList.remove("on"); dialEl.classList.remove("moving"); dialTrail.classList.add("fade");
+    dialSvg.removeEventListener("pointermove", move); dialSvg.removeEventListener("pointerup", up); dialSvg.removeEventListener("pointercancel", up);
+    if (!dialChip) return;
+    if (!moved && side && !reps) dialNotch(side);
+    else if (!moved && onHub) { dialStep = { 1: 0, 0: 2, 2: 1 }[dialStep]; flashOn(dialSvg, "stepped"); }
+    if (dialHist.at(-1) === dialChip.dial.get()) dialHist.pop();
+    showDial();
+  };
+  dialSvg.addEventListener("pointermove", move); dialSvg.addEventListener("pointerup", up); dialSvg.addEventListener("pointercancel", up);
+});
+dialSvg.addEventListener("wheel", (e) => {
+  if (!dialChip) return;
+  e.preventDefault();
+  dialSvg.wacc = (dialSvg.wacc || 0) - e.deltaY;
+  const n = Math.trunc(dialSvg.wacc / 40); if (!n) return;
+  dialSvg.wacc -= n * 40;
+  if (performance.now() - (dialSvg.wlast || 0) > 500) { dialHist.push(dialChip.dial.get()); dialHold = 0; }
+  dialSvg.wlast = performance.now();
+  for (let i = 0; i < Math.abs(n); i++) dialNotch(Math.sign(n));
+}, { passive: false });
+dialRange.addEventListener("pointerdown", (e) => {
+  if (!dialChip) return;
+  e.preventDefault();
+  const d = dialChip.dial, def = d.def?.(), b = dialRange.getBoundingClientRect();
+  // the mark is 3 px wide: a tap within a finger's reach of it counts
+  if (def == null || Math.abs(d.toPos(def) * b.width - (e.clientX - b.left)) > 22 || def === d.get()) return;
+  dialHist.push(d.get()); d.set(def); dialTurn++; navigator.vibrate?.(12); showDial();
+});
+dialEl.querySelector(".type").onclick = () => { const chip = dialChip; closeDial(); chip.dial.type(); };
+dialEl.querySelector(".snap").onclick = () => { dialSnap = !dialSnap; showDial(); };
+dialEl.querySelector(".undo").onclick = () => { if (dialHist.length) { dialChip.dial.set(dialHist.pop()); showDial(); } };
+dialEl.querySelector(".cancel").onclick = () => { dialChip.dial.set(dialWas); closeDial(); };
+addEventListener("pointerdown", (e) => { if (dialChip && !dialEl.contains(e.target) && !dialChip.contains(e.target)) closeDial(); }, true);
+// while the dial is open, the arrow keys turn it; this runs before the chip's own keys
+addEventListener("keydown", (e) => {
+  if (!dialChip) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); return closeDial(); }
+  const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+  if (!dir) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  dialHist.push(dialChip.dial.get()); dialHold = 0; dialNotch(dir);
+}, true);
+addEventListener("scroll", () => dialChip && placeDial(), { passive: true });
+addEventListener("resize", () => dialChip && placeDial());
+// iPhone Safari zooms on a quick second tap even under touch-action: none,
+// and cancelling pointer events doesn't stop it; cancelling touchend does
+let dialLastTouch = 0;
+dialEl.addEventListener("touchend", (e) => { const now = performance.now(); if (now - dialLastTouch < 350) e.preventDefault(); dialLastTouch = now; }, { passive: false });
 
 // ---- audition ----
 function renderAudition() {

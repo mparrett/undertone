@@ -485,7 +485,7 @@
     <h3>HEARING IT</h3>
     <ul>
       <li>Every edit <b>registers</b> the sound. If the engine refuses it, the status says why and outlines the unit; the last good version keeps playing.</li>
-      <li>Opening a sound only puts it in the editor. To hear a lead or palette in the music, click <b>▶ play in the bed</b> on the editing line: it plays in place of the mood's own until you click it again, or <b>back to</b> on the playing line. The pads, ♫ and <b>solo</b> put it in the bed while they play. <b>solo</b> mutes the rest.</li>
+      <li>Opening a sound only puts it in the editor. To hear a lead or palette in the music, click <b>▶ put in the music</b> in the workbench's header (a patch: <b>▶ try as the lead</b>): it plays in place of the mood's own until you click it again, or <b>back to</b> in the mood's tree. The mood's own palette and lead are already playing, so they have no such button. The pads, ♫ and <b>solo</b> put it in the music while they play. <b>solo</b> mutes the rest.</li>
       <li><b>mute</b> (on at first) silences the bed (music gain 0) for a shot on its own: the room and delay still ring, and the mood still sets the key its degrees land in. Click it off to hear the music; leads and palettes need it off.</li>
       <li>Change <b>mood, level, tension, seed</b> to hear it in other keys, tempos and densities. The meters show each layer (not shots).</li>
       <li>Clicking a name loads it into the editor. A built-in plays as it is; your first edit makes it your own copy (<code>name-2</code>), since built-in names can't be replaced. <b>Shift-click</b> makes a copy straight away. Sounds you registered are in <i>italic</i>.</li>
@@ -871,9 +871,20 @@ function idleSlots() {
 // editing line, since opening one no longer does.
 function bedToggle() {
   if (kind === "shot" || !spec) return [];
-  const k = bedSlot(), on = onBed(), what = kind === "patch" ? "patch, as a lead," : kind;
-  const b = el("span", "chip" + (on ? " on" : ""), on ? "▶ in the bed" : "▶ play in the bed");
-  b.title = on ? `the bed plays this ${what} in place of the mood's ${k}; click to go back to the mood's` : `play this ${what} in the bed, in place of the mood's ${k}`;
+  const k = bedSlot(), on = onBed(), what = kind === "patch" ? "patch, as the lead," : kind;
+  // the mood's own: the music already plays it, so there is nothing to put in
+  const m = lastBed && JSON.parse(U().get("mood", lastBed.mood) || "null");
+  const own = k === "palette" ? m?.Palette : lastBed?.v.lead;
+  if (kind !== "patch" && spec.Name === own) {
+    // the mood's own: playing already, unless something else was put in its place
+    if (!inBed[k] || inBed[k] === own) return [];
+    const r = el("span", "chip", "▶ back in the music");
+    r.title = `the music plays ${inBed[k]} in its place; click to go back to the mood's own ${own}`;
+    r.onclick = () => { inBed[k] = ""; auditionIn = soloIn = null; renderCrumb(); applyBed(); };
+    return [" ", r];
+  }
+  const b = el("span", "chip" + (on ? " on" : ""), on ? `▶ in the music · back to ${own || "none"}` : kind === "patch" ? "▶ try as the lead" : "▶ put in the music");
+  b.title = on ? `the music plays this ${what} in place of the mood's ${own || k}; click to go back to it` : `play this ${what} in the music, in place of the mood's ${own || k}, until you take it out`;
   b.onclick = () => { inBed[k] = on ? "" : claim(); auditionIn = soloIn = null; renderCrumb(); applyBed(); };
   return [" ", b];
 }
@@ -1433,7 +1444,7 @@ function renderAudition() {
   $("audhint").innerHTML = shot
     ? "keys <kbd>1</kbd>–<kbd>8</kbd> fire the shot on that degree of the bed's scale; every edit refires it. Paste takes in TAKE EDN and each gets a row like this one, plus <kbd>t</kbd>: the take as pasted. The keyboard plays the row marked · keys; a click selects a row"
     : kind === "lead"
-      ? "keys <kbd>1</kbd>–<kbd>8</kbd> play this lead on that degree (it plays solo); ♫ plays the title theme with it. ▶ play in the bed keeps it in the music"
+      ? "keys <kbd>1</kbd>–<kbd>8</kbd> play this lead on that degree (it plays solo); ♫ plays the title theme with it. ▶ put in the music keeps it there"
       : kind === "patch"
       ? "keys <kbd>1</kbd>–<kbd>8</kbd> play this patch as a lead of one gate row, on that degree (it plays solo); ♫ plays the title theme on it. Every palette and lead that names a patch you registered follows your edits"
       : (track === "bass" ? "keys <kbd>1</kbd>–<kbd>8</kbd> play a theme's bass note through this palette's bass, under the bed;"
@@ -1703,7 +1714,8 @@ function applyBed() {
 // sound you hear is one click from the editor.
 function renderNowPlaying(v, over) {
   // the mood and seed the bed was derived from: the controls may move on to one the bed refuses
-  lastBed = { v, over, mood: $("mood").value, seed: seedText }; drawTree();
+  lastBed = { v, over, mood: $("mood").value, seed: seedText };
+  renderCrumb();  // the tree, and the header's toggle, which depends on what the mood plays
   const m = JSON.parse(U().get("mood", $("mood").value) || "null"), moodPal = m?.Palette || "", moodLead = v.lead || "";
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
   bedNow.patch = bedNow.lead === AUD ? audFor : "";
@@ -1732,10 +1744,10 @@ function drawTree() {
   if (over.lead && !leads.includes(over.lead)) L.append(leadChip(over.lead));
   if (!leads.length && !over.lead) L.append(el("span", "hint", "none: this mood has no melody"));
   $("treepick").replaceChildren(...(over.lead
-    ? [`▶ ${over.lead === AUD ? `patch ${audFor}` : over.lead} is in the bed, in place of ${moodLead || "none"}`, back("lead", moodLead)]
+    ? [`▶ ${over.lead === AUD ? `patch ${audFor}` : over.lead} is in the music, in place of ${moodLead || "none"}`, back("lead", moodLead)]
     : leads.length > 1 ? [`▶ seed ${seed} picks ${moodLead}; each plays its patch`] : []));
   $("treepal").textContent = pal || "none";
-  $("treepalnote").replaceChildren(...(over.palette ? [`in the bed, in place of ${moodPal || "none"}`, back("palette", moodPal)]
+  $("treepalnote").replaceChildren(...(over.palette ? [`in the music, in place of ${moodPal || "none"}`, back("palette", moodPal)]
     : moodPal && moodPal !== mood ? [`${mood} plays ${moodPal}'s palette`] : []));
   const ps = pal && JSON.parse(U().get("palette", pal) || "null"), S = $("treeslots"); S.replaceChildren();
   for (const t of [...TRACKS, ...LANES]) {

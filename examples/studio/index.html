@@ -56,10 +56,7 @@
   .liblab { white-space: nowrap; color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
   /* what the bed plays, a line above what the editor has open */
   /* the bed's line and the editor's: a rule and a label each keep them apart */
-  #nowplaying { margin: 2px 0 2px; font-size: 12px; color: var(--mut); }
-  #nowplaying .chip:first-of-type { margin-left: 0; }
   .crumb .linelab { display: inline-block; width: 72px; color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
-  #nowplaying .chip { font-size: 12px; padding: 1px 8px; margin: 0 6px 0 4px; display: inline-block; }
   header.top .lab:first-child { margin-top: 0; }
   main.loading { opacity: .45; pointer-events: none; }
   h1 { font-size: 14px; letter-spacing: .2em; color: var(--mut); margin: 0 0 4px; font-weight: 600; }
@@ -150,9 +147,22 @@
   /* the mood's name stays whole: short of room, play, solo and mute wrap to a line of their own */
   #bed .bar { flex-wrap: wrap; gap: 4px 6px; margin: 0 0 4px; }
   #bed #play { min-width: 5em; }
-  #bed #mood { flex: 1; min-width: 9.5em; }
+  /* the mood tree: the mood at its root, its leads and its palette's slots under it */
+  .righttabs { gap: 4px; } .righttabs .lab { margin: 0 0 4px; } .righttabs #r-mood { margin-left: auto; } .righttabs .edge.on { color: var(--fg); background: var(--panel); }
+  #moodtree { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  /* the mood's select sits in the tab row, so it stays in reach on the library tab too */
+  .righttabs #mood { font-size: 14px; min-width: 9.5em; margin: 0 0 4px; } .righttabs .lab { margin-right: 4px; }
+  #moodtree .hint { margin: 2px 0 0; }
+  #moodtree .branch { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 8px; margin: 8px 0 0; align-items: start; }
+  #moodtree .branch > .k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
+  #moodtree .branch > .k b { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  @media (max-width: 560px) { #moodtree .branch { grid-template-columns: minmax(0, 1fr); gap: 2px; } #moodtree .branch > .k br { display: none; } }
+  #moodtree .k.lead { color: var(--k-lead); } #moodtree .k.pal { color: var(--k-palette); }
+  #treeleads, #treeslots, #treeopenslots { display: flex; flex-wrap: wrap; gap: 4px; }  /* chips without spaces between them wrap only in a flex row */
+  #treeleads .chip { color: var(--k-lead); } #treeslots .chip .p, #treeopenslots .chip .p { color: var(--k-patch); }
+  #moodtree .chip.playing::before { content: "▶ "; color: var(--out); }
+  #moodtree button { font-size: 11px; padding: 1px 8px; margin-left: 4px; }
   /* named, as the sliders under it are: the select shows a mood's name, which a palette often shares */
-  #bed .moodlbl { font-size: 12px; color: var(--mut); flex: none; width: calc(4.5em + 2px); }  /* the select starts where the sliders' tracks do */
   #bed label.sl { grid-template-columns: 4.5em 1fr 3ch; margin: 1px 0; font-size: 12px; }
   #scope { cursor: pointer; display: block; margin: 0; width: 100%; height: 132px; background: #07090a; border: 1px solid var(--line); border-radius: 8px; }
   #play { min-width: 6.5em; border-color: #3d5a47; background: #18241d; }
@@ -361,15 +371,13 @@
   <datalist id="listenmarks"><option value="-12"></option></datalist>
   <button id="scopeon" class="edge" title="the scope: each layer's notes and level, swept left to right">scope</button></div>
   <div id="bed">
-  <div class="bar"><label class="moodlbl" for="mood">mood</label>
-    <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
+  <div class="bar">
     <button id="play" disabled>loading…</button>
     <span class="chip" id="solo" title="hear only the layer being edited">solo</span>
     <span class="chip" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
   <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>
   <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
   <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
-  <p class="crumb" id="nowplaying" title="what the bed plays: the mood's palette and the lead its seed picks, or one you put in the bed; click a name to open it in the editor"></p>
   <div class="meterbox"><div id="meters"></div><div id="meterlbl"></div></div>
   </div>
   <div class="scoperow" id="scoperow" hidden>
@@ -379,7 +387,18 @@
   </div>
   </div>
   <div class="rightcol">
-  <div class="open">
+  <!-- the mood at the top: what it plays, in a tree; the whole library is the other tab -->
+  <div class="edgebar top righttabs"><span class="lab">MOOD</span>
+    <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
+    <button class="edge on" id="r-mood" title="what the mood is made of: its leads, its palette and the patch in every slot">this mood</button>
+    <button class="edge" id="r-lib" title="every palette, lead, shot and patch, whatever the mood">library</button></div>
+  <div id="moodtree">
+    <p class="hint">the mood sets the key and tempo of everything you hear, the pads included</p>
+    <div class="branch"><span class="k lead">leads</span><div><div id="treeleads"></div><div class="hint" id="treepick"></div></div></div>
+    <div class="branch"><span class="k pal">palette <br><b id="treepal"></b></span><div><div id="treeslots"></div><div class="hint" id="treepalnote"></div></div></div>
+    <div class="branch" id="treeopen" hidden><span class="k pal">open <br><b id="treeopenname"></b></span><div><div id="treeopenslots"></div><div class="hint">open in the editor; the bed plays the palette above</div></div></div>
+  </div>
+  <div class="open" hidden>
   <div class="lab">LIBRARY <span class="help" role="button" tabindex="0" title="what the names do" onclick="openhelp.hidden = !openhelp.hidden">[?]</span></div>
   <p class="hint" id="openhelp" hidden>Every palette, lead, shot and patch: patches are the sounds palettes' slots and leads are built from, and the picker in the PATCH heading puts one in the open slot or under the open lead. Click a heading to fold its row, or LIBRARY to fold them all. ▶ = what the bed plays now; outlined = open in the editor. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
   <div id="names"></div>
@@ -815,6 +834,8 @@ function holds(t) {
 // The slots as the palette was opened, so an edited slot can say what it
 // overrides and go back to it.
 let slotsAsOpened = null;
+// what a slot holds, as its chip says it: a patch by name, units of its own, or the default
+const slotHolds = (p, t) => !p ? "none" : LANES.includes(t) && p.Default ? "default" : p.Name || (p.Units?.length ? "units" : t === "bass" ? "string bass" : "none");
 const slotOf = (s, t) => { const li = LANES.indexOf(t); return li >= 0 ? s.Kit?.[li] : s[cap(t)]; };
 // With no palette open, the slots of the one the bed plays, dimmed: the row
 // keeps its place, so opening a palette doesn't reflow the page, and a slot
@@ -826,8 +847,7 @@ function idleSlots() {
   $("trackof").textContent = name ? `▶ ${name.toUpperCase()}, the palette the bed plays: open a palette to edit, or click a slot` : "";
   for (const t of [...TRACKS, ...LANES]) {
     const p = ps && slotOf(ps, t);
-    const holds = !p ? "none" : LANES.includes(t) && p.Default ? "default" : p.Name || (p.Units?.length ? "units" : t === "bass" ? "string bass" : "none");
-    const c = el("span", "chip" + (LANES.includes(t) ? " lane" : ""), `${t} → ${holds}`);
+    const c = el("span", "chip" + (LANES.includes(t) ? " lane" : ""), `${t} → ${slotHolds(p, t)}`);
     if (ps) c.onclick = () => { pick("palette", name, false); track = t; render(); };
     $("tracks").append(c);
   }
@@ -843,6 +863,7 @@ function bedToggle() {
   return [" ", b];
 }
 function renderCrumb() {
+  drawTree();
   const c = $("crumb");
   renderCrumbText(c);
   c.append(...bedToggle());
@@ -1622,37 +1643,59 @@ function applyBed() {
 // one was put in the bed in its place. Each is a chip that opens it, so the
 // sound you hear is one click from the editor.
 function renderNowPlaying(v, over) {
-  const mood = $("mood").value, m = JSON.parse(U().get("mood", mood) || "null");
-  const moodPal = m?.Palette || "", moodLead = v.lead || "", leads = [...new Set(m?.Leads || [])];  // a lead listed twice is weighted, not two leads
-  const chip = (k, n) => {
-    if (k === "lead" && n === AUD) k = "patch", n = audFor;  // the audition lead is the patch it plays
-    const c = el("span", "chip" + (k === kind && spec?.Name === n ? " on" : ""), k === "patch" ? `patch ${n}` : n);
-    c.onclick = () => pick(k, n, false);
-    return c;
-  };
-  const part = (k, playing, moodOwn, note) => {
-    const out = [` ${k}`, playing ? chip(k, playing) : " none "];
-    if (playing !== moodOwn) {
-      out.push(`in place of ${mood}'s ${moodOwn || "none"}`);
-      const b = el("button", null, `back to ${moodOwn || "none"}`);
-      b.onclick = () => { inBed[k] = ""; auditionIn = soloIn = null; renderCrumb(); applyBed(); };
-      out.push(b);
-    } else if (note) out.push(note);
-    return out;
-  };
-  // The line under seed: the lead the seed picks, from the mood's leads. The palette shows only
-  // when the mood's select doesn't already say it: another one put in the bed, or a mood whose
-  // palette has another name.
-  const pal = over.palette || moodPal, picks = leads.length > 1 && !over.lead;
-  const showPal = pal !== moodPal || moodPal !== mood;
-  $("nowplaying").replaceChildren(
-    ...(picks ? ["→"] : []),  // right under the seed it comes from
-    ...part("lead", over.lead || moodLead, moodLead, picks ? `(from ${leads.join(", ")})` : ""),
-    ...(showPal ? [" ·", ...part("palette", pal, moodPal)] : []));
+  // the mood and seed the bed was derived from: the controls may move on to one the bed refuses
+  lastBed = { v, over, mood: $("mood").value, seed: seedText }; drawTree();
+  const m = JSON.parse(U().get("mood", $("mood").value) || "null"), moodPal = m?.Palette || "", moodLead = v.lead || "";
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
   bedNow.patch = bedNow.lead === AUD ? audFor : "";
   for (const row of $("names").children) for (const c of row.querySelectorAll(".chip")) c.classList.toggle("bed", bedNow[row.dataset.k] === c.textContent);
   if (kind !== "palette") { $("tracks").replaceChildren(); idleSlots(); }  // they follow the bed
+}
+// The mood tree: what the mood plays, as the bed derived it. Its leads, the
+// seed's pick marked ▶, and its palette with the patch in every slot; or what
+// was put in the bed in their place, with the way back. Every chip opens that
+// sound below, a slot's at that slot.
+let lastBed = null;
+function drawTree() {
+  if (!lastBed) return;
+  const { v, over, mood, seed } = lastBed, m = JSON.parse(U().get("mood", mood) || "null");
+  const moodPal = m?.Palette || "", moodLead = v.lead || "", leads = [...new Set(m?.Leads || [])];  // a lead listed twice is weighted, not two leads
+  const playLead = over.lead || moodLead, pal = over.palette || moodPal;
+  const back = (k, own) => { const b = el("button", null, `back to ${own || "none"}`); b.onclick = () => { inBed[k] = ""; auditionIn = soloIn = null; renderCrumb(); applyBed(); }; return b; };
+  const leadChip = (n) => {
+    const [k, name, label] = n === AUD ? ["patch", audFor, `patch ${audFor}`] : ["lead", n, n];  // the audition lead is the patch it plays
+    const c = el("span", "chip" + (k === kind && spec?.Name === name ? " on" : "") + (n === playLead ? " playing" : ""), label);
+    c.onclick = () => pick(k, name, false);
+    return c;
+  };
+  const L = $("treeleads"); L.replaceChildren(...leads.map(leadChip));
+  if (over.lead && !leads.includes(over.lead)) L.append(leadChip(over.lead));
+  if (!leads.length && !over.lead) L.append(el("span", "hint", "none: this mood has no melody"));
+  $("treepick").replaceChildren(...(over.lead
+    ? [`▶ ${over.lead === AUD ? `patch ${audFor}` : over.lead} is in the bed, in place of ${moodLead || "none"}`, back("lead", moodLead)]
+    : leads.length > 1 ? [`▶ seed ${seed} picks ${moodLead}; each plays its patch`] : []));
+  $("treepal").textContent = pal || "none";
+  $("treepalnote").replaceChildren(...(over.palette ? [`in the bed, in place of ${moodPal || "none"}`, back("palette", moodPal)]
+    : moodPal && moodPal !== mood ? [`${mood} plays ${moodPal}'s palette`] : []));
+  const ps = pal && JSON.parse(U().get("palette", pal) || "null"), S = $("treeslots"); S.replaceChildren();
+  for (const t of [...TRACKS, ...LANES]) {
+    const p = ps && slotOf(ps, t);
+    const c = el("span", "chip" + (LANES.includes(t) ? " lane" : "") + (kind === "palette" && spec?.Name === pal && track === t ? " on" : ""));
+    c.append(`${t} → `, el("span", "p", slotHolds(p, t)));
+    if (ps) c.onclick = () => { pick("palette", pal, false); track = t; render(); };
+    S.append(c);
+  }
+  // a palette open in the editor that the bed isn't playing: its slots, to pick one
+  const other = kind === "palette" && spec && spec.Name !== pal;
+  $("treeopen").hidden = !other;
+  if (!other) return;
+  $("treeopenname").textContent = spec.Name;
+  $("treeopenslots").replaceChildren(...[...TRACKS, ...LANES].map((t) => {
+    const c = el("span", "chip" + (LANES.includes(t) ? " lane" : "") + (track === t ? " on" : ""));
+    c.append(`${t} → `, el("span", "p", slotHolds(slotOf(spec, t), t)));
+    c.onclick = () => { track = t; render(); flashLoaded(); };
+    return c;
+  }));
 }
 
 const quietCue = () => $("mood").classList.toggle("quiet", playing && !bedOn);
@@ -2113,10 +2156,12 @@ $("play").onclick = () => { const on = !playing || shotAlone; setPlaying(on); if
 // at most one is on: turning one on turns the other off.
 const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null; renderCrumb(); } auditionBed = false; keepOn(); $("solo").classList.toggle("on", solo); $("silent").classList.toggle("on", !bedOn); quietCue(); applyBed(); };
 foldable($("trackbox"), "slots", $("trackbox").querySelector(".lab"));
-// The library starts folded, a quiet first look, unless a link opens a sound in it;
-// folding or unfolding it afterwards is the user's, and lasts the visit
-if (/[#&](shot|lead|palette)=/.test(location.hash)) folded.delete("library"); else folded.add("library");
-foldable(document.querySelector("header.top .open"), "library", document.querySelector("header.top .open > .lab"));
+// The right column shows the mood's tree, or the whole library. The tree is
+// the quiet first look; a link to a sound opens on the library, where it is.
+const setRight = (lib) => { $("moodtree").hidden = lib; document.querySelector("header.top .open").hidden = !lib;
+  $("r-mood").classList.toggle("on", !lib); $("r-lib").classList.toggle("on", lib); };
+$("r-mood").onclick = () => setRight(false); $("r-lib").onclick = () => setRight(true);
+setRight(/[#&](shot|lead|palette)=/.test(location.hash));
 // solo hears the open sound alone, so it lends it to the bed; solo going off,
 // by any path, gives it back (bedChips)
 $("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && !onBed() && !soloIn) { soloIn = lend(bedSlot()); renderCrumb(); } } bedChips(); };

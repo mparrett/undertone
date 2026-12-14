@@ -1532,7 +1532,7 @@ function hearOpen() {
   renderCrumb();
 }
 function audible() {
-  if (!playing) { setPlaying(true); auditionPlaying = true; }
+  if (!playing || shotAlone) { setPlaying(true); auditionPlaying = true; }  // a shot alone hands the engine over
   hearOpen();
   if (!bedOn || (kind === "palette" && solo)) { const was = !bedOn; bedOn = true; solo = kind === "lead" || kind === "patch"; bedChips(); auditionBed = was; }
 }
@@ -2470,7 +2470,7 @@ function playLinked(again = false) {
     if (btn.classList.contains("forever")) return stopAudition();
     if (btn.classList.contains("loop")) return btn.classList.add("forever");
     stopLoop(); btn.classList.add("loop");
-    if (!playing) { setPlaying(true); auditionPlaying = true; }
+    if (!playing || shotAlone) { setPlaying(true); auditionPlaying = true; }  // a shot alone hands the engine over
     hearOpen();
     if (!bedOn) { bedOn = true; bedChips(); auditionBed = true; } else applyBed();
   }

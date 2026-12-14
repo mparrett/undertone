@@ -407,7 +407,7 @@
     <p class="hint">the mood sets the key and tempo of everything you hear, the pads included</p>
     <div class="branch"><span class="k lead">leads</span><div><div id="treeleads"></div><div class="hint" id="treepick"></div></div></div>
     <div class="branch"><span class="k pal">palette <br><b id="treepal"></b></span><div><div id="treeslots"></div><div class="hint" id="treepalnote"></div></div></div>
-    <div class="branch" id="treeopen" hidden><span class="k pal">open <br><b id="treeopenname"></b></span><div><div id="treeopenslots"></div><div class="hint">open in the editor; the bed plays the palette above</div></div></div>
+    <div class="branch" id="treeopen" hidden><span class="k pal">open <br><b id="treeopenname"></b></span><div><div id="treeopenslots"></div><div class="hint">open in the workbench; the music plays the palette above</div></div></div>
   </div>
   <div class="open" hidden>
   <div class="lab">LIBRARY <span class="help" role="button" tabindex="0" title="what the names do" onclick="openhelp.hidden = !openhelp.hidden">[?]</span></div>
@@ -431,7 +431,7 @@
     into the mix. The studio edits that list and plays the result as you go.</p>
 
     <h3>WHAT YOU CAN EDIT</h3>
-    <p>All three are patches, which is why they edit alike. What differs is who plays them, and when:</p>
+    <p>Each is a patch or made of them, which is why they edit alike. What differs is who plays them, and when:</p>
     <ul>
       <li><b>shot</b>: a sound effect (a hit, a pickup, a footstep). The <i>game</i> fires it once, on an event, on a degree of the
         music's scale so it stays in key. It isn't part of the music: mute, solo and the meters leave it alone. Its gate is in
@@ -442,25 +442,35 @@
         and for the drum lanes (kick, clap, shaker). Each of these is a <b>slot</b>, holding a built-in patch by name or units of
         its own. The music plays them all at once, so you edit one slot at a time.
         <b>bass</b> is what a theme's bass lane plays (left alone, the string bass); the pads play it as a bass note under the bed.</li>
-      <li><b>patch</b> on its own: a sound with a name, that slots and leads hold by name. Open one from PATCHES (or
-        <b>open</b> in the PATCH heading) to edit it; it plays as a lead of one gate row. Your copy goes under a new name, and
+      <li><b>patch</b> on its own: a sound with a name, that slots and leads hold by name. Open one from PATCHES in the
+        <b>library</b> to edit it; it plays as a lead of one gate row. Your copy goes under a new name, and
         every slot and lead that names it follows your edits.</li>
     </ul>
     <p>A <b>mood</b> ties them together. It is the arrangement: scales and key, tempo, how loud each layer is and how busy the
     drums are at each level, the room, and which palette and leads to play. The game moves the mood's
     <b>level</b> (how deep it is) and <b>tension</b> (how dangerous); the <b>seed</b> picks among the mood's choices. So the music
     is a mood playing its palette and a lead, and the game's shots sound over it.</p>
+    <p>The right column shows it as a tree. <b>this mood</b>: the mood picked at the top, its leads (▶ marks the one the
+    seed picked), and its palette with the patch in every slot. <b>library</b>: every palette, lead, shot and patch,
+    whatever the mood. Click any of them to open it in the <b>WORKBENCH</b> below.</p>
     <p>The studio plays a mood but doesn't edit one: moods are written in the <b>Designer</b> (<code>examples/designer</code>,
     <code>just designer</code>). A mood names its palette and leads, so a sound made here is used by putting its name in a mood
     there.</p>
 
+    <h3>THE WORKBENCH</h3>
+    <p>Its header says what is open: the kind, the name, and whether it is <b>built-in</b>, <b>your copy</b> of one, or
+    <b>yours</b>. The line under it says how it meets the music: a shot is fired by the game; a lead or palette is
+    either what the music plays or not in it; a patch lists the slots and leads that use it. The pads under it play the
+    sound, and <b>edit ▾</b> shows its units to change (the page remembers whether you left them open).</p>
+
     <h3>A FIRST SOUND IN A MINUTE</h3>
     <ol>
-      <li>Press <b>play</b> (or <kbd>space</kbd>; <kbd>m</kbd> mutes and unmutes) to start the bed (dungeon is a good quiet one).</li>
-      <li>Under <b>shots</b> in the library, open <b>tink</b>, and press <kbd>1</kbd>–<kbd>8</kbd>: the shot plays on that degree of the bed's scale.</li>
-      <li>Drag the <b>env</b> unit's <b>decay</b> chip up or down: every edit fires the shot, so you hear it change as you drag. Drag out to the side for finer steps; tap a chip to type a value, double-tap for the default. <b>Shift-click</b> a pad to repeat it while you work; shift-click again (or click any pad) to stop.</li>
+      <li>Press <b>play</b> (or <kbd>space</kbd>) to start the music (dungeon is a good quiet one).</li>
+      <li>Open the <b>library</b>, click <b>tink</b> under SHOTS, and press <kbd>1</kbd>–<kbd>8</kbd>: the shot plays on that degree of the music's scale.</li>
+      <li>Click <b>edit ▾</b>, then drag the <b>env</b> unit's <b>decay</b> chip up or down: every edit fires the shot, so you hear it change as you drag. Drag out to the side (or hold shift) for finer steps. On a phone, hold the chip a moment before dragging, so the page doesn't scroll.</li>
+      <li>Tap a chip for its dial: turn it, tap the mark on its range for the default, <b>123</b> to type a value, <b>cancel</b> to put it back. <b>Shift-click</b> a pad to repeat it while you work; click any pad to stop.</li>
       <li><b>+ add a unit… → svf</b>, then drag it by its <b>⠿</b> grip to just before <code>out</code>: a resonant filter. Turn up <i>res</i>.</li>
-      <li>Rename it, then <b>download</b> the EDN.</li>
+      <li>Rename it in the workbench's name field, then <b>download</b> the EDN.</li>
     </ol>
 
     <h3>READING A PATCH</h3>
@@ -485,10 +495,11 @@
     <h3>HEARING IT</h3>
     <ul>
       <li>Every edit <b>registers</b> the sound. If the engine refuses it, the status says why and outlines the unit; the last good version keeps playing.</li>
-      <li>Opening a sound only puts it in the editor. To hear a lead or palette in the music, click <b>▶ put in the music</b> in the workbench's header (a patch: <b>▶ try as the lead</b>): it plays in place of the mood's own until you click it again, or <b>back to</b> in the mood's tree. The mood's own palette and lead are already playing, so they have no such button. The pads, ♫ and <b>solo</b> put it in the music while they play. <b>solo</b> mutes the rest.</li>
-      <li><b>mute</b> (on at first) silences the bed (music gain 0) for a shot on its own: the room and delay still ring, and the mood still sets the key its degrees land in. Click it off to hear the music; leads and palettes need it off.</li>
-      <li>Change <b>mood, level, tension, seed</b> to hear it in other keys, tempos and densities. The meters show each layer (not shots).</li>
-      <li>Clicking a name loads it into the editor. A built-in plays as it is; your first edit makes it your own copy (<code>name-2</code>), since built-in names can't be replaced. <b>Shift-click</b> makes a copy straight away. Sounds you registered are in <i>italic</i>.</li>
+      <li>Opening a sound only puts it in the workbench. To hear a lead or palette in the music, click <b>▶ put in the music</b> in the workbench's header (a patch: <b>▶ try as the lead</b>): it plays in place of the mood's own until you click it again, or <b>back to</b> in the mood's tree. The mood's own palette and lead are already playing, so they have no such button. The pads, ♫ and <b>solo</b> put it in the music while they play. <b>solo</b> mutes the rest.</li>
+      <li>With the music stopped, the pads and ♫ play the open sound alone and stop when it ends; <b>play</b> starts the music.</li>
+      <li><b>mute</b> (<kbd>m</kbd>) silences the music (music gain 0) to hear a shot on its own: the room and delay still ring, and the mood still sets the key its degrees land in.</li>
+      <li>Change <b>mood, level, tension, seed</b> to hear it in other keys, tempos and densities. The meters show each layer (not shots); click one, or its name, to mute that layer.</li>
+      <li>Clicking a name opens it in the workbench. A built-in plays as it is; your first edit makes it your own copy (<code>name-2</code>), since built-in names can't be replaced. <b>Shift-click</b> makes a copy straight away. Sounds you registered are in <i>italic</i>.</li>
     </ul>
 
     <h3>TAKING IT TO A GAME</h3>

@@ -1345,6 +1345,9 @@ addEventListener("resize", () => dialChip && placeDial());
 // iPhone Safari zooms on a quick second tap even under touch-action: none,
 // and cancelling pointer events doesn't stop it; cancelling touchend does
 let dialLastTouch = 0;
+// iPhone Safari scrolls the page under a drag on the dial despite
+// touch-action: none; only a cancelled touchmove holds it still
+dialEl.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
 // Only on the dial face and the bar: a cancelled touchend fires no click, and
 // two quick taps on undo should undo twice.
 dialEl.addEventListener("touchend", (e) => {

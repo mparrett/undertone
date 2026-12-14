@@ -28,7 +28,12 @@
   @media (min-width: 900px) { header.top { grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); }
     header.top > .rightcol { padding-right: 40px; } }  /* room for the guide's ? in the corner */
   /* the slots under the library, always there so opening a palette doesn't reflow it; dimmed while no palette is open */
-  header.top #trackbox { margin-top: 10px; }
+  /* the slots sit under the palettes row, the palette they belong to above them: the rows
+     flow straight into the library's column, and order puts the slots second */
+  header.top .open { display: flex; flex-direction: column; } header.top #names { display: contents; }
+  header.top .open > .lab, #openhelp { order: 0; } .librow[data-k=palette] { order: 1; }
+  header.top #trackbox { order: 2; margin: 0 0 10px 7em; padding-left: 8px; } .librow { order: 3; }
+  .open.folded #trackbox { display: none; }
   #trackbox.idle, .librow.idle { opacity: .4; }
   #trackbox.idle:hover { opacity: .7; }
   /* status: one quiet line under the title; a long message scrolls in place rather than growing the column */
@@ -51,7 +56,7 @@
   .liblab { white-space: nowrap; color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
   /* what the bed plays, a line above what the editor has open */
   /* the bed's line and the editor's: a rule and a label each keep them apart */
-  #nowplaying { margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line, #2a2a2a); font-size: 12px; }
+  #nowplaying { margin: 2px 0 2px; font-size: 12px; color: var(--mut); }
   #nowplaying .chip:first-of-type { margin-left: 0; }
   .crumb .linelab { display: inline-block; width: 72px; color: var(--mut); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
   #nowplaying .chip { font-size: 12px; padding: 1px 8px; margin: 0 6px 0 4px; display: inline-block; }
@@ -357,7 +362,6 @@
   <datalist id="listenmarks"><option value="-12"></option></datalist>
   <button id="scopeon" class="edge" title="the scope: each layer's notes and level, swept left to right">scope</button></div>
   <div id="bed">
-  <p class="crumb" id="nowplaying" title="what the bed plays: the mood's palette and the lead its seed picks, or one you put in the bed; click a name to open it in the editor"></p>
   <div class="bar"><label class="moodlbl" for="mood">mood</label>
     <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
     <button id="play" disabled>loading…</button>
@@ -366,6 +370,7 @@
   <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>
   <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
   <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
+  <p class="crumb" id="nowplaying" title="what the bed plays: the mood's palette and the lead its seed picks, or one you put in the bed; click a name to open it in the editor"></p>
   <div class="meterbox"><div id="meters"></div><div id="meterlbl"></div></div>
   </div>
   <div class="scoperow" id="scoperow" hidden>
@@ -379,11 +384,11 @@
   <div class="lab">LIBRARY <span class="help" role="button" tabindex="0" title="what the names do" onclick="openhelp.hidden = !openhelp.hidden">[?]</span></div>
   <p class="hint" id="openhelp" hidden>Every palette, lead, shot and patch: patches are the sounds palettes' slots and leads are built from, and the picker in the PATCH heading puts one in the open slot or under the open lead. Click a heading to fold its row, or LIBRARY to fold them all. ▶ = what the bed plays now; outlined = open in the editor. <i>Dashed italic</i> = registered this session. Click loads it into the editor below; a built-in becomes your copy on your first edit. Shift-click copies at once.</p>
   <div id="names"></div>
-  </div>
   <div id="trackbox" class="idle" data-k="palette">
     <div class="lab">SLOTS OF <span id="trackof"></span> <span class="help" role="button" tabindex="0" title="what the slots are" onclick="trackhelp.hidden = !trackhelp.hidden">[?]</span></div>
     <p class="hint" id="trackhelp" hidden>A palette's slots: the bed layers (drone to pulse), the bass a theme plays, and the drum lanes (kick, clap, shaker, dashed). Each holds one patch, shown after the arrow: a built-in patch by name (<code>bass → pluck</code>), or units of its own (<code>→ units</code>), which override the built-in. A slot never holds a lead; to use a lead's sound in one, paste the lead's <code>:patch</code> units.</p>
     <div class="bar" id="tracks"></div>
+  </div>
   </div>
   </div>
 </header>
@@ -1636,10 +1641,15 @@ function renderNowPlaying(v, over) {
     } else if (note) out.push(note);
     return out;
   };
-  const pickNote = leads.length > 1 ? `(seed ${seedText}'s pick of ${leads.join(", ")})` : "";
+  // The line under seed: the lead the seed picks, from the mood's leads. The palette shows only
+  // when the mood's select doesn't already say it: another one put in the bed, or a mood whose
+  // palette has another name.
+  const pal = over.palette || moodPal, picks = leads.length > 1 && !over.lead;
+  const showPal = pal !== moodPal || moodPal !== mood;
   $("nowplaying").replaceChildren(
-    ...part("palette", over.palette || moodPal, moodPal), " ·",
-    ...part("lead", over.lead || moodLead, moodLead, pickNote));
+    ...(picks ? ["→"] : []),  // right under the seed it comes from
+    ...part("lead", over.lead || moodLead, moodLead, picks ? `(from ${leads.join(", ")})` : ""),
+    ...(showPal ? [" ·", ...part("palette", pal, moodPal)] : []));
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
   bedNow.patch = bedNow.lead === AUD ? audFor : "";
   for (const row of $("names").children) for (const c of row.querySelectorAll(".chip")) c.classList.toggle("bed", bedNow[row.dataset.k] === c.textContent);

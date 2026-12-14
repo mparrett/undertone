@@ -874,7 +874,14 @@ function bedToggle() {
   // the mood's own: the music already plays it, so there is nothing to put in
   const m = lastBed && JSON.parse(U().get("mood", lastBed.mood) || "null");
   const own = k === "palette" ? m?.Palette : lastBed?.v.lead;
-  if (!on && kind !== "patch" && spec.Name === own && !inBed[k]) return [];
+  if (kind !== "patch" && spec.Name === own) {
+    // the mood's own: playing already, unless something else was put in its place
+    if (!inBed[k] || inBed[k] === own) return [];
+    const r = el("span", "chip", "▶ back in the music");
+    r.title = `the music plays ${inBed[k]} in its place; click to go back to the mood's own ${own}`;
+    r.onclick = () => { inBed[k] = ""; auditionIn = soloIn = null; renderCrumb(); applyBed(); };
+    return [" ", r];
+  }
   const b = el("span", "chip" + (on ? " on" : ""), on ? `▶ in the music · back to ${own || "none"}` : kind === "patch" ? "▶ try as the lead" : "▶ put in the music");
   b.title = on ? `the music plays this ${what} in place of the mood's ${own || k}; click to go back to it` : `play this ${what} in the music, in place of the mood's ${own || k}, until you take it out`;
   b.onclick = () => { inBed[k] = on ? "" : claim(); auditionIn = soloIn = null; renderCrumb(); applyBed(); };
@@ -1706,7 +1713,8 @@ function applyBed() {
 // sound you hear is one click from the editor.
 function renderNowPlaying(v, over) {
   // the mood and seed the bed was derived from: the controls may move on to one the bed refuses
-  lastBed = { v, over, mood: $("mood").value, seed: seedText }; drawTree();
+  lastBed = { v, over, mood: $("mood").value, seed: seedText };
+  renderCrumb();  // the tree, and the header's toggle, which depends on what the mood plays
   const m = JSON.parse(U().get("mood", $("mood").value) || "null"), moodPal = m?.Palette || "", moodLead = v.lead || "";
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
   bedNow.patch = bedNow.lead === AUD ? audFor : "";

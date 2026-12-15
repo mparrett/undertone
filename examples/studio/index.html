@@ -89,7 +89,8 @@
   .rightcol .benchtab { margin-top: 16px; }
   #bench #patchlab, #bench #audlab { margin-top: 0; }
   .unitstop { display: grid; gap: 0 40px; }
-  @media (min-width: 1180px) { .unitstop { grid-template-columns: auto minmax(0, 1fr); align-items: start; } }
+  /* the patch heading, then the audition keys as a strip of their own: beside it, in the
+     right column, the keys bunch into two rows */
   .unitstop > * { min-width: 0; }
   .unitshead .head { margin-bottom: 8px; }
   /* where the units below belong: kind, sound and, in a palette, the slot */

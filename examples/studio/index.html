@@ -159,6 +159,12 @@
   #bed #play { min-width: 5em; }
   /* the mood tree: the mood at its root, its leads and its palette's slots under it */
   .righttabs { gap: 4px; } .righttabs .lab { margin: 0 0 4px; } .righttabs #r-mood { margin-left: auto; } .righttabs .edge.on { color: var(--fg); background: var(--panel); }
+  /* before a mood is picked: the tree and workbench say so, and nothing below them shows */
+  .empty { display: none; color: var(--mut); margin: 6px 0; }
+  .nomood .empty { display: block; }
+  .nomood #play, .nomood #r-lib { opacity: .4; cursor: default; }
+  .nomood #moodtree > :not(.empty), .nomood #bench > :not(.empty), .nomood #editfold,
+  .nomood #takeednbox, .nomood #ednbox, .nomood #themesec { display: none !important; }
   #moodtree { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   /* the mood's select sits in the tab row, so it stays in reach on the library tab too */
   .righttabs #mood, .righttabs #arrangement { font-size: 14px; min-width: 9.5em; margin: 0 0 4px; }
@@ -372,7 +378,7 @@
   label.listen span { white-space: nowrap; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 </style>
 </head>
-<body>
+<body class="nomood">
 <main class="loading">
 <header class="top">
   <span class="chip guide" id="guidechip" title="the guide: how to use the studio">?</span>
@@ -408,8 +414,9 @@
     <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select></span>
     <span class="pick"><span class="lab arr">ARRANGEMENT</span><select id="arrangement" title="experimental: an arrangement replaces some of the mood's layers (what they play, not their patches) and keeps the rest"><option value="none">built-in</option></select></span>
     <button class="edge on" id="r-mood" title="what the mood is made of: its leads, its palette and the patch in every slot">this mood</button>
-    <button class="edge" id="r-lib" title="every palette, lead, shot and patch, whatever the mood">library</button></div>
+    <button class="edge" id="r-lib" disabled title="every palette, lead, shot and patch, whatever the mood">library</button></div>
   <div id="moodtree">
+    <p class="empty" id="treeempty">Pick a mood above: this shows what it plays, its leads and its palette's slots, and opens its lead in the workbench below.</p>
     <p class="hint">the mood sets the key and tempo of everything you hear, the pads included</p>
     <div class="branch"><span class="k lead">leads</span><div><div id="treeleads"></div><div class="hint" id="treepick"></div></div></div>
     <div class="branch"><span class="k pal">palette <br><b id="treepal"></b></span><div><div id="treeslots"></div><div class="hint" id="treepalnote"></div></div></div>
@@ -458,7 +465,8 @@
     is a mood playing its palette and a lead, and the game's shots sound over it.</p>
     <p>The right column shows it as a tree. <b>this mood</b>: the mood picked at the top, its leads (▶ marks the one the
     seed picked), and its palette with the patch in every slot. <b>library</b>: every palette, lead, shot and patch,
-    whatever the mood. Click any of them to open it in the <b>WORKBENCH</b> below.</p>
+    whatever the mood. Click any of them to open it in the <b>WORKBENCH</b> below.
+    Until you click or edit something there, the workbench follows the mood (and seed) with its lead.</p>
     <p>The studio plays a mood but doesn't edit one: moods are written in the <b>Designer</b> (<code>examples/designer</code>,
     <code>just designer</code>). A mood names its palette and leads, so a sound made here is used by putting its name in a mood
     there.</p>
@@ -471,7 +479,7 @@
 
     <h3>A FIRST SOUND IN A MINUTE</h3>
     <ol>
-      <li>Press <b>play</b> (or <kbd>space</kbd>) to start the music (dungeon is a good quiet one).</li>
+      <li>Pick a <b>mood</b> (dungeon is a good quiet one): the tree shows what it plays and its lead opens in the workbench. Press <b>play</b> (or <kbd>space</kbd>) to start it.</li>
       <li>Open the <b>library</b>, click <b>tink</b> under SHOTS, and press <kbd>1</kbd>–<kbd>8</kbd>: the shot plays on that degree of the music's scale.</li>
       <li>Click <b>edit ▾</b>, then drag the <b>env</b> unit's <b>decay</b> chip up or down: every edit fires the shot, so you hear it change as you drag. Drag out to the side (or hold shift) for finer steps. On a phone, hold the chip a moment before dragging, so the page doesn't scroll.</li>
       <li>Tap a chip for its dial: turn it, tap the mark on its range for the default, <b>123</b> to type a value, <b>cancel</b> to put it back. <b>Shift-click</b> a pad to repeat it while you work; click any pad to stop.</li>
@@ -536,6 +544,7 @@
 
   <div class="edgebar top benchtab"><span class="lab">WORKBENCH</span><button id="editfold" class="edge"></button></div>
   <div id="bench">
+  <p class="empty" id="benchempty">Nothing open yet. Pick a mood above, and its lead opens here.</p>
   <p class="crumb" id="crumbline"><b id="crumbkind"></b>
     <input type="text" id="name" spellcheck="false" title="the open sound's name, the one a game triggers or names it by; a new name asks before it makes a new sound"><span id="benchstate" class="state"></span><span id="crumb"></span></p>
   <p class="hint" id="benchsub"></p>
@@ -695,6 +704,7 @@ const kindLabel = (k) => k === "palette" ? "bed palette" : k;
 // hides behind a kind switch. A click opens the sound in its own kind.
 const LIBRARY = [["palette", "palettes"], ["lead", "leads"], ["shot", "shots"]];
 function pick(k, n, copy) {
+  if (!following) autoFollow = false;
   flushEdit();
   if (k !== kind) {
     // each kind keeps what was being edited, so going back to that sound
@@ -875,7 +885,7 @@ const slotOf = (s, t) => { const li = LANES.indexOf(t); return li >= 0 ? s.Kit?.
 // keeps its place, so opening a palette doesn't reflow the page, and a slot
 // opens that palette at that slot.
 function idleSlots() {
-  const m = JSON.parse(U().get("mood", $("mood").value) || "null");
+  const m = JSON.parse(U().get("mood", moodNow()) || "null");
   const name = inBed.palette || m?.Palette || "";
   const ps = name && JSON.parse(U().get("palette", name) || "null");
   $("trackof").textContent = name ? `▶ ${name.toUpperCase()}, the palette the bed plays: open a palette to edit, or click a slot` : "";
@@ -979,7 +989,7 @@ function copyNote(c) {
 function renderBenchSub() {
   if (!spec) return;
   // nodes, not HTML: the names in it are typed or pasted
-  const n = spec.Name, mood = lastBed?.mood || $("mood").value, B = (t) => el("b", null, t), parts = [];
+  const n = spec.Name, mood = lastBed?.mood || moodNow(), B = (t) => el("b", null, t), parts = [];
   if (kind === "shot") parts.push(["fired by the game, over the music"]);
   else if (kind === "lead" || kind === "palette") {
     const now = kind === "lead" ? bedNow.lead : bedNow.palette;
@@ -1688,6 +1698,7 @@ function commit(refire) {
 }
 let refireTimer = 0;
 function edited(fromSlider) {
+  autoFollow = false;
   // edited units are no longer the patch's, on a bed slot or a lane, so the
   // name goes: the engine refuses a name with units that differ from it
   if (kind === "palette") { patch().Name = ""; if (LANES.includes(track)) patch().Default = false; }
@@ -1705,6 +1716,29 @@ function flushEdit() {
   clearTimeout(refireTimer); refireTimer = 0; commit(true);
 }
 
+// Until a mood is picked the page shows none, but the engine still needs one
+// to derive from; dungeon stands in, unheard, since play is off till then.
+const moodNow = () => $("mood").value || "dungeon";
+// The workbench follows the mood (and seed) with the lead it opened by itself,
+// until a sound is clicked or edited.
+let autoFollow = false, following = false;
+function followMood() {
+  if (!autoFollow || following || !lastBed) return;
+  // a mood with no melody derives the lead "none"
+  const lead = lastBed.v.lead !== "none" && lastBed.v.lead, pal = JSON.parse(U().get("mood", lastBed.mood) || "null")?.Palette;
+  const [k, n] = lead ? ["lead", lead] : ["palette", pal];
+  if (!n || (kind === k && spec?.Name === n)) return;
+  following = true;
+  try { pick(k, n, false); } finally { following = false; autoFollow = true; }
+}
+// The first mood picked, by hand or by a link: the placeholder goes, and the page opens up.
+function moodPicked(follow) {
+  if (!document.body.classList.contains("nomood")) return;
+  $("mood").querySelector('option[value=""]')?.remove();
+  document.body.classList.remove("nomood");
+  $("play").disabled = $("r-lib").disabled = false;
+  autoFollow = follow; setRight(false);  // the first mood shows its tree; later ones leave the tab alone
+}
 function applyBed() {
   const layer = kind === "lead" || kind === "patch" ? "lead" : LANES.includes(track) ? "drums" : track;
   // mute is music gain 0, not a layer mute: the bed goes silent but its delay and
@@ -1715,7 +1749,7 @@ function applyBed() {
   const muted = mutedNow = LAYERS.filter((l) => layerMuted.has(l) || ((solo || soloAlone) && kind !== "shot" && l !== layer && l !== lane));
   // The bed is a mood derived, with what was put in the bed laid over it:
   // the map a game hands undertone/set-parameters.
-  const d = U().deriveSpec($("mood").value, seedText, +$("level").value, +$("tension").value);
+  const d = U().deriveSpec(moodNow(), seedText, +$("level").value, +$("tension").value);
   const known = (k, n) => n && (registered[k].has(n) || JSON.parse(U().names(k)).includes(n));
   const over = {
     ...(known("palette", inBed.palette) ? { palette: inBed.palette } : {}),
@@ -1733,9 +1767,10 @@ function applyBed() {
 // sound you hear is one click from the editor.
 function renderNowPlaying(v, over) {
   // the mood and seed the bed was derived from: the controls may move on to one the bed refuses
-  lastBed = { v, over, mood: $("mood").value, seed: seedText };
+  lastBed = { v, over, mood: moodNow(), seed: seedText };
   renderCrumb();  // the tree, and the header's toggle, which depends on what the mood plays
-  const m = JSON.parse(U().get("mood", $("mood").value) || "null"), moodPal = m?.Palette || "", moodLead = v.lead || "";
+  followMood();  // a mood or seed change moves the lead the workbench opened by itself
+  const m = JSON.parse(U().get("mood", moodNow()) || "null"), moodPal = m?.Palette || "", moodLead = v.lead || "";
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
   bedNow.patch = bedNow.lead === AUD ? audFor : "";
   for (const row of $("names").children) for (const c of row.querySelectorAll(".chip")) c.classList.toggle("bed", bedNow[row.dataset.k] === c.textContent);
@@ -2309,7 +2344,7 @@ let seedText = $("seed").value;
   n.onchange = () => { n.value = seedText; bedMark("seed", `seed ${seedText}`); };
   r.onchange = () => bedMark("seed", `seed ${seedText}`);
 }
-$("mood").onchange = () => { applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; };
+$("mood").onchange = () => { moodPicked(true); applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; };
 $("arrangement").onchange = () => applyBed();
 const NOTE = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("edn").value); say("EDN copied"); } catch { $("edn").select(); say("select the EDN to copy it"); } };
@@ -2324,6 +2359,7 @@ addEventListener("keydown", (e) => {
   const typing = /textarea|select/i.test(document.activeElement.tagName) || (document.activeElement.tagName === "INPUT" && !/range|checkbox/.test(document.activeElement.type));
   // space plays or stops the bed (and ends a repeat) rather than scrolling the page
   if (e.key === "m" && !typing && !e.metaKey && !e.ctrlKey) { $("silent").click(); return; }  // m mutes or unmutes the bed
+  if (!$("mood").value && !typing) return;  // nothing to play or fire before a mood
   if (e.key === " " && !typing) { e.preventDefault(); if (playing && !shotAlone) { stopLoop(); setPlaying(false); } else { setPlaying(true); applyBed(); } return; }
   // Enter or Escape leaves a number box, so the next 1-8 auditions instead of
   // typing into it. Escape backs out first: boxes apply as you type, so the
@@ -2708,13 +2744,15 @@ $("gamebed").onclick = () => {
 setListenVol(listenVol);
 window.undertoneStudioReady = () => {
   setListenVol(listenVol); // the engine's output starts at full scale
-  for (const m of JSON.parse(U().names("mood"))) { const o = el("option", null, m); o.selected = m === "dungeon"; $("mood").append(o); }
+  $("mood").append(el("option", null, "pick a mood…")); $("mood").lastChild.value = "";
+  for (const m of JSON.parse(U().names("mood"))) $("mood").append(el("option", null, m));
   for (const a of JSON.parse(U().names("arrangement"))) $("arrangement").append(el("option", null, a));
   openFirst(); restoreTake(); $("themehint").textContent = NOTES_ONLY; showTheme();
-  $("play").disabled = false; setPlaying(false);
+  setPlaying(false);
   document.querySelector("main").classList.remove("loading");
   requestAnimationFrame(meters);
-  if (location.hash.length > 1) openFromHash();
+  // a link opens a sound: it needs a key, so dungeon is picked for it
+  if (location.hash.length > 1) { $("mood").value = "dungeon"; moodPicked(false); applyBed(); openFromHash(); }
 };
 const go = new Go();
 WebAssembly.instantiateStreaming(fetch("main.wasm", { cache: "no-cache" }), go.importObject)

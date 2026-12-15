@@ -336,6 +336,14 @@
   #pads button.hit, #meterlbl span.hit { background: var(--src); color: var(--bg); transition: none; }
   #meterlbl span { transition: background .3s, color .3s; border-radius: 3px; cursor: pointer; }
   /* a layer muted by a click on its label: struck through, its meter dimmed */
+  /* the theme's playhead: dim and still unless a theme is playing */
+  #themestrip { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 9px; letter-spacing: .1em; color: var(--mut); opacity: .3; transition: opacity .4s; }
+  #themestrip.on { opacity: 1; }
+  #themestrip .cells { flex: 1; display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; }
+  #themestrip .cells i { height: 4px; border-radius: 1px; background: var(--line); }
+  #themestrip .cells i.bar { background: color-mix(in srgb, var(--mut) 45%, var(--line)); }
+  #themestrip .cells i.now { background: var(--src); }
+  #themestrip .tg { min-width: 3.2em; text-align: right; }
   #meterlbl span.off { text-decoration: line-through; opacity: .5; }
   #meters div.off { opacity: .35; }
   .leftcol #themesec { margin-top: 16px; } .rightcol .ednrow { margin-top: 16px; }
@@ -457,6 +465,7 @@
   <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
   <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
   <div class="meterbox"><div id="metergrp"><span title="the mood's lead plays the melody">LEAD</span><span title="the palette's slots play everything else; drums are its kick, clap and shaker">PALETTE</span></div><div id="meters"></div><div id="meterlbl"></div></div>
+  <div id="themestrip" title="the theme's steps as it plays, and which of its grids; idle under the mood's own music"><span class="tl">theme</span><span class="cells"></span><span class="tg"></span></div>
   </div>
   <div class="scoperow" id="scoperow" hidden>
   <div class="edgebar top scopetab"><span class="lab">SCOPE</span><button id="thinscope" class="edge"></button></div>
@@ -2447,7 +2456,7 @@ function meters() {
   const t = now();
   while (marks.length && t - marks[0].t > FADE * 4) marks.shift();
   if (!$("scoperow").hidden) scope();
-  showState();
+  showState(); themeStrip();
   if (U() && playing) JSON.parse(U().levels()).forEach((v, i) => { $("meters").children[i].firstChild.style.height = `${!bedOn || mutedNow.includes(LAYERS[i]) ? 0 : Math.min(100, Math.sqrt(v) * 140)}%`; });
   requestAnimationFrame(meters);
 }
@@ -2492,6 +2501,18 @@ function takeShape(take) {
   }, 300);
 }
 let lastSparkAt = 0, lastLevelAt = 0, lastPos = "", lastDrone = -1;
+// the theme strip: sixteen cells, a beat's first brighter, lit at the row a theme plays
+for (let i = 0; i < 16; i++) $("themestrip").querySelector(".cells").append(el("i", i % 4 ? null : "bar"));
+let stripAt = "";
+function themeStrip() {
+  const p = U() ? U().position() : null, on = !!(p && p[2] && U().themePlaying());
+  const key = on ? `${p[0]}/${p[3]}` : "";
+  if (key === stripAt) return;
+  stripAt = key;
+  $("themestrip").classList.toggle("on", on);
+  [...$("themestrip").querySelector(".cells").children].forEach((c, i) => c.classList.toggle("now", on && i === p[0]));
+  $("themestrip").querySelector(".tg").textContent = on ? `${p[3] + 1}/${TITLE.length}` : "";
+}
 function scope() {
   const c = $("scope"), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
   if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }

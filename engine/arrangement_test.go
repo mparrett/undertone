@@ -144,3 +144,23 @@ func TestArrangementSwitchResetsMemory(t *testing.T) {
 		}
 	}
 }
+
+// Without memory, a new arrangement leaves the arc where it was: the restart
+// exists only to clear remembered lines.
+func TestArrangementSwitchKeepsArcWithoutMemory(t *testing.T) {
+	p, _ := DeriveMood("dungeon", 3, 4, 0.3)
+	p.NoMemory = true
+	s := NewSynth(p)
+	for s.pat < 6 {
+		render(s, s.samplesPerRow)
+	}
+	cyc := s.motif.cyc
+	p.Arrangement = "flooded-ruins"
+	s.SetParameters(p, AtNextPattern)
+	for s.pat < 7 {
+		render(s, s.samplesPerRow)
+	}
+	if s.motif.cyc <= cyc {
+		t.Errorf("the arc started over: cycle %d before the switch, %d after", cyc, s.motif.cyc)
+	}
+}

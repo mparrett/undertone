@@ -569,15 +569,17 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 	started, wasPhr, wasMem := m.started, m.phr, m.mem
 	phr, mem := m.take(p)
 	// a host turning phrasing or memory on or off starts the arc afresh, and
-	// so does a new arrangement: memory's lines carry their table's strikes
-	// (a held pad's one, the built-in pad's two), which the new table's
-	// would not replace until a rare redraw
-	first := !started || wasPhr != phr || wasMem != mem || m.arrangement != p.Arrangement
+	// so does a new arrangement while memory is on: memory's lines carry their
+	// table's strikes (a held pad's one, the built-in pad's two), which the
+	// new table's would not replace until a rare redraw. Without memory there
+	// is nothing to replace, and the arc goes on.
+	first := !started || wasPhr != phr || wasMem != mem || (mem && m.arrangement != p.Arrangement)
 	if first {
 		*m = motifState{started: true, restarted: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T, arrangement: p.Arrangement}
 		m.plan(p, pat, true)
 		m.from, m.to = m.shade(m.sec), m.shade(m.sec)
 	} else {
+		m.arrangement = p.Arrangement
 		m.prevTension, m.tension = m.tension, T
 		m.secPos++
 		m.cyc++

@@ -165,6 +165,9 @@
   /* before a mood is picked: the tree and workbench say so, and nothing below them shows */
   .empty { display: none; color: var(--mut); margin: 6px 0; }
   .nomood #treeempty, .nobench #benchempty { display: block; }
+  /* a way in for a first visit: gone once anything is open in the workbench */
+  #quickstart { display: none; margin: 0 0 12px; } .nobench #quickstart { display: inline-block; }
+  main.loading #quickstart { display: none; }
   .nomood #play, .nomood #r-lib { opacity: .4; cursor: default; }
   .nomood #moodtree > :not(.empty), .nomood #themesec { display: none !important; }
   /* the workbench opens only on a click: until then it says so, and its sound's boxes stay hidden */
@@ -399,6 +402,7 @@
   <p class="sub">shape a one-shot, a lead or a palette; hear it; take it away as EDN</p>
   </div>
   <div id="status">loading the engine…</div>
+  <button id="quickstart" title="pick the dungeon mood and open its lead in the workbench">quick start: dungeon and its lead</button>
   <!-- the mood at the top: what it plays, in a tree; the whole library is the other tab -->
   <div class="edgebar top righttabs"><span class="lab">MOOD</span>
     <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
@@ -2356,6 +2360,12 @@ let seedText = $("seed").value;
   n.onchange = () => { n.value = seedText; bedMark("seed", `seed ${seedText}`); };
   r.onchange = () => bedMark("seed", `seed ${seedText}`);
 }
+// quick start: the dungeon mood, as a pick would set it, and the lead its seed picks, opened
+$("quickstart").onclick = () => {
+  $("mood").value = "dungeon"; $("mood").onchange();
+  const lead = lastBed?.v.lead;
+  if (lead && lead !== "none") pick("lead", lead, false);
+};
 $("mood").onchange = () => { moodPicked(); applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; };
 const NOTE = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("edn").value); say("EDN copied"); } catch { $("edn").select(); say("select the EDN to copy it"); } };

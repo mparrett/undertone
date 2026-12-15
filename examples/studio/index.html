@@ -161,7 +161,10 @@
   .righttabs { gap: 4px; } .righttabs .lab { margin: 0 0 4px; } .righttabs #r-mood { margin-left: auto; } .righttabs .edge.on { color: var(--fg); background: var(--panel); }
   #moodtree { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   /* the mood's select sits in the tab row, so it stays in reach on the library tab too */
-  .righttabs #mood { font-size: 14px; min-width: 9.5em; margin: 0 0 4px; } .righttabs .lab { margin-right: 4px; }
+  .righttabs #mood, .righttabs #arrangement { font-size: 14px; min-width: 9.5em; margin: 0 0 4px; }
+  .righttabs .lab.arr { margin-left: 10px; }
+  /* a label wraps with its select, not apart from it */
+  .righttabs .pick { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } .righttabs .lab { margin-right: 4px; }
   #moodtree .hint { margin: 2px 0 0; }
   #moodtree .branch { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 8px; margin: 8px 0 0; align-items: start; }
   #moodtree .branch > .k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
@@ -398,9 +401,9 @@
   </div>
   <div class="rightcol">
   <!-- the mood at the top: what it plays, in a tree; the whole library is the other tab -->
-  <div class="edgebar top righttabs"><span class="lab">MOOD</span>
-    <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
-    <select id="arrangement" title="experimental: an arrangement replaces some of the mood's layers (what they play, not their patches) and keeps the rest"><option value="none">built-in</option></select>
+  <div class="edgebar top righttabs"><span class="pick"><span class="lab">MOOD</span>
+    <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select></span>
+    <span class="pick"><span class="lab arr">ARRANGEMENT</span><select id="arrangement" title="experimental: an arrangement replaces some of the mood's layers (what they play, not their patches) and keeps the rest"><option value="none">built-in</option></select></span>
     <button class="edge on" id="r-mood" title="what the mood is made of: its leads, its palette and the patch in every slot">this mood</button>
     <button class="edge" id="r-lib" title="every palette, lead, shot and patch, whatever the mood">library</button></div>
   <div id="moodtree">

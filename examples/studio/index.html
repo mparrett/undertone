@@ -355,6 +355,9 @@
   #guideback { position: fixed; inset: 0; z-index: 19; background: #0008; }
   #guide summary::after { content: "  ✕ close"; color: var(--mut); font-weight: 400; letter-spacing: 0; }
   #guide summary { cursor: pointer; color: var(--src); padding: 8px 0; font-weight: 600; letter-spacing: .05em; }
+  #guide .resetrow { display: flex; align-items: center; gap: 12px; margin: 10px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--mut); }
+  #guide .resetrow button { flex: none; }
+  @media (max-width: 600px) { #guide .resetrow { flex-direction: column; align-items: flex-start; gap: 6px; } }
   #guide h3 { font-size: 12px; letter-spacing: .1em; color: var(--mut); margin: 14px 0 4px; }
   #guide p, #guide li { color: var(--fg); margin: 4px 0; }
   #guide ol, #guide ul { padding-left: 1.3em; margin: 4px 0; }
@@ -518,6 +521,8 @@
       <li>Shots aren't part of the music: they don't show on the meters, and they ignore mute and solo.</li>
       <li>This is a spike: nothing is saved in the page. Download what you want to keep.</li>
     </ul>
+    <div class="resetrow"><button id="reset" title="erase what this page keeps in this browser, and start it as new">reset this page</button>
+      <span>Back to how the page first opens: the edited take, the folded library rows and the switches (edit, scope, autoplay) are erased, and cannot be brought back. The listening volume stays.</span></div>
   </details>
   <div class="bar namebar" id="namebar" hidden></div>
   <div class="bar" id="kitbox" hidden>
@@ -1883,6 +1888,17 @@ let takeDirty = false, takes = [], selRow = -1, takeTimer = 0;
 // that applied. revert goes back to it.
 let takeOrig = null;
 const TAKE_KEY = "undertone-studio-take";
+// Reset: what this page keeps in this browser goes, but the listening volume,
+// which is about this device, not the work. Asked first: the take has no undo.
+$("reset").onclick = () => {
+  if (!confirm("Erase the edited take and this page's settings, and start as new? This cannot be undone.")) return;
+  try {
+    for (const k of Object.keys(localStorage))
+      if ((k.startsWith("undertone-studio-") || k.startsWith("studio-")) && k !== "undertone-studio-vol-db") localStorage.removeItem(k);
+  } catch {}  // storage may be blocked: then nothing was kept
+  // without the link's #shot= or #lead=, which would open that sound again
+  location.replace(location.pathname + location.search);
+};
 function takeState() {
   const c = $("takestate"), n = takes.length;
   c.textContent = n ? `edited: ${n} take${n === 1 ? "" : "s"}` : "default";

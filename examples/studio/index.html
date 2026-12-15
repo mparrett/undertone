@@ -146,7 +146,7 @@
   #scope.thin { height: 34px; }
   /* the controls, and under them the layers' meters, small: each one's column mutes its layer */
   #bed { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
-  #bed .meterbox { display: flex; flex-direction: column; height: 46px; margin-top: 6px; }
+  #bed .meterbox { display: flex; flex-direction: column; height: 60px; margin-top: 6px; }
   #bed .num { display: none; }
   /* the seed's box shows in the full card too, in place of its readout: it is the only way to type a seed past 64 */
   #bed .num[data-for=seed] { display: inline-block; width: 9ch; padding: 1px 3px; height: 22px; font-size: 12px; text-align: right; }
@@ -186,6 +186,11 @@
   label.sl { display: grid; grid-template-columns: 5.5em 1fr 6ch; gap: 8px; align-items: center; font-size: 13px; color: var(--mut); margin: 4px 0; }
   label.sl output { color: var(--fg); text-align: right; }
   input[type=range] { width: 100%; accent-color: var(--src); }
+  /* the lead apart from the palette's slots, as in the mood's tree; columns are set per meter */
+  #meters, #meterlbl, #metergrp { grid-template-columns: 1fr 6px repeat(7, 1fr) !important; column-gap: 3px; }
+  #metergrp { display: grid; font-size: 9px; letter-spacing: .1em; color: var(--mut); margin-bottom: 3px; }
+  #metergrp span:first-child { grid-column: 1; }
+  #metergrp span:last-child { grid-column: 3 / -1; border-bottom: 1px solid var(--line); }
   #meters { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; height: 54px; align-items: end; }
   #meters div { cursor: pointer; }
   #meters div { background: var(--line); border-radius: 3px; position: relative; height: 100%; }
@@ -397,7 +402,7 @@
   <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>
   <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
   <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
-  <div class="meterbox"><div id="meters"></div><div id="meterlbl"></div></div>
+  <div class="meterbox"><div id="metergrp"><span title="the mood's lead plays the melody">LEAD</span><span title="the palette's slots play everything else; drums are its kick, clap and shaker">PALETTE</span></div><div id="meters"></div><div id="meterlbl"></div></div>
   </div>
   <div class="scoperow" id="scoperow" hidden>
   <div class="edgebar top scopetab"><span class="lab">SCOPE</span><button id="thinscope" class="edge"></button></div>
@@ -653,6 +658,8 @@ const SHAPES = ["sine", "saw", "pulse", "noise"];
 const TRACKS = ["drone", "fifth", "pad", "air", "pulse", "bass"];  // a palette has no melody track: a melody sound is a registered lead
 const LANES = ["kick", "clap", "shaker"];
 const LAYERS = ["drone", "fifth", "pad", "lead", "air", "pulse", "drums", "bass"];  // the engine's layer order: bass, added later, is after drums
+// where each layer's meter sits: the lead first, then the palette's tonal slots, bass, drums
+const METER_COL = { lead: 1, drone: 3, fifth: 4, pad: 5, air: 6, pulse: 7, bass: 8, drums: 9 };
 
 let mutedNow = [];
 // Layers muted one at a time, by a click on a meter's label or a link's
@@ -2376,6 +2383,8 @@ addEventListener("keydown", (e) => {
 });
 // meters
 for (const l of LAYERS) { $("meters").append(el("div")); $("meters").lastChild.title = l; $("meters").lastChild.append(el("i")); $("meterlbl").append(el("span", null, l)); }
+// one row each: a column alone lets the grid's placement wrap a meter onto a new row
+LAYERS.forEach((l, i) => { for (const c of [$("meters").children[i], $("meterlbl").children[i]]) c.style.gridArea = `1 / ${METER_COL[l]}`; });
 function showLayerMutes() {
   LAYERS.forEach((l, i) => {
     const off = layerMuted.has(l), lbl = $("meterlbl").children[i];

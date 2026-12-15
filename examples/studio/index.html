@@ -25,7 +25,8 @@
      beside it, taking the rest; on a phone the library goes under the music */
   header.top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 28px; align-items: start; position: relative; }
   header.top > .leftcol, header.top > .rightcol { min-width: 0; }
-  @media (min-width: 900px) { header.top { grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); }
+  /* pick on the left (music, mood, library), edit on the right (the workbench) */
+  @media (min-width: 900px) { header.top { grid-template-columns: minmax(340px, 440px) minmax(0, 1fr); }
     header.top > .rightcol { padding-right: 40px; } }  /* room for the guide's ? in the corner */
   /* the slots under the library, always there so opening a palette doesn't reflow it; dimmed while no palette is open */
   /* the slots sit under the palettes row, the palette they belong to above them: the rows
@@ -173,7 +174,11 @@
   #moodtree .branch { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 8px; margin: 8px 0 0; align-items: start; }
   #moodtree .branch > .k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }
   #moodtree .branch > .k b { text-transform: none; letter-spacing: 0; font-weight: 500; }
-  @media (max-width: 560px) { #moodtree .branch { grid-template-columns: minmax(0, 1fr); gap: 2px; } #moodtree .branch > .k br { display: none; } }
+  /* the tree's and the library's labels sit above their chips: on a phone, and in the left column,
+     where a label column would leave the chips two to a row */
+  #moodtree .branch { grid-template-columns: minmax(0, 1fr); gap: 2px; } #moodtree .branch > .k br { display: none; }
+  .librow { grid-template-columns: minmax(0, 1fr) !important; gap: 2px !important; }
+  header.top #trackbox { margin-left: 0 !important; padding-left: 0 !important; }
   #moodtree .k.lead { color: var(--k-lead); } #moodtree .k.pal { color: var(--k-palette); }
   #treeleads, #treeslots, #treeopenslots { display: flex; flex-wrap: wrap; gap: 4px; }  /* chips without spaces between them wrap only in a flex row */
   #treeleads .chip { color: var(--k-lead); } #treeslots .chip .p, #treeopenslots .chip .p { color: var(--k-patch); }
@@ -410,15 +415,13 @@
   <canvas id="scope" title="each layer's notes and level, swept left to right; marks fade over a few seconds. Click for the thin strip."></canvas>
   <div class="edgebar scopefade"><label class="fade" title="how long the scope's marks take to fade">decay <input type="range" id="fade" min="0" max="1" step="0.01"><output id="fadeout"></output></label></div>
   </div>
-  </div>
-  <div class="rightcol">
   <!-- the mood at the top: what it plays, in a tree; the whole library is the other tab -->
   <div class="edgebar top righttabs"><span class="lab">MOOD</span>
     <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
     <button class="edge on" id="r-mood" title="what the mood is made of: its leads, its palette and the patch in every slot">this mood</button>
     <button class="edge" id="r-lib" disabled title="every palette, lead, shot and patch, whatever the mood">library</button></div>
   <div id="moodtree">
-    <p class="empty" id="treeempty">Pick a mood above: this shows what it plays, its leads and its palette's slots. Click one to open it in the workbench below.</p>
+    <p class="empty" id="treeempty">Pick a mood above: this shows what it plays, its leads and its palette's slots. Click one to open it in the workbench.</p>
     <p class="hint">the mood sets the key and tempo of everything you hear, the pads included</p>
     <div class="branch"><span class="k lead">leads</span><div><div id="treeleads"></div><div class="hint" id="treepick"></div></div></div>
     <div class="branch"><span class="k pal">palette <br><b id="treepal"></b></span><div><div id="treeslots"></div><div class="hint" id="treepalnote"></div></div></div>
@@ -433,6 +436,45 @@
     <p class="hint" id="trackhelp" hidden>A palette's slots: the bed layers (drone to pulse), the bass a theme plays, and the drum lanes (kick, clap, shaker, dashed). Each holds one patch, shown after the arrow: a built-in patch by name (<code>bass → pluck</code>), or units of its own (<code>→ units</code>), which override the built-in. A slot never holds a lead; to use a lead's sound in one, paste the lead's <code>:patch</code> units.</p>
     <div class="bar" id="tracks"></div>
   </div>
+  </div>
+  </div>
+  <div class="rightcol">
+  <!-- the right column is the workbench: the one sound being edited; picking is on the left -->
+  <div class="bar namebar" id="namebar" hidden></div>
+  <div class="bar" id="kitbox" hidden>
+    <label class="hint">note <input type="number" id="kitnote" min="0" max="127" style="width:5em"></label>
+    <span class="chip" id="kitdef" title="leave this lane to the default kit">default kit</span>
+  </div>
+
+  <div class="edgebar top benchtab"><span class="lab">WORKBENCH</span><button id="editfold" class="edge"></button></div>
+  <div id="bench">
+  <p class="empty" id="benchempty">Nothing open. Click a lead or a slot in the mood, or a sound in the library, to open it here.</p>
+  <p class="crumb" id="crumbline"><b id="crumbkind"></b>
+    <input type="text" id="name" spellcheck="false" title="the open sound's name, the one a game triggers or names it by; a new name asks before it makes a new sound"><span id="benchstate" class="state"></span><span id="crumb"></span></p>
+  <p class="hint" id="benchsub"></p>
+  <div class="unitstop">
+  <div class="unitshead">
+  <div class="lab" id="patchlab" data-k="patch" title="the patch the units below make: one sound, a stack of units read top to bottom">PATCH</div>
+  <div class="head">
+    <span id="gatebox" title="how long the note is held before the envelopes release"></span>
+  </div>
+  </div>
+  <div class="audcol">
+  <div class="lab" id="audlab">AUDITION <span class="help" role="button" tabindex="0" title="what the keys do" onclick="audhint.hidden = !audhint.hidden">[?]</span></div>
+  <div class="bar" id="pads"></div>
+  <div id="takerows"></div>
+  <div class="bar" id="takebox" hidden><button id="playtake"></button><span class="hint" id="takehint"></span></div>
+  <span id="gainbox" title="the shot's gain as the keys and a take play it: 1 is as the game plays it"></span>
+  <p class="hint" id="audhint" hidden></p>
+  </div>
+  </div>
+  <div class="edgebar top unitsbar">
+    <span class="ukey" title="a unit's left edge: what kind of unit it is">edge: <i style="--k:var(--src)"></i>source <i style="--k:var(--mod)"></i>modulator <i style="--k:var(--fx)"></i>effect <i style="--k:var(--out)"></i>output</span>
+    <span class="ukey skey" title="the bars after each unit: the stack after it runs; a source pushes a signal, a modulator pushes control">stack: <i style="--k:var(--src)"></i><span class="to">→</span><b class="sig"></b>signal <i style="--k:var(--mod)"></i><span class="to">→</span><b></b>control</span>
+    <button id="compact" class="edge"></button></div>
+  <div id="units"></div>
+
+  <div class="bar" id="addopbar"><select id="addop"><option value="">+ add a unit…</option></select></div>
   </div>
   </div>
 </header>
@@ -467,7 +509,7 @@
     is a mood playing its palette and a lead, and the game's shots sound over it.</p>
     <p>The right column shows it as a tree. <b>this mood</b>: the mood picked at the top, its leads (▶ marks the one the
     seed picked), and its palette with the patch in every slot. <b>library</b>: every palette, lead, shot and patch,
-    whatever the mood. Click any of them to open it in the <b>WORKBENCH</b> below.
+    whatever the mood. Click any of them to open it in the <b>WORKBENCH</b>.
     Nothing opens there until you click it: picking a mood or an arrangement only changes the music.</p>
     <p>The studio plays a mood but doesn't edit one: moods are written in the <b>Designer</b> (<code>examples/designer</code>,
     <code>just designer</code>). A mood names its palette and leads, so a sound made here is used by putting its name in a mood
@@ -538,42 +580,6 @@
     <div class="resetrow"><button id="reset" title="erase what this page keeps in this browser, and start it as new">reset this page</button>
       <span>Back to how the page first opens: the edited take, the folded library rows and the switches (edit, scope, autoplay) are erased, and cannot be brought back. The listening volume stays.</span></div>
   </details>
-  <div class="bar namebar" id="namebar" hidden></div>
-  <div class="bar" id="kitbox" hidden>
-    <label class="hint">note <input type="number" id="kitnote" min="0" max="127" style="width:5em"></label>
-    <span class="chip" id="kitdef" title="leave this lane to the default kit">default kit</span>
-  </div>
-
-  <div class="edgebar top benchtab"><span class="lab">WORKBENCH</span><button id="editfold" class="edge"></button></div>
-  <div id="bench">
-  <p class="empty" id="benchempty">Nothing open. Click a lead or a slot in the mood above, or a sound in the library, to open it here.</p>
-  <p class="crumb" id="crumbline"><b id="crumbkind"></b>
-    <input type="text" id="name" spellcheck="false" title="the open sound's name, the one a game triggers or names it by; a new name asks before it makes a new sound"><span id="benchstate" class="state"></span><span id="crumb"></span></p>
-  <p class="hint" id="benchsub"></p>
-  <div class="unitstop">
-  <div class="unitshead">
-  <div class="lab" id="patchlab" data-k="patch" title="the patch the units below make: one sound, a stack of units read top to bottom">PATCH</div>
-  <div class="head">
-    <span id="gatebox" title="how long the note is held before the envelopes release"></span>
-  </div>
-  </div>
-  <div class="audcol">
-  <div class="lab" id="audlab">AUDITION <span class="help" role="button" tabindex="0" title="what the keys do" onclick="audhint.hidden = !audhint.hidden">[?]</span></div>
-  <div class="bar" id="pads"></div>
-  <div id="takerows"></div>
-  <div class="bar" id="takebox" hidden><button id="playtake"></button><span class="hint" id="takehint"></span></div>
-  <span id="gainbox" title="the shot's gain as the keys and a take play it: 1 is as the game plays it"></span>
-  <p class="hint" id="audhint" hidden></p>
-  </div>
-  </div>
-  <div class="edgebar top unitsbar">
-    <span class="ukey" title="a unit's left edge: what kind of unit it is">edge: <i style="--k:var(--src)"></i>source <i style="--k:var(--mod)"></i>modulator <i style="--k:var(--fx)"></i>effect <i style="--k:var(--out)"></i>output</span>
-    <span class="ukey skey" title="the bars after each unit: the stack after it runs; a source pushes a signal, a modulator pushes control">stack: <i style="--k:var(--src)"></i><span class="to">→</span><b class="sig"></b>signal <i style="--k:var(--mod)"></i><span class="to">→</span><b></b>control</span>
-    <button id="compact" class="edge"></button></div>
-  <div id="units"></div>
-
-  <div class="bar" id="addopbar"><select id="addop"><option value="">+ add a unit…</option></select></div>
-  </div>
 
   <div class="ednrow">
   <div class="edncol">

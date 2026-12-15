@@ -323,6 +323,10 @@
   #pads button.hit, #meterlbl span.hit { background: var(--src); color: var(--bg); transition: none; }
   #meterlbl span { transition: background .3s, color .3s; border-radius: 3px; cursor: pointer; }
   /* a layer muted by a click on its label: struck through, its meter dimmed */
+  /* the layers an arrangement replaces: marked while it plays, and pulsed as it is picked */
+  #meterlbl span.arr { color: var(--fg); box-shadow: inset 0 -2px 0 var(--src); }
+  @keyframes swap { 50% { background: var(--src); color: var(--bg); } }
+  #meterlbl span.swap, #meters div.swap { animation: swap .5s 3; }
   #meterlbl span.off { text-decoration: line-through; opacity: .5; }
   #meters div.off { opacity: .35; }
   #themesec button.loop { outline: 2px solid var(--src); outline-offset: 1px; }
@@ -2353,7 +2357,19 @@ let seedText = $("seed").value;
   r.onchange = () => bedMark("seed", `seed ${seedText}`);
 }
 $("mood").onchange = () => { moodPicked(true); applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; };
-$("arrangement").onchange = () => applyBed();
+$("arrangement").onchange = () => { applyBed(); markArrangement(true); };
+// The layers the picked arrangement plays in place of the mood's, marked on
+// their meters; pulse also flashes the ones that changed hands.
+function markArrangement(pulse) {
+  const a = $("arrangement").value, now = a === "none" ? [] : JSON.parse(U().get("arrangement", a) || "[]");
+  LAYERS.forEach((l, i) => {
+    const lbl = $("meterlbl").children[i], m = $("meters").children[i], was = lbl.classList.contains("arr"), is = now.includes(l);
+    lbl.classList.toggle("arr", is);
+    lbl.dataset.arr = is ? a : "";
+    if (pulse && (was || is)) for (const e of [lbl, m]) { e.classList.remove("swap"); void e.offsetWidth; e.classList.add("swap"); }
+  });
+  showLayerMutes();  // the titles say which arrangement plays a layer
+}
 const NOTE = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("edn").value); say("EDN copied"); } catch { $("edn").select(); say("select the EDN to copy it"); } };
 $("save").onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([$("edn").value + "\n"], { type: "application/edn" })); a.download = `${spec.Name}.edn`; a.click(); };
@@ -2395,7 +2411,8 @@ function showLayerMutes() {
   LAYERS.forEach((l, i) => {
     const off = layerMuted.has(l), lbl = $("meterlbl").children[i];
     lbl.classList.toggle("off", off); $("meters").children[i].classList.toggle("off", off);
-    lbl.title = $("meters").children[i].title = off ? `${l} is muted: click to bring it back` : `click to mute ${l}`;
+    lbl.title = $("meters").children[i].title = (off ? `${l} is muted: click to bring it back` : `click to mute ${l}`)
+      + (lbl.dataset.arr ? `; the ${lbl.dataset.arr} arrangement plays it, not the mood` : "");
   });
 }
 // a layer's bar and its name both mute it
@@ -2757,6 +2774,7 @@ window.undertoneStudioReady = () => {
   $("mood").append(el("option", null, "pick a mood…")); $("mood").lastChild.value = "";
   for (const m of JSON.parse(U().names("mood"))) $("mood").append(el("option", null, m));
   for (const a of JSON.parse(U().names("arrangement"))) $("arrangement").append(el("option", null, a));
+  markArrangement(false);
   openFirst(); restoreTake(); $("themehint").textContent = NOTES_ONLY; showTheme();
   setPlaying(false);
   document.querySelector("main").classList.remove("loading");

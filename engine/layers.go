@@ -388,6 +388,29 @@ func arrangementFor(name string) *arrangement {
 	return &builtinArrangement
 }
 
+// ArrangementLayers names the layers arrangement name replaces, as
+// LayerNames names them, in layer order; ok is false for an unknown name.
+// Experimental, as Params.Arrangement is.
+func ArrangementLayers(name string) (names []string, ok bool) {
+	a, ok := arrangements[name]
+	if !ok {
+		return nil, false
+	}
+	var set Layers
+	for i, r := range a.replaced {
+		if r {
+			set |= 1 << trackLayer[a.ls[i].track]
+		}
+	}
+	all := LayerNames()
+	for l := range NumLayers {
+		if set&(1<<l) != 0 {
+			names = append(names, all[l])
+		}
+	}
+	return names, true
+}
+
 // ArrangementNames lists the named arrangements, sorted; "" (the built-in
 // six) is not among them. Experimental, as Params.Arrangement is.
 func ArrangementNames() []string {

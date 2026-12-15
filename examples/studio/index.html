@@ -190,7 +190,7 @@
   label.sl output { color: var(--fg); text-align: right; }
   input[type=range] { width: 100%; accent-color: var(--src); }
   /* the lead apart from the palette's slots, as in the mood's tree; columns are set per meter */
-  #meters, #meterlbl, #metergrp { grid-template-columns: 1fr 6px repeat(7, 1fr) !important; column-gap: 3px; }
+  #meters, #meterlbl, #metergrp { grid-template-columns: 1fr 6px repeat(6, 1fr) 6px 1fr !important; column-gap: 3px; }
   #metergrp { display: grid; font-size: 9px; letter-spacing: .1em; color: var(--mut); margin-bottom: 3px; }
   #metergrp span:first-child { grid-column: 1; }
   #metergrp span:last-child { grid-column: 3 / -1; border-bottom: 1px solid var(--line); }
@@ -662,8 +662,9 @@ const SHAPES = ["sine", "saw", "pulse", "noise"];
 const TRACKS = ["drone", "fifth", "pad", "air", "pulse", "bass"];  // a palette has no melody track: a melody sound is a registered lead
 const LANES = ["kick", "clap", "shaker"];
 const LAYERS = ["drone", "fifth", "pad", "lead", "air", "pulse", "drums", "bass"];  // the engine's layer order: bass, added later, is after drums
-// where each layer's meter sits: the lead first, then the palette's tonal slots, bass, drums
-const METER_COL = { lead: 1, drone: 3, fifth: 4, pad: 5, air: 6, pulse: 7, bass: 8, drums: 9 };
+// where each layer's meter sits: the lead first, then the palette's tonal slots and bass,
+// then its drums, each group a gap apart
+const METER_COL = { lead: 1, drone: 3, fifth: 4, pad: 5, air: 6, pulse: 7, bass: 8, drums: 10 };
 
 let mutedNow = [];
 // Layers muted one at a time, by a click on a meter's label or a link's

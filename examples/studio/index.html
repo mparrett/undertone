@@ -1733,7 +1733,7 @@ function moodPicked(follow) {
   $("mood").querySelector('option[value=""]')?.remove();
   document.body.classList.remove("nomood");
   $("play").disabled = $("r-lib").disabled = false;
-  autoFollow = follow;
+  autoFollow = follow; setRight(false);  // the first mood shows its tree; later ones leave the tab alone
 }
 function applyBed() {
   const layer = kind === "lead" || kind === "patch" ? "lead" : LANES.includes(track) ? "drums" : track;
@@ -1765,6 +1765,7 @@ function renderNowPlaying(v, over) {
   // the mood and seed the bed was derived from: the controls may move on to one the bed refuses
   lastBed = { v, over, mood: moodNow(), seed: seedText };
   renderCrumb();  // the tree, and the header's toggle, which depends on what the mood plays
+  followMood();  // a mood or seed change moves the lead the workbench opened by itself
   const m = JSON.parse(U().get("mood", moodNow()) || "null"), moodPal = m?.Palette || "", moodLead = v.lead || "";
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
   bedNow.patch = bedNow.lead === AUD ? audFor : "";
@@ -2339,7 +2340,7 @@ let seedText = $("seed").value;
   n.onchange = () => { n.value = seedText; bedMark("seed", `seed ${seedText}`); };
   r.onchange = () => bedMark("seed", `seed ${seedText}`);
 }
-$("mood").onchange = () => { moodPicked(true); setRight(false); applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; followMood(); };
+$("mood").onchange = () => { moodPicked(true); applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; };
 const NOTE = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("edn").value); say("EDN copied"); } catch { $("edn").select(); say("select the EDN to copy it"); } };
 $("save").onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([$("edn").value + "\n"], { type: "application/edn" })); a.download = `${spec.Name}.edn`; a.click(); };

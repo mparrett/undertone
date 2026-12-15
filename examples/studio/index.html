@@ -89,8 +89,13 @@
   .rightcol .benchtab { margin-top: 16px; }
   #bench #patchlab, #bench #audlab { margin-top: 0; }
   .unitstop { display: grid; gap: 0 40px; }
-  /* the patch heading, then the audition keys as a strip of their own: beside it, in the
-     right column, the keys bunch into two rows */
+  /* in two columns: the patch heading, and beside it the audition keys as a square,
+     three to a row (1-3, 4-6, 7 8 ♫), stop and a take's t after them */
+  @media (min-width: 900px) {
+    .unitstop { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+    .unitstop #pads { display: grid; grid-template-columns: repeat(3, 3.4em); justify-content: start; }
+    .unitstop #pads button { min-width: 0; } .unitstop #pads .padstop { grid-column: 1 / -1; }
+  }
   .unitstop > * { min-width: 0; }
   .unitshead .head { margin-bottom: 8px; }
   /* where the units below belong: kind, sound and, in a palette, the slot */
@@ -1483,7 +1488,7 @@ function renderAudition() {
   const mel = el("button", null, ""); mel.innerHTML = "&#9835;"; mel.id = "melody";
   mel.title = melodyTitle();
   mel.onclick = () => melodyClick(fire, mel); $("pads").append(mel);
-  const x = el("button", null, ""); x.innerHTML = "&#9632; stop"; x.title = "stop the repeat or the theme; the bed plays on (space stops it)";
+  const x = el("button", "padstop", ""); x.innerHTML = "&#9632; stop"; x.title = "stop the repeat or the theme; the bed plays on (space stops it)";
   x.onclick = () => stopAudition(); $("pads").append(x);
   $("solo").hidden = shot;
   $("takeednbox").hidden = !shot;

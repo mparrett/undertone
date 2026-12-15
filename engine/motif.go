@@ -447,6 +447,8 @@ type motifState struct {
 	lastLead, lastPad string
 	// the arc has just started afresh, and the mix stage has yet to be told
 	restarted bool
+	// arrangement is the layer table memory's lines were drawn under
+	arrangement string
 }
 
 // motifRow runs at every row: at a pattern boundary it moves the arc on and
@@ -566,13 +568,18 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 	secWas := m.sec
 	started, wasPhr, wasMem := m.started, m.phr, m.mem
 	phr, mem := m.take(p)
-	first := !started || wasPhr != phr || wasMem != mem
+	// a host turning phrasing or memory on or off starts the arc afresh, and
+	// so does a new arrangement while memory is on: memory's lines carry their
+	// table's strikes (a held pad's one, the built-in pad's two), which the
+	// new table's would not replace until a rare redraw. Without memory there
+	// is nothing to replace, and the arc goes on.
+	first := !started || wasPhr != phr || wasMem != mem || (mem && m.arrangement != p.Arrangement)
 	if first {
-		// a host turning phrasing or memory on or off starts the arc afresh
-		*m = motifState{started: true, restarted: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T}
+		*m = motifState{started: true, restarted: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T, arrangement: p.Arrangement}
 		m.plan(p, pat, true)
 		m.from, m.to = m.shade(m.sec), m.shade(m.sec)
 	} else {
+		m.arrangement = p.Arrangement
 		m.prevTension, m.tension = m.tension, T
 		m.secPos++
 		m.cyc++
@@ -778,7 +785,7 @@ func padShade(pad *padLine, sh Shade) {
 	switch {
 	case sh.Pad < 0:
 		pad.on[1] = false
-	case sh.Pad > 0 && !pad.on[1]:
+	case sh.Pad > 0 && !pad.on[1] && pad.n > 1:
 		pad.on[1], pad.voice[1] = true, (pad.voice[0]+1)%3
 	}
 }
@@ -1001,6 +1008,9 @@ func (m *motifState) decidePad(p *Params, drawn *padLine, r *rng, rate float64) 
 	case x < rate:
 		// a strike in or out toward the pad's density, or a strike revoiced
 		k := r.n(2)
+		if k >= int(pad.n) {
+			return "repeat" // a held pad's one strike: nothing to add
+		}
 		want := p.PadDensity * 2
 		count := 0
 		for _, on := range pad.on {

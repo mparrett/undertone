@@ -178,6 +178,9 @@ func main() {
 			v, ok = engine.PaletteSpecByName(name)
 		case "patch":
 			v, ok = engine.PatchSpecByName(name)
+		case "arrangement":
+			// the layers it replaces, for the page to mark
+			v, ok = engine.ArrangementLayers(name)
 		case "mood":
 			// only what the page shows: a MoodSpec carries -Inf levels, which
 			// JSON can't encode
@@ -251,6 +254,8 @@ func main() {
 				return marshal(engine.PaletteNames())
 			case "mood":
 				return marshal(engine.MoodNames())
+			case "arrangement":
+				return marshal(engine.ArrangementNames())
 			case "patch":
 				return marshal(engine.PatchNames())
 			}

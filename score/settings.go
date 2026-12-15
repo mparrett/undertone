@@ -34,6 +34,17 @@ func Settings(p *engine.Params, v any) error {
 	if err != nil {
 		return err
 	}
+	// an arrangement other than the built-in six: experimental, and checked
+	// before p changes like :palette
+	arr, setArr := name(m["arrangement"])
+	if setArr {
+		if arr == "none" {
+			arr = ""
+		}
+		if arr != "" && !slices.Contains(engine.ArrangementNames(), arr) {
+			return fmt.Errorf("unknown arrangement %q", arr)
+		}
+	}
 	// The mood's temperament, as a derived map hands it on: present and nil
 	// is a mood with none, absent keeps the current one. Read before p
 	// changes, like :palette, so a bad entry leaves nothing behind.
@@ -120,6 +131,9 @@ func Settings(p *engine.Params, v any) error {
 	}
 	if setMute {
 		p.Mute = mute
+	}
+	if setArr {
+		p.Arrangement = arr
 	}
 	p.MoodPhrasing, p.MoodMemory = phr, mem
 	// the game's switches for the mood's temperament; absent keeps them

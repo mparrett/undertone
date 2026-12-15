@@ -1475,6 +1475,14 @@ function renderAudition() {
   renderTakeRows();
   showKeyTake();
   padNotes();
+  renderAudHint();
+}
+// The hint under the pads. A palette's pads play their note through the lead
+// the music plays, so its hint names it, and follows the mood and seed.
+function renderAudHint() {
+  const shot = kind === "shot";
+  const lead = bedNow.lead === AUD ? `patch ${audFor}` : bedNow.lead;
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);  // a lead's name is typed or pasted
   $("audhint").innerHTML = shot
     ? "keys <kbd>1</kbd>–<kbd>8</kbd> fire the shot on that degree of the bed's scale; every edit refires it. Paste takes in TAKE EDN and each gets a row like this one, plus <kbd>t</kbd>: the take as pasted. The keyboard plays the row marked · keys; a click selects a row"
     : kind === "lead"
@@ -1482,7 +1490,9 @@ function renderAudition() {
       : kind === "patch"
       ? "keys <kbd>1</kbd>–<kbd>8</kbd> play this patch as a lead of one gate row, on that degree (it plays solo); ♫ plays the title theme on it. Every palette and lead that names a patch you registered follows your edits"
       : (track === "bass" ? "keys <kbd>1</kbd>–<kbd>8</kbd> play a theme's bass note through this palette's bass, under the bed;"
-        : "keys <kbd>1</kbd>–<kbd>8</kbd> play a lead note over this palette;") + " ♫ plays the title theme through it. <b>solo</b> hears the track being edited alone";
+        : lead && lead !== "none" ? `keys <kbd>1</kbd>–<kbd>8</kbd> play a note of <b>${esc(lead)}</b>, the lead the music plays, over this palette;`
+        // with no lead, the engine plays the lead track on the bell lead's patch (PaletteSpec's note)
+        : "keys <kbd>1</kbd>–<kbd>8</kbd> play a note of <b>bell</b> over this palette: this mood has no lead, and bell is what plays in its place;") + " ♫ plays the title theme through it. <b>solo</b> hears the track being edited alone";
 }
 const melodyTitle = () => (kind === "shot" ? `play the melody of ${themeName} on this shot`
   : `play ${themeName} through the bed's voices, with this ${kind}`) + ": once; click again while it plays to loop it, again to stop";
@@ -1766,7 +1776,7 @@ function renderNowPlaying(v, over) {
   bedNow.patch = bedNow.lead === AUD ? audFor : "";
   for (const row of $("names").children) for (const c of row.querySelectorAll(".chip")) c.classList.toggle("bed", bedNow[row.dataset.k] === c.textContent);
   if (kind !== "palette") { $("tracks").replaceChildren(); idleSlots(); }  // they follow the bed
-  renderBenchSub();
+  renderBenchSub(); renderAudHint();
 }
 // The mood tree: what the mood plays, as the bed derived it. Its leads, the
 // seed's pick marked ▶, and its palette with the patch in every slot; or what

@@ -368,7 +368,8 @@ func main() {
 			if !ok {
 				return nil
 			}
-			return js.ValueOf([]any{pos.Row, pos.Pattern})
+			// row and pattern, then whether a theme played the row and which of its grids
+			return js.ValueOf([]any{pos.Row, pos.Pattern, pos.Theme, pos.Grid})
 		}),
 		// setVolume sets the listening volume, 0..1: what is heard, not
 		// what a render or a measurement reads

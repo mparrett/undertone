@@ -472,14 +472,16 @@
   <div class="edgebar top benchtab"><span class="lab">WORKBENCH</span><button id="editfold" class="edge"></button></div>
   <div id="bench">
   <p class="empty" id="benchempty">Nothing open. Click a lead or a slot in the mood, or a sound in the library, to open it here.</p>
+  <div class="unitstop">
+  <div class="benchleft">
   <p class="crumb" id="crumbline"><b id="crumbkind"></b>
     <input type="text" id="name" spellcheck="false" title="the open sound's name, the one a game triggers or names it by; a new name asks before it makes a new sound"><span id="benchstate" class="state"></span><span id="crumb"></span></p>
   <p class="hint" id="benchsub"></p>
-  <div class="unitstop">
   <div class="unitshead">
   <div class="lab" id="patchlab" data-k="patch" title="the patch the units below make: one sound, a stack of units read top to bottom">PATCH</div>
   <div class="head">
     <span id="gatebox" title="how long the note is held before the envelopes release"></span>
+  </div>
   </div>
   </div>
   <div class="audcol">
@@ -2364,6 +2366,13 @@ let seedText = $("seed").value;
   };
   n.onchange = () => { n.value = seedText; bedMark("seed", `seed ${seedText}`); };
   r.onchange = () => bedMark("seed", `seed ${seedText}`);
+}
+// The theme sits under the mood in two columns; in one, after everything else,
+// so its long box doesn't push play down a phone's screen.
+{
+  const wide = matchMedia("(min-width: 900px)");
+  const place = () => (wide.matches ? document.querySelector("header.top .leftcol") : document.querySelector("header.top .rightcol")).append($("themesec"));
+  wide.addEventListener("change", place); place();
 }
 // quick start: the dungeon mood, as a pick would set it, and the lead its seed picks, opened
 $("quickstart").onclick = () => {

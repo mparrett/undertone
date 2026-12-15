@@ -329,6 +329,7 @@
   /* a layer muted by a click on its label: struck through, its meter dimmed */
   #meterlbl span.off { text-decoration: line-through; opacity: .5; }
   #meters div.off { opacity: .35; }
+  .leftcol #themesec { margin-top: 16px; } .rightcol .ednrow { margin-top: 16px; }
   #themesec button.loop { outline: 2px solid var(--src); outline-offset: 1px; }
   #themesec button.forever { background: color-mix(in srgb, var(--src) 28%, var(--panel)); }
   #themesec button.forever::after { content: " ↻"; }
@@ -419,6 +420,17 @@
     <div class="bar" id="tracks"></div>
   </div>
   </div>
+  <!-- the theme plays over the mood: it sits with what picks the music -->
+  <div id="themesec">
+  <div class="lab">THEME</div>
+  <div class="bar"><button id="playtheme" title="play the theme over the bed above, once; click again while it plays to loop it, again to stop"></button>
+    <span class="chip" id="themealone" title="play the theme's lead, bass and drums with no drone, fifth, pad or air under them, whatever each grid's :bed says">without bed</span>
+    <button id="copytheme">copy</button><button id="resettheme" hidden title="back to the xsofy title's notes; the bed stays as it is">reset</button>
+    <button id="gamebed" title="load the xsofy title's notes and set the bed to the game's for its title screen: the dungeon mood at level 1, tension 0, on the game's music seed. Clears layer mutes.">load xsofy title with its game bed</button></div>
+  <p class="hint" id="themehint"></p>
+  <textarea id="themeedn" spellcheck="false"></textarea>
+  <p class="hint" id="themeednhint"></p>
+  </div>
   </div>
   <div class="rightcol">
   <!-- the right column: the music playing, then the one sound being edited; picking is on the left -->
@@ -476,6 +488,33 @@
   <div id="units"></div>
 
   <div class="bar" id="addopbar"><select id="addop"><option value="">+ add a unit…</option></select></div>
+  </div>
+  <!-- the open sound as EDN, under the workbench that edits it -->
+  <div class="ednrow">
+  <div class="edncol">
+  <div id="takeednbox">
+    <div class="lab">TAKE EDN</div>
+    <div class="bar"><span class="hint">key <kbd>1</kbd>'s take; paste takes or sfx-board blocks for a row each</span>
+      <span class="chip" id="takestate" title="default: the open shot on each key. edited: keys play the take in the box">default</span>
+      <button id="forktake" title="put a copy of the open shot here, under a new name, with a take that plays it: edit any number in it and hear the change">fork</button>
+      <label class="hint" title="play the take after each edit applies"><input type="checkbox" id="autoplay" checked> auto-play</label>
+      <button id="copytake">copy</button><button id="savetake" title="download the box as take.edn">download</button>
+      <button id="reverttake" hidden title="back to the take as it was before this round of edits">revert</button>
+      <button id="resettake" hidden title="throw the edit away, the copy kept in this browser too: keys play the open shot again">discard</button></div>
+    <textarea id="takeedn" spellcheck="false"></textarea>
+    <p class="hint" id="takeednhint"></p>
+    <p class="hint" id="takemeasure"></p>
+  </div>
+
+  <div id="ednbox">
+  <div class="lab" id="ednlab">SHOT EDN</div>
+  <div class="bar"><button id="copy">copy</button><button id="save">download</button>
+    <span class="hint">the map undertone/register-<span id="regkind">shot</span> takes</span></div>
+  <textarea id="edn" spellcheck="false"></textarea>
+  <p class="hint" id="ednhint">edit or paste here: it applies after a pause, and asks before it makes a new name</p>
+  </div>
+  </div>
+
   </div>
   </div>
 </header>
@@ -582,42 +621,6 @@
       <span>Back to how the page first opens: the edited take, the folded library rows and the switches (edit, scope, autoplay) are erased, and cannot be brought back. The listening volume stays.</span></div>
   </details>
 
-  <div class="ednrow">
-  <div class="edncol">
-  <div id="takeednbox">
-    <div class="lab">TAKE EDN</div>
-    <div class="bar"><span class="hint">key <kbd>1</kbd>'s take; paste takes or sfx-board blocks for a row each</span>
-      <span class="chip" id="takestate" title="default: the open shot on each key. edited: keys play the take in the box">default</span>
-      <button id="forktake" title="put a copy of the open shot here, under a new name, with a take that plays it: edit any number in it and hear the change">fork</button>
-      <label class="hint" title="play the take after each edit applies"><input type="checkbox" id="autoplay" checked> auto-play</label>
-      <button id="copytake">copy</button><button id="savetake" title="download the box as take.edn">download</button>
-      <button id="reverttake" hidden title="back to the take as it was before this round of edits">revert</button>
-      <button id="resettake" hidden title="throw the edit away, the copy kept in this browser too: keys play the open shot again">discard</button></div>
-    <textarea id="takeedn" spellcheck="false"></textarea>
-    <p class="hint" id="takeednhint"></p>
-    <p class="hint" id="takemeasure"></p>
-  </div>
-
-  <div id="ednbox">
-  <div class="lab" id="ednlab">SHOT EDN</div>
-  <div class="bar"><button id="copy">copy</button><button id="save">download</button>
-    <span class="hint">the map undertone/register-<span id="regkind">shot</span> takes</span></div>
-  <textarea id="edn" spellcheck="false"></textarea>
-  <p class="hint" id="ednhint">edit or paste here: it applies after a pause, and asks before it makes a new name</p>
-  </div>
-  </div>
-
-  <div id="themesec">
-  <div class="lab">THEME</div>
-  <div class="bar"><button id="playtheme" title="play the theme over the bed above, once; click again while it plays to loop it, again to stop"></button>
-    <span class="chip" id="themealone" title="play the theme's lead, bass and drums with no drone, fifth, pad or air under them, whatever each grid's :bed says">without bed</span>
-    <button id="copytheme">copy</button><button id="resettheme" hidden title="back to the xsofy title's notes; the bed stays as it is">reset</button>
-    <button id="gamebed" title="load the xsofy title's notes and set the bed to the game's for its title screen: the dungeon mood at level 1, tension 0, on the game's music seed. Clears layer mutes.">load xsofy title with its game bed</button></div>
-  <p class="hint" id="themehint"></p>
-  <textarea id="themeedn" spellcheck="false"></textarea>
-  <p class="hint" id="themeednhint"></p>
-  </div>
-  </div>
 </section>
 </main>
 

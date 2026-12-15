@@ -1888,10 +1888,14 @@ let takeDirty = false, takes = [], selRow = -1, takeTimer = 0;
 // that applied. revert goes back to it.
 let takeOrig = null;
 const TAKE_KEY = "undertone-studio-take";
+// set once a reset starts: the page runs on until the new one loads, and a
+// take edit still waiting on its timer would write the take back
+let resetting = false;
 // Reset: what this page keeps in this browser goes, but the listening volume,
 // which is about this device, not the work. Asked first: the take has no undo.
 $("reset").onclick = () => {
   if (!confirm("Erase the edited take and this page's settings, and start as new? This cannot be undone.")) return;
+  resetting = true; clearTimeout(takeTimer);
   try {
     for (const k of Object.keys(localStorage))
       if ((k.startsWith("undertone-studio-") || k.startsWith("studio-")) && k !== "undertone-studio-vol-db") localStorage.removeItem(k);
@@ -1973,7 +1977,7 @@ function installTake(fromEdit) {
       (names.length ? `; registered ${names.join(", ")}` : "") +
       ". Pads 1–8 put the take's first degree on that degree; t plays it as pasted; a :note stays put.";
     h.classList.remove("err");
-    if (takeDirty) try { localStorage.setItem(TAKE_KEY, $("takeedn").value); } catch {}
+    if (takeDirty && !resetting) try { localStorage.setItem(TAKE_KEY, $("takeedn").value); } catch {}
     if (fromEdit) { showMeasure(); if ($("autoplay").checked) autoPlay(); }
   } catch (e) {
     // a typo mid-edit keeps the last good takes (or the shot) playing

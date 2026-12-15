@@ -77,6 +77,7 @@ var lgSide = map[string]string{
 	"PhrasingPreset.Apply": "go:lays a Designer preset over a mood's phrasing",
 	"GrooveNames":          "go:listing for the studio's pickers; lg names a groove in a mood",
 	"ArrangementNames":     "go:listing for the studio's picker; lg names one with the arrangement key",
+	"ArrangementLayers":    "go:the studio marks the meters an arrangement replaces; a game only names one",
 	"LeadNames":            "go:listing for the studio's pickers; an unknown :lead or :bass errors with the list",
 	"LaneNames":            "go:labels for NoteEvent.Lane; note-events gives lanes as keywords",
 	"LayerNames":           "go:labels for Layers bits; lg names layers as keywords",

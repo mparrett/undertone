@@ -161,10 +161,11 @@
   .righttabs { gap: 4px; } .righttabs .lab { margin: 0 0 4px; } .righttabs #r-mood { margin-left: auto; } .righttabs .edge.on { color: var(--fg); background: var(--panel); }
   /* before a mood is picked: the tree and workbench say so, and nothing below them shows */
   .empty { display: none; color: var(--mut); margin: 6px 0; }
-  .nomood .empty { display: block; }
+  .nomood #treeempty, .nobench #benchempty { display: block; }
   .nomood #play, .nomood #r-lib { opacity: .4; cursor: default; }
-  .nomood #moodtree > :not(.empty), .nomood #bench > :not(.empty), .nomood #editfold,
-  .nomood #takeednbox, .nomood #ednbox, .nomood #themesec { display: none !important; }
+  .nomood #moodtree > :not(.empty), .nomood #themesec { display: none !important; }
+  /* the workbench opens only on a click: until then it says so, and its sound's boxes stay hidden */
+  .nobench #bench > :not(.empty), .nobench #editfold, .nobench #takeednbox, .nobench #ednbox, .nobench #solo { display: none !important; }
   #moodtree { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   /* the mood's select sits in the tab row, so it stays in reach on the library tab too */
   .righttabs #mood, .righttabs #arrangement { font-size: 14px; min-width: 9.5em; margin: 0 0 4px; }
@@ -387,7 +388,7 @@
   label.listen span { white-space: nowrap; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 </style>
 </head>
-<body class="nomood">
+<body class="nomood nobench">
 <main class="loading">
 <header class="top">
   <span class="chip guide" id="guidechip" title="the guide: how to use the studio">?</span>
@@ -425,7 +426,7 @@
     <button class="edge on" id="r-mood" title="what the mood is made of: its leads, its palette and the patch in every slot">this mood</button>
     <button class="edge" id="r-lib" disabled title="every palette, lead, shot and patch, whatever the mood">library</button></div>
   <div id="moodtree">
-    <p class="empty" id="treeempty">Pick a mood above: this shows what it plays, its leads and its palette's slots, and opens its lead in the workbench below.</p>
+    <p class="empty" id="treeempty">Pick a mood above: this shows what it plays, its leads and its palette's slots. Click one to open it in the workbench below.</p>
     <p class="hint">the mood sets the key and tempo of everything you hear, the pads included</p>
     <div class="branch"><span class="k lead">leads</span><div><div id="treeleads"></div><div class="hint" id="treepick"></div></div></div>
     <div class="branch"><span class="k pal">palette <br><b id="treepal"></b></span><div><div id="treeslots"></div><div class="hint" id="treepalnote"></div></div></div>
@@ -475,7 +476,7 @@
     <p>The right column shows it as a tree. <b>this mood</b>: the mood picked at the top, its leads (▶ marks the one the
     seed picked), and its palette with the patch in every slot. <b>library</b>: every palette, lead, shot and patch,
     whatever the mood. Click any of them to open it in the <b>WORKBENCH</b> below.
-    Until you click or edit something there, the workbench follows the mood (and seed) with its lead.</p>
+    Nothing opens there until you click it: picking a mood or an arrangement only changes the music.</p>
     <p>The studio plays a mood but doesn't edit one: moods are written in the <b>Designer</b> (<code>examples/designer</code>,
     <code>just designer</code>). A mood names its palette and leads, so a sound made here is used by putting its name in a mood
     there.</p>
@@ -488,7 +489,7 @@
 
     <h3>A FIRST SOUND IN A MINUTE</h3>
     <ol>
-      <li>Pick a <b>mood</b> (dungeon is a good quiet one): the tree shows what it plays and its lead opens in the workbench. Press <b>play</b> (or <kbd>space</kbd>) to start it.</li>
+      <li>Pick a <b>mood</b> (dungeon is a good quiet one): the tree shows what it plays. Press <b>play</b> (or <kbd>space</kbd>) to start it.</li>
       <li>Open the <b>library</b>, click <b>tink</b> under SHOTS, and press <kbd>1</kbd>–<kbd>8</kbd>: the shot plays on that degree of the music's scale.</li>
       <li>Click <b>edit ▾</b>, then drag the <b>env</b> unit's <b>decay</b> chip up or down: every edit fires the shot, so you hear it change as you drag. Drag out to the side (or hold shift) for finer steps. On a phone, hold the chip a moment before dragging, so the page doesn't scroll.</li>
       <li>Tap a chip for its dial: turn it, tap the mark on its range for the default, <b>123</b> to type a value, <b>cancel</b> to put it back. <b>Shift-click</b> a pad to repeat it while you work; click any pad to stop.</li>
@@ -553,7 +554,7 @@
 
   <div class="edgebar top benchtab"><span class="lab">WORKBENCH</span><button id="editfold" class="edge"></button></div>
   <div id="bench">
-  <p class="empty" id="benchempty">Nothing open yet. Pick a mood above, and its lead opens here.</p>
+  <p class="empty" id="benchempty">Nothing open. Click a lead or a slot in the mood above, or a sound in the library, to open it here.</p>
   <p class="crumb" id="crumbline"><b id="crumbkind"></b>
     <input type="text" id="name" spellcheck="false" title="the open sound's name, the one a game triggers or names it by; a new name asks before it makes a new sound"><span id="benchstate" class="state"></span><span id="crumb"></span></p>
   <p class="hint" id="benchsub"></p>
@@ -716,7 +717,7 @@ const kindLabel = (k) => k === "palette" ? "bed palette" : k;
 // hides behind a kind switch. A click opens the sound in its own kind.
 const LIBRARY = [["palette", "palettes"], ["lead", "leads"], ["shot", "shots"]];
 function pick(k, n, copy) {
-  if (!following) autoFollow = false;
+  document.body.classList.remove("nobench");  // every pick is a click: the workbench opens
   flushEdit();
   if (k !== kind) {
     // each kind keeps what was being edited, so going back to that sound
@@ -1710,7 +1711,6 @@ function commit(refire) {
 }
 let refireTimer = 0;
 function edited(fromSlider) {
-  autoFollow = false;
   // edited units are no longer the patch's, on a bed slot or a lane, so the
   // name goes: the engine refuses a name with units that differ from it
   if (kind === "palette") { patch().Name = ""; if (LANES.includes(track)) patch().Default = false; }
@@ -1731,25 +1731,13 @@ function flushEdit() {
 // Until a mood is picked the page shows none, but the engine still needs one
 // to derive from; dungeon stands in, unheard, since play is off till then.
 const moodNow = () => $("mood").value || "dungeon";
-// The workbench follows the mood (and seed) with the lead it opened by itself,
-// until a sound is clicked or edited.
-let autoFollow = false, following = false;
-function followMood() {
-  if (!autoFollow || following || !lastBed) return;
-  // a mood with no melody derives the lead "none"
-  const lead = lastBed.v.lead !== "none" && lastBed.v.lead, pal = JSON.parse(U().get("mood", lastBed.mood) || "null")?.Palette;
-  const [k, n] = lead ? ["lead", lead] : ["palette", pal];
-  if (!n || (kind === k && spec?.Name === n)) return;
-  following = true;
-  try { pick(k, n, false); } finally { following = false; autoFollow = true; }
-}
 // The first mood picked, by hand or by a link: the placeholder goes, and the page opens up.
-function moodPicked(follow) {
+function moodPicked() {
   if (!document.body.classList.contains("nomood")) return;
   $("mood").querySelector('option[value=""]')?.remove();
   document.body.classList.remove("nomood");
   $("play").disabled = $("r-lib").disabled = false;
-  autoFollow = follow; setRight(false);  // the first mood shows its tree; later ones leave the tab alone
+  setRight(false);  // the first mood shows its tree; later ones leave the tab alone
 }
 function applyBed() {
   const layer = kind === "lead" || kind === "patch" ? "lead" : LANES.includes(track) ? "drums" : track;
@@ -1781,7 +1769,6 @@ function renderNowPlaying(v, over) {
   // the mood and seed the bed was derived from: the controls may move on to one the bed refuses
   lastBed = { v, over, mood: moodNow(), seed: seedText };
   renderCrumb();  // the tree, and the header's toggle, which depends on what the mood plays
-  followMood();  // a mood or seed change moves the lead the workbench opened by itself
   const m = JSON.parse(U().get("mood", moodNow()) || "null"), moodPal = m?.Palette || "", moodLead = v.lead || "";
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
   bedNow.patch = bedNow.lead === AUD ? audFor : "";
@@ -2356,7 +2343,7 @@ let seedText = $("seed").value;
   n.onchange = () => { n.value = seedText; bedMark("seed", `seed ${seedText}`); };
   r.onchange = () => bedMark("seed", `seed ${seedText}`);
 }
-$("mood").onchange = () => { moodPicked(true); applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; };
+$("mood").onchange = () => { moodPicked(); applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; };
 $("arrangement").onchange = () => { applyBed(); markArrangement(true); };
 // The layers the picked arrangement plays in place of the mood's, marked on
 // their meters; pulse also flashes the ones that changed hands.
@@ -2397,6 +2384,7 @@ addEventListener("keydown", (e) => {
   }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;  // a focused slider still lets 1-8 fire; a text box keeps its digits
   const d = +e.key;
+  if (document.body.classList.contains("nobench") && ((d >= 1 && d <= 8) || e.key === "t")) return;  // nothing open, nothing to play
   if (kind === "shot" && takes[selRow]) {
     if (e.key === "t") return fireTakeRow(selRow, TAKE);
     if (d >= 1 && d <= 8) return fireTakeRow(selRow, d - 1);
@@ -2780,7 +2768,7 @@ window.undertoneStudioReady = () => {
   document.querySelector("main").classList.remove("loading");
   requestAnimationFrame(meters);
   // a link opens a sound: it needs a key, so dungeon is picked for it
-  if (location.hash.length > 1) { $("mood").value = "dungeon"; moodPicked(false); applyBed(); openFromHash(); }
+  if (location.hash.length > 1) { $("mood").value = "dungeon"; moodPicked(); applyBed(); document.body.classList.remove("nobench"); openFromHash(); }
 };
 const go = new Go();
 WebAssembly.instantiateStreaming(fetch("main.wasm", { cache: "no-cache" }), go.importObject)

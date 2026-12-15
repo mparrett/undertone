@@ -86,6 +86,7 @@
   .state.yours { color: var(--out); border-color: color-mix(in srgb, var(--out) 40%, var(--line)); }
   #bench.folded .unitshead, #bench.folded .unitsbar, #bench.folded #units, #bench.folded #addopbar { display: none; }
   .benchtab .lab { margin: 0 auto 4px 0; }
+  .rightcol .benchtab { margin-top: 16px; }
   #bench #patchlab, #bench #audlab { margin-top: 0; }
   .unitstop { display: grid; gap: 0 40px; }
   @media (min-width: 1180px) { .unitstop { grid-template-columns: auto minmax(0, 1fr); align-items: start; } }
@@ -396,25 +397,6 @@
   <p class="sub">shape a one-shot, a lead or a palette; hear it; take it away as EDN</p>
   </div>
   <div id="status">loading the engine…</div>
-  <div class="edgebar top bedtab"><span class="lab">MUSIC</span><span id="musicstate"></span>
-  <label class="listen vol" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">VOL <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
-  <datalist id="listenmarks"><option value="-12"></option></datalist>
-  <button id="scopeon" class="edge" title="the scope: each layer's notes and level, swept left to right">scope</button></div>
-  <div id="bed">
-  <div class="bar">
-    <button id="play" disabled>loading…</button>
-    <span class="chip" id="solo" title="hear only the layer being edited">solo</span>
-    <span class="chip" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
-  <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>
-  <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
-  <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
-  <div class="meterbox"><div id="metergrp"><span title="the mood's lead plays the melody">LEAD</span><span title="the palette's slots play everything else; drums are its kick, clap and shaker">PALETTE</span></div><div id="meters"></div><div id="meterlbl"></div></div>
-  </div>
-  <div class="scoperow" id="scoperow" hidden>
-  <div class="edgebar top scopetab"><span class="lab">SCOPE</span><button id="thinscope" class="edge"></button></div>
-  <canvas id="scope" title="each layer's notes and level, swept left to right; marks fade over a few seconds. Click for the thin strip."></canvas>
-  <div class="edgebar scopefade"><label class="fade" title="how long the scope's marks take to fade">decay <input type="range" id="fade" min="0" max="1" step="0.01"><output id="fadeout"></output></label></div>
-  </div>
   <!-- the mood at the top: what it plays, in a tree; the whole library is the other tab -->
   <div class="edgebar top righttabs"><span class="lab">MOOD</span>
     <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select>
@@ -439,7 +421,26 @@
   </div>
   </div>
   <div class="rightcol">
-  <!-- the right column is the workbench: the one sound being edited; picking is on the left -->
+  <!-- the right column: the music playing, then the one sound being edited; picking is on the left -->
+  <div class="edgebar top bedtab"><span class="lab">MUSIC</span><span id="musicstate"></span>
+  <label class="listen vol" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">VOL <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
+  <datalist id="listenmarks"><option value="-12"></option></datalist>
+  <button id="scopeon" class="edge" title="the scope: each layer's notes and level, swept left to right">scope</button></div>
+  <div id="bed">
+  <div class="bar">
+    <button id="play" disabled>loading…</button>
+    <span class="chip" id="solo" title="hear only the layer being edited">solo</span>
+    <span class="chip" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
+  <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>
+  <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
+  <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
+  <div class="meterbox"><div id="metergrp"><span title="the mood's lead plays the melody">LEAD</span><span title="the palette's slots play everything else; drums are its kick, clap and shaker">PALETTE</span></div><div id="meters"></div><div id="meterlbl"></div></div>
+  </div>
+  <div class="scoperow" id="scoperow" hidden>
+  <div class="edgebar top scopetab"><span class="lab">SCOPE</span><button id="thinscope" class="edge"></button></div>
+  <canvas id="scope" title="each layer's notes and level, swept left to right; marks fade over a few seconds. Click for the thin strip."></canvas>
+  <div class="edgebar scopefade"><label class="fade" title="how long the scope's marks take to fade">decay <input type="range" id="fade" min="0" max="1" step="0.01"><output id="fadeout"></output></label></div>
+  </div>
   <div class="bar namebar" id="namebar" hidden></div>
   <div class="bar" id="kitbox" hidden>
     <label class="hint">note <input type="number" id="kitnote" min="0" max="127" style="width:5em"></label>

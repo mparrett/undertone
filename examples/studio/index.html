@@ -370,6 +370,8 @@
   #themeednhint.err { color: var(--err); }
   .leftcol #arrsec { margin-top: 16px; }
   #arredn { min-height: 9em; height: 20em; resize: vertical; }
+  /* what the box did, in colour: a grey hint here read as the page's help text */
+  #arrednhint { color: var(--out); }
   #arrednhint.err { color: var(--err); }
   #themehint:empty { display: none; }
   textarea { width: 100%; min-height: 150px; font-size: 12px; }
@@ -2436,11 +2438,16 @@ function markArrangement(pulse) {
 let builtinArrs = [], arrTimer = 0, arrPending = null;
 const arrSay = (t, err) => { $("arrednhint").textContent = t; $("arrednhint").classList.toggle("err", !!err); };
 const arrKnown = n => [...$("arrangement").options].some(o => o.value === n);
-function showArrangement() {
+// "start one" copies the picked arrangement, or flooded-ruins with none
+function arrStartLabel() {
   const a = $("arrangement").value, base = a === "none" ? "flooded-ruins" : a;
-  clearTimeout(arrTimer); arrPending = null; $("arrapply").hidden = true;
   $("arrstart").textContent = `start one from ${base}`;
   $("arrstart").title = `copy ${base} under a new name of your own, register it and play it`;
+}
+function showArrangement() {
+  const a = $("arrangement").value;
+  clearTimeout(arrTimer); arrPending = null; $("arrapply").hidden = true;
+  arrStartLabel();
   $("arredn").value = a === "none" ? "" : U().arrangementEDN(a);
   $("arredn").placeholder = "the mood's own layers: no arrangement. Start one from flooded-ruins, or paste a map here.";
   arrSay(a === "none" ? "" : builtinArrs.includes(a) ? `${a} is built in: edit it and change its :name to try your version`
@@ -2451,7 +2458,7 @@ function playArrangement(name) {
   if (!arrKnown(name)) $("arrangement").append(el("option", null, name));
   const changed = $("arrangement").value !== name;
   $("arrangement").value = name;
-  applyBed(); markArrangement(changed);
+  applyBed(); markArrangement(changed); arrStartLabel();
 }
 function arrRegister(text) {
   const r = JSON.parse(U().arrangement(text, true));

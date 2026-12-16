@@ -368,6 +368,9 @@
   .edncol { display: grid; gap: 4px; align-content: start; }
   #themeedn { min-height: 9em; height: 30em; resize: vertical; }
   #themeednhint.err { color: var(--err); }
+  .leftcol #arrsec { margin-top: 16px; }
+  #arredn { min-height: 9em; height: 20em; resize: vertical; }
+  #arrednhint.err { color: var(--err); }
   #themehint:empty { display: none; }
   textarea { width: 100%; min-height: 150px; font-size: 12px; }
   #takeedn { min-height: 6em; height: 9em; resize: vertical; }
@@ -463,6 +466,14 @@
   <p class="hint" id="themehint"></p>
   <textarea id="themeedn" spellcheck="false"></textarea>
   <p class="hint" id="themeednhint"></p>
+  </div>
+  <!-- the picked arrangement as data, to tweak by ear or start one of your own -->
+  <div id="arrsec">
+  <div class="lab">ARRANGEMENT EDN <span class="help" role="button" tabindex="0" title="what the map says" onclick="arrhelp.hidden = !arrhelp.hidden">[?]</span></div>
+  <p class="hint" id="arrhelp" hidden>Experimental. The map <code>undertone/register-arrangement</code> takes: any of <code>:drone :fifth :pad :air :pulse</code>, each a vector of <code>:steps</code>; a slot left out plays the mood's own layer. A step is <code>{:row 0..15 :pitch … :gate rows}</code>, with <code>:gain</code> (1 if left out), <code>:chance</code> (0..1 or a knob, <code>:pulse-gain</code>) and <code>:when {:knob threshold}</code>. A pitch is <code>{:chord n}</code> (the chord, n semitones up), <code>{:root n}</code> (the key's root, a pedal), <code>{:note midi}</code>, or on the pad only <code>{:strike n}</code>, one of n chord tones. A layer may also take <code>:level</code> (the knob its gain follows), <code>:patch</code> (the palette slot whose sound it plays) and <code>:every</code>. The pad takes only strikes, at most two. The lead stays the mood's.</p>
+  <div class="bar"><button id="arrstart"></button><button id="arrapply" hidden></button><button id="arrcopy">copy</button></div>
+  <textarea id="arredn" spellcheck="false"></textarea>
+  <p class="hint" id="arrednhint"></p>
   </div>
   </div>
   <div class="rightcol">
@@ -2282,7 +2293,7 @@ function highlightBox(ta) {
   ta.addEventListener("input", paint); ta.addEventListener("scroll", sync);
   paint();
 }
-highlightBox($("edn")); highlightBox($("takeedn")); highlightBox($("themeedn"));
+highlightBox($("edn")); highlightBox($("takeedn")); highlightBox($("themeedn")); highlightBox($("arredn"));
 
 // ---- help line ----
 // The browser's tooltips cover the controls they describe, so each title
@@ -2405,7 +2416,7 @@ $("quickstart").onclick = () => {
   if (lead && lead !== "none") pick("lead", lead, false);
 };
 $("mood").onchange = () => { moodPicked(); applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; };
-$("arrangement").onchange = () => { applyBed(); markArrangement(true); };
+$("arrangement").onchange = () => { applyBed(); markArrangement(true); showArrangement(); };
 // The layers the picked arrangement plays in place of the mood's, marked on
 // their meters; pulse also flashes the ones that changed hands.
 function markArrangement(pulse) {
@@ -2418,6 +2429,64 @@ function markArrangement(pulse) {
   });
   showLayerMutes();  // the titles say which arrangement plays a layer
 }
+// The arrangement box: the picked arrangement's EDN. An edit to one of yours
+// registers after a pause and plays from the next pattern; a built-in can't
+// be changed in place, and a new :name waits for "register" so a name being
+// typed doesn't land in the picker letter by letter.
+let builtinArrs = [], arrTimer = 0, arrPending = null;
+const arrSay = (t, err) => { $("arrednhint").textContent = t; $("arrednhint").classList.toggle("err", !!err); };
+const arrKnown = n => [...$("arrangement").options].some(o => o.value === n);
+function showArrangement() {
+  const a = $("arrangement").value, base = a === "none" ? "flooded-ruins" : a;
+  clearTimeout(arrTimer); arrPending = null; $("arrapply").hidden = true;
+  $("arrstart").textContent = `start one from ${base}`;
+  $("arrstart").title = `copy ${base} under a new name of your own, register it and play it`;
+  $("arredn").value = a === "none" ? "" : U().arrangementEDN(a);
+  $("arredn").placeholder = "the mood's own layers: no arrangement. Start one from flooded-ruins, or paste a map here.";
+  arrSay(a === "none" ? "" : builtinArrs.includes(a) ? `${a} is built in: edit it and change its :name to try your version`
+    : "yours: edits apply after a pause, from the next pattern");
+}
+// plays name: picks it, re-sends the bed, and marks the layers it replaces
+function playArrangement(name) {
+  if (!arrKnown(name)) $("arrangement").append(el("option", null, name));
+  const changed = $("arrangement").value !== name;
+  $("arrangement").value = name;
+  applyBed(); markArrangement(changed);
+}
+function arrRegister(text) {
+  const r = JSON.parse(U().arrangement(text, true));
+  if (r.error) return arrSay(r.error, true), false;
+  playArrangement(r.name); $("arrapply").hidden = true; arrPending = null;
+  arrSay(`${r.name} registered: it plays from the next pattern`);
+  return true;
+}
+function arrEdited() {
+  const text = $("arredn").value;
+  $("arrapply").hidden = true; arrPending = null;
+  if (!text.trim()) return arrSay("");
+  const r = JSON.parse(U().arrangement(text, false));
+  if (r.error) return arrSay(r.error, true);
+  if (builtinArrs.includes(r.name) || r.name === "none") return arrSay(`${r.name} is built in: change :name to try your version`, true);
+  if (arrKnown(r.name)) return arrRegister(text);
+  arrPending = text;
+  $("arrapply").textContent = `register :${r.name}`; $("arrapply").hidden = false;
+  arrSay(`a new name: register adds it to the picker and plays it (or ${navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl"}+Enter)`);
+}
+$("arredn").addEventListener("input", () => { clearTimeout(arrTimer); arrTimer = setTimeout(arrEdited, 400); });
+$("arredn").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+  e.preventDefault(); clearTimeout(arrTimer); arrEdited();
+  if (arrPending) arrRegister(arrPending);
+});
+$("arrapply").onclick = () => { if (arrPending) arrRegister(arrPending); };
+$("arrstart").onclick = () => {
+  const a = $("arrangement").value, base = a === "none" ? "flooded-ruins" : a;
+  let name = "mine", i = 1;
+  while (arrKnown(name)) name = `mine-${++i}`;
+  const text = U().arrangementEDN(base).replace(/^\{:name :\S+/, `{:name :${name}`);
+  if (arrRegister(text)) { $("arredn").value = text; arrSay(`${name}, a copy of ${base}, plays now: edit it here and it applies after a pause`); }
+};
+$("arrcopy").onclick = async () => { try { await navigator.clipboard.writeText($("arredn").value); say("arrangement copied"); } catch { $("arredn").select(); say("select the EDN to copy it"); } };
 const NOTE = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("edn").value); say("EDN copied"); } catch { $("edn").select(); say("select the EDN to copy it"); } };
 $("save").onclick = () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([$("edn").value + "\n"], { type: "application/edn" })); a.download = `${spec.Name}.edn`; a.click(); };
@@ -2842,8 +2911,9 @@ window.undertoneStudioReady = () => {
   setListenVol(listenVol); // the engine's output starts at full scale
   $("mood").append(el("option", null, "pick a mood…")); $("mood").lastChild.value = "";
   for (const m of JSON.parse(U().names("mood"))) $("mood").append(el("option", null, m));
-  for (const a of JSON.parse(U().names("arrangement"))) $("arrangement").append(el("option", null, a));
-  markArrangement(false);
+  builtinArrs = JSON.parse(U().names("arrangement"));
+  for (const a of builtinArrs) $("arrangement").append(el("option", null, a));
+  markArrangement(false); showArrangement();
   openFirst(); restoreTake(); $("themehint").textContent = NOTES_ONLY; showTheme();
   setPlaying(false);
   document.querySelector("main").classList.remove("loading");

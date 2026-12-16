@@ -41,12 +41,15 @@ type LayerSpec struct {
 }
 
 // StepSpec is one strike of a layer: on Row, for Gate rows, at Gain times
-// the layer's gain. Chance, or ChanceKnob, makes it drawn: it plays when a
-// draw from the layer's own stream falls below it. When names a knob that
+// the layer's gain. Drawn, with Chance or ChanceKnob, makes it drawn: it
+// plays when a draw from the layer's own stream falls below the chance, so a
+// chance of 0 never plays. Whether a step draws is fixed by Drawn, never by
+// the chance's value (layers.go). When names a knob that
 // must be above Above for the step to play at all.
 type StepSpec struct {
 	Row, Gate  int
 	Gain       float64
+	Drawn      bool
 	Chance     float64
 	ChanceKnob string
 	When       string
@@ -119,6 +122,9 @@ func (s *ArrangementSpec) slots() [5]struct {
 func (s ArrangementSpec) build() (*arrangement, error) {
 	if s.Name == "" {
 		return nil, fmt.Errorf("an arrangement needs a name")
+	}
+	if s.Name == "none" {
+		return nil, fmt.Errorf(`"none" is the arrangement setting's name for the built-in six; register yours under a name of its own`)
 	}
 	if _, ok := builtinArrangements[s.Name]; ok {
 		return nil, fmt.Errorf("%q is a built-in arrangement; register yours under a name of its own", s.Name)
@@ -207,14 +213,19 @@ func (ss StepSpec) build(pad bool) (step, error) {
 	st.row, st.gate = ss.Row, ss.Gate
 	switch {
 	case ss.ChanceKnob != "":
+		if !ss.Drawn {
+			return st, fmt.Errorf("a chance knob on a step not Drawn")
+		}
 		k, ok := knobNames[ss.ChanceKnob]
 		if !ok {
 			return st, fmt.Errorf(":chance %q is not a knob (%s)", ss.ChanceKnob, knobList())
 		}
 		st.draws, st.chance = true, value{knob: k}
+	case !ss.Drawn && ss.Chance != 0:
+		return st, fmt.Errorf("a chance of %g on a step not Drawn", ss.Chance)
 	case ss.Chance < 0 || ss.Chance > 1:
 		return st, fmt.Errorf(":chance %g is out of 0..1", ss.Chance)
-	case ss.Chance > 0:
+	case ss.Drawn:
 		st.draws, st.chance = true, value{c: ss.Chance}
 	}
 	if ss.When != "" {
@@ -304,6 +315,7 @@ func specOf(name string, a *arrangement) ArrangementSpec {
 		for _, st := range ly.steps {
 			ss := StepSpec{Row: st.row, Gate: st.gate, Gain: st.gain}
 			if st.draws {
+				ss.Drawn = true
 				if st.chance.knob != noKnob {
 					ss.ChanceKnob = nameOf(knobNames, st.chance.knob)
 				} else {
@@ -463,7 +475,7 @@ func (st StepSpec) edn() string {
 	}
 	if st.ChanceKnob != "" {
 		fmt.Fprintf(&b, " :chance :%s", st.ChanceKnob)
-	} else if st.Chance != 0 {
+	} else if st.Drawn {
 		fmt.Fprintf(&b, " :chance %s", num(st.Chance))
 	}
 	if st.When != "" {

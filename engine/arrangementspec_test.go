@@ -67,13 +67,15 @@ func TestArrangementSpecRefused(t *testing.T) {
 	}{
 		{ArrangementSpec{Drone: drone(step)}, "needs a name"},
 		{ArrangementSpec{Name: "flooded-ruins", Drone: drone(step)}, "built-in"},
+		{ArrangementSpec{Name: "none", Drone: drone(step)}, `"none"`},
+		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Chance = 0.5 })}, "not Drawn"},
 		{ArrangementSpec{Name: "x"}, "at least one"},
 		{ArrangementSpec{Name: "x", Drone: &LayerSpec{}}, "1 to 32 steps"},
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Row = 16 })}, ":row 16"},
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Gate = 0 })}, ":gate 0"},
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Gain = 0 })}, ":gain 0"},
-		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Chance = 1.5 })}, ":chance 1.5"},
-		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.ChanceKnob = "danger" })}, "not a knob"},
+		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Drawn, s.Chance = true, 1.5 })}, ":chance 1.5"},
+		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Drawn, s.ChanceKnob = true, "danger" })}, "not a knob"},
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Pitch.From = "moon" })}, "want a pitch"},
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Pitch = PitchSpec{From: "note", Note: 200} })}, ":note 200"},
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Pitch.Semis = 60 })}, "60 semitones"},
@@ -143,5 +145,22 @@ func TestArrangementPulseLevelSilences(t *testing.T) {
 	}
 	if p := (Params{PulseGain: 0.5}); !a.ls[0].on.pass(&p) {
 		t.Error("a drone at the pulse's level is silent with the pulse playing")
+	}
+}
+
+// A step written with a chance of 0 draws and never plays; one written with
+// none plays every time.
+func TestArrangementChanceZeroNeverPlays(t *testing.T) {
+	s := ArrangementSpec{Name: "x", Drone: &LayerSpec{
+		Steps: []StepSpec{{Row: 4, Gate: 1, Gain: 1, Drawn: true, Pitch: PitchSpec{From: "root"}}}}}
+	a, err := s.build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := a.ls[0].steps[0]; !st.draws || st.chance != (value{}) {
+		t.Errorf("a chance of 0 builds draws=%v chance=%+v; want a draw that never passes", st.draws, st.chance)
+	}
+	if !strings.Contains(s.EDN(), ":chance 0") {
+		t.Errorf("the EDN drops the chance of 0:\n%s", s.EDN())
 	}
 }

@@ -81,3 +81,15 @@ func TestArrangementRefused(t *testing.T) {
 		}
 	}
 }
+
+// :chance 0 is written, so the step draws: it never plays.
+func TestArrangementChanceZero(t *testing.T) {
+	v, _ := Read(`{:name :x :drone {:steps [{:row 0 :gate 1 :pitch {:root 0} :chance 0}]}}`)
+	s, err := Arrangement(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := s.Drone.Steps[0]; !st.Drawn || st.Chance != 0 {
+		t.Errorf("got Drawn=%v Chance=%g; want a drawn step at 0", st.Drawn, st.Chance)
+	}
+}

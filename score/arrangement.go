@@ -118,6 +118,7 @@ func arrangementStep(v any) (engine.StepSpec, error) {
 			}
 			gain = true
 		case "chance":
+			st.Drawn = true
 			if kn, isName := name(x); isName {
 				st.ChanceKnob = kn
 			} else if st.Chance, ok = number(x); !ok {

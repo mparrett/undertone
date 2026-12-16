@@ -97,8 +97,10 @@ const (
 	// a strike voices chord tone 2×k of the scale, so three is the most a
 	// five-tone scale can hold
 	maxStrikeTones = 3
-	// degrees from two octaves down to three up
-	minDegree, maxDegree = -14, 21
+	// A degree pitch stays within maxSemis of the chord, as the other pitches
+	// do, in any scale: a scale has five tones at least (Params' check), so
+	// degree ±10 is two octaves at most, and the octave moves two more.
+	maxDegree, maxOctave = 10, 2
 )
 
 func nameOf[T comparable](m map[string]T, v T) string {
@@ -292,10 +294,13 @@ func (ss StepSpec) build(pad bool) (step, error) {
 		if p.Semis%12 != 0 {
 			return st, fmt.Errorf("a :degree pitch moves by whole octaves, got %d semitones", p.Semis)
 		}
+		if o := p.Semis / 12; o < -maxOctave || o > maxOctave {
+			return st, fmt.Errorf(":octave %d is out of -%d..%d", o, maxOctave, maxOctave)
+		}
 		st.pitch = pitch{kind: pitchDegree, semis: p.Semis, ndeg: uint8(len(p.Degrees))}
 		for i, dg := range p.Degrees {
-			if dg < minDegree || dg > maxDegree {
-				return st, fmt.Errorf(":degree %d is out of %d..%d", dg, minDegree, maxDegree)
+			if dg < -maxDegree || dg > maxDegree {
+				return st, fmt.Errorf(":degree %d is out of -%d..%d", dg, maxDegree, maxDegree)
 			}
 			st.pitch.degs[i] = int8(dg)
 		}

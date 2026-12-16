@@ -211,12 +211,27 @@ func TestArrangementDegreePitch(t *testing.T) {
 	}{
 		{deg(), "1 to 8 degrees"},
 		{deg(0, 1, 2, 3, 4, 5, 6, 7, 8), "1 to 8 degrees"},
-		{deg(22), ":degree 22"},
+		{deg(11), ":degree 11"},
+		{StepSpec{Row: 0, Gate: 1, Gain: 1, Pitch: PitchSpec{From: "degree", Degrees: []int{0}, Semis: 36}}, ":octave 3"},
 		{StepSpec{Row: 0, Gate: 1, Gain: 1, Pitch: PitchSpec{From: "degree", Degrees: []int{0}, Semis: 5}}, "whole octaves"},
 	} {
 		_, err := ArrangementSpec{Name: "x", Air: &LayerSpec{Steps: []StepSpec{c.st}}}.build()
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%+v: got %v, want %q", c.st.Pitch, err, c.want)
+		}
+	}
+}
+
+// Every degree pitch the bounds let through stays within maxSemis of the
+// chord, in the five-tone scales as in the seven.
+func TestArrangementDegreeBound(t *testing.T) {
+	for _, sc := range [][]int{majorPentatonic, minorPentatonic, {0, 2, 4, 5, 7, 9, 11}} {
+		for d := -maxDegree; d <= maxDegree; d++ {
+			for o := -maxOctave; o <= maxOctave; o++ {
+				if off := scaleTone(sc, d) + 12*o; off < -maxSemis || off > maxSemis {
+					t.Errorf("scale %v degree %d octave %d: %d semitones from the chord", sc, d, o, off)
+				}
+			}
 		}
 	}
 }

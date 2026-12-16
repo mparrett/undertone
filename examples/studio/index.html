@@ -356,7 +356,8 @@
   #themestrip .cells i { height: 4px; border-radius: 1px; background: var(--line); }
   #themestrip .cells i.bar { background: color-mix(in srgb, var(--mut) 45%, var(--line)); }
   #themestrip .cells i.now { background: var(--src); }
-  #themestrip .tg { min-width: 3.2em; text-align: right; }
+  #themestrip.bed .cells i.now { background: color-mix(in srgb, var(--fg) 55%, var(--line)); }
+  #themestrip .tg { min-width: 3.2em; text-align: right; } #themestrip .tl { min-width: 5.6em; }
   #meterlbl span.off { text-decoration: line-through; opacity: .5; }
   #meters div.off { opacity: .35; }
   .leftcol #themesec { margin-top: 16px; } .rightcol .ednrow { margin-top: 16px; }
@@ -479,7 +480,7 @@
   <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
   <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
   <div class="meterbox"><div id="metergrp"><span title="the mood's lead plays the melody">LEAD</span><span title="the palette's slots play everything else; drums are its kick, clap and shaker">PALETTE</span></div><div id="meters"></div><div id="meterlbl"></div></div>
-  <div id="themestrip" title="the theme's steps as it plays, and which of its grids; idle under the mood's own music"><span class="tl">theme</span><span class="cells"></span><span class="tg"></span></div>
+  <div id="themestrip" title="where the music is in its 16 rows: the mood's own pattern in grey, a theme in gold with which of its grids"><span class="tl">theme</span><span class="cells"></span><span class="tg"></span></div>
   </div>
   <div class="scoperow" id="scoperow" hidden>
   <div class="edgebar top scopetab"><span class="lab">SCOPE</span><button id="thinscope" class="edge"></button></div>
@@ -2532,14 +2533,19 @@ let lastSparkAt = 0, lastLevelAt = 0, lastPos = "", lastDrone = -1;
 // the theme strip: sixteen cells, a beat's first brighter, lit at the row a theme plays
 for (let i = 0; i < 16; i++) $("themestrip").querySelector(".cells").append(el("i", i % 4 ? null : "bar"));
 let stripAt = "";
+// A theme steps it in gold, with the grid it is on; the mood's own music in
+// grey, as "pattern" (a grid, here, is a theme's); stopped, it rests.
 function themeStrip() {
-  const p = U() ? U().position() : null, on = !!(p && p[2] && U().themePlaying());
-  const key = on ? `${p[0]}/${p[3]}` : "";
+  const p = U() ? U().position() : null;
+  const theme = !!(p && p[2] && U().themePlaying()), bed = !theme && !!p && playing;
+  const key = theme ? `t${p[0]}/${p[3]}` : bed ? `b${p[0]}` : "";
   if (key === stripAt) return;
   stripAt = key;
-  $("themestrip").classList.toggle("on", on);
-  [...$("themestrip").querySelector(".cells").children].forEach((c, i) => c.classList.toggle("now", on && i === p[0]));
-  $("themestrip").querySelector(".tg").textContent = on ? `${p[3] + 1}/${TITLE.length}` : "";
+  const strip = $("themestrip");
+  strip.classList.toggle("on", theme || bed); strip.classList.toggle("bed", bed);
+  strip.querySelector(".tl").textContent = bed ? "pattern" : "theme";
+  [...strip.querySelector(".cells").children].forEach((c, i) => c.classList.toggle("now", (theme || bed) && i === p[0]));
+  strip.querySelector(".tg").textContent = theme ? `${p[3] + 1}/${TITLE.length}` : "";
 }
 function scope() {
   const c = $("scope"), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;

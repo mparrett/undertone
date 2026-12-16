@@ -336,6 +336,21 @@ cannot show a bitwise change. The first slice adds that pin.
    studio's). *Layer* already names the architecture diagrams' tiers (game,
    sequencer, VM, buses, output), so the entry says which is meant.
 
+Ahead of slice 4, arrangements can be written and registered by name, so they
+can be tried by ear before `:layers` lands in moods. This is experimental, and
+the format may change.
+
+- `undertone/register-arrangement`, `engine.RegisterArrangement` and JS's
+  `registerArrangement` take the step shape above for any of the drone, fifth,
+  pad, air and pulse slots. A slot the arrangement leaves out plays the
+  built-in layer.
+- `ArrangementSpecByName` reads a built-in one back as a starting point.
+- It names only the built-in knobs: there are no curves of its own.
+- The lead can't be replaced.
+- The pad's strikes take only a row, a gate, a chance and a tone count, since
+  voicing sets their patch and level.
+- A registered name replaces its table from the next pattern drawn.
+
 ## Open questions
 
 Each has a leaning, from the review, to settle when its slice comes.

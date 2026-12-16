@@ -14,7 +14,7 @@ func TestArrangementLayers(t *testing.T) {
 		if !ok || len(got) == 0 {
 			t.Fatalf("%s: got %v, %v; want the layers it replaces", name, got, ok)
 		}
-		a := arrangements[name]
+		a := arrangementFor(name)
 		for i, r := range a.replaced {
 			l := all[trackLayer[a.ls[i].track]]
 			if r != slices.Contains(got, l) {

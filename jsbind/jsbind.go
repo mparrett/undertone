@@ -159,7 +159,8 @@ func failed(err error) any { return map[string]any{"error": err.Error()} }
 //	                          undertone/derive-spec, the map setParameters takes: mood is a mood's
 //	                          entry or a built-in mood's name, and a seed past 2^53 a decimal
 //	                          string; {value} or {error}
-//	registerShot(spec), registerLead(spec), registerPalette(spec), registerPatch(spec)
+//	registerShot(spec), registerLead(spec), registerPalette(spec), registerPatch(spec),
+//	registerArrangement(spec)
 //	                          undertone/register-shot and its three fellows
 //	trigger(shots)            undertone/trigger: one trigger map or a vector of them
 //	cut(map)                  undertone/cut: {group, "fade-ms"}
@@ -247,6 +248,13 @@ func Add(api map[string]any, syn *engine.Synth, start engine.Params) *Binding {
 			return err
 		}
 		return engine.RegisterPatch(s)
+	})
+	api["registerArrangement"] = register(func(v any) error {
+		s, err := score.Arrangement(v)
+		if err != nil {
+			return err
+		}
+		return engine.RegisterArrangement(s)
 	})
 	api["registerPalette"] = register(func(v any) error {
 		s, err := score.Palette(v)

@@ -9,7 +9,8 @@
 // undertone/set-music-gain, undertone/glide-music-gain, undertone/set-sfx-gain,
 // undertone/glide-sfx-gain, undertone/set-queue,
 // undertone/trigger, undertone/register-shot, undertone/register-palette,
-// undertone/register-lead, undertone/register-patch and undertone/render-wav
+// undertone/register-lead, undertone/register-patch,
+// undertone/register-arrangement and undertone/render-wav
 // directly. The natives act
 // on a default Music until a Go host points them elsewhere with SetMusic.
 //
@@ -574,6 +575,20 @@ func installNS() {
 		}
 		if err != nil {
 			return vm.NIL, fmt.Errorf("undertone/register-palette: %w", err)
+		}
+		return vm.NIL, nil
+	}))
+	// A game's own arrangement, for the arrangement setting to name, in the
+	// shape engine.ArrangementSpec.EDN writes: {:name :tidepool :drone {:steps
+	// [{:row 0 :pitch {:root -12} :gate 7 :gain 0.7}]}}. The slots it leaves
+	// out play the built-in layers. Experimental, as arrangements are.
+	ns.Def("register-arrangement", native("register-arrangement", 1, func(a []vm.Value) (vm.Value, error) {
+		s, err := score.Arrangement(plain(a[0]))
+		if err == nil {
+			err = engine.RegisterArrangement(s)
+		}
+		if err != nil {
+			return vm.NIL, fmt.Errorf("undertone/register-arrangement: %w", err)
 		}
 		return vm.NIL, nil
 	}))

@@ -447,8 +447,9 @@ type motifState struct {
 	lastLead, lastPad string
 	// the arc has just started afresh, and the mix stage has yet to be told
 	restarted bool
-	// arrangement is the layer table memory's lines were drawn under
-	arrangement string
+	// arrangement is the layer table memory's lines were drawn under: the
+	// table, not its name, so registering a name again starts afresh too
+	arrangement *arrangement
 }
 
 // motifRow runs at every row: at a pattern boundary it moves the arc on and
@@ -573,13 +574,14 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 	// table's strikes (a held pad's one, the built-in pad's two), which the
 	// new table's would not replace until a rare redraw. Without memory there
 	// is nothing to replace, and the arc goes on.
-	first := !started || wasPhr != phr || wasMem != mem || (mem && m.arrangement != p.Arrangement)
+	arr := arrangementFor(p.Arrangement)
+	first := !started || wasPhr != phr || wasMem != mem || (mem && m.arrangement != arr)
 	if first {
-		*m = motifState{started: true, restarted: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T, arrangement: p.Arrangement}
+		*m = motifState{started: true, restarted: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T, arrangement: arr}
 		m.plan(p, pat, true)
 		m.from, m.to = m.shade(m.sec), m.shade(m.sec)
 	} else {
-		m.arrangement = p.Arrangement
+		m.arrangement = arr
 		m.prevTension, m.tension = m.tension, T
 		m.secPos++
 		m.cyc++

@@ -315,9 +315,10 @@ func drawLayer(ly *layer, p *Params, r *rng, pat, chord int, out *[nTracks][rows
 	}
 }
 
-// arrangements are the named layer tables a Params may choose. Each starts
-// from the built-in six and replaces some slots; the rest are the built-ins.
-var arrangements = map[string]*arrangement{
+// builtinArrangements are the named layer tables undertone ships, beside
+// those a game registers (RegisterArrangement). Each starts from the built-in
+// six and replaces some slots; the rest are the built-ins.
+var builtinArrangements = map[string]*arrangement{
 	"flooded-ruins": withSlots(floodedRuins()),
 	// the same, with the fifth turned into a quiet rub a whole tone above
 	// the drone's pedal, held: murk where dungeon has an open fifth. Its
@@ -379,11 +380,18 @@ func withSlots(over map[int]layer) *arrangement {
 	return &a
 }
 
-// arrangementFor is the table name plays; an unknown name plays the
-// built-ins (Settings refuses one, so only a raw Params can carry it).
+// arrangementFor is the table name plays, built-in or registered; an
+// unknown name plays the built-ins (Settings refuses one, so only a raw
+// Params can carry it). It runs on the audio thread: no lock, no allocation.
 func arrangementFor(name string) *arrangement {
-	if a, ok := arrangements[name]; ok {
+	if name == "" {
+		return &builtinArrangement
+	}
+	if a, ok := builtinArrangements[name]; ok {
 		return a
+	}
+	if r, ok := registeredArrangement(name); ok {
+		return r.a
 	}
 	return &builtinArrangement
 }
@@ -392,8 +400,8 @@ func arrangementFor(name string) *arrangement {
 // LayerNames names them, in layer order; ok is false for an unknown name.
 // Experimental, as Params.Arrangement is.
 func ArrangementLayers(name string) (names []string, ok bool) {
-	a, ok := arrangements[name]
-	if !ok {
+	a := arrangementFor(name)
+	if name == "" || a == &builtinArrangement {
 		return nil, false
 	}
 	var set Layers
@@ -411,8 +419,14 @@ func ArrangementLayers(name string) (names []string, ok bool) {
 	return names, true
 }
 
-// ArrangementNames lists the named arrangements, sorted; "" (the built-in
-// six) is not among them. Experimental, as Params.Arrangement is.
+// ArrangementNames lists the named arrangements, built-in and registered,
+// sorted; "" (the built-in six) is not among them. Experimental, as
+// Params.Arrangement is.
 func ArrangementNames() []string {
-	return slices.Sorted(maps.Keys(arrangements))
+	names := slices.Collect(maps.Keys(builtinArrangements))
+	if cur := arrReg.Load(); cur != nil {
+		names = append(names, slices.Collect(maps.Keys(*cur))...)
+	}
+	slices.Sort(names)
+	return names
 }

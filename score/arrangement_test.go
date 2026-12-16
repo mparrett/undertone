@@ -1,0 +1,95 @@
+package score
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/mparrett/undertone/engine"
+)
+
+// Every built-in arrangement's EDN reads back as its spec.
+func TestArrangementReadsItsEDN(t *testing.T) {
+	for _, n := range []string{"flooded-ruins", "flooded-ruins-murk"} {
+		want, ok := engine.ArrangementSpecByName(n)
+		if !ok {
+			t.Fatalf("%s: no spec", n)
+		}
+		v, err := Read(want.EDN())
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", n, err, want.EDN())
+		}
+		got, err := Arrangement(v)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", n, err, want.EDN())
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: read back differently\n%s\n%+v", n, want.EDN(), got)
+		}
+	}
+}
+
+// The doc comment's example reads, registers and plays.
+func TestArrangementExample(t *testing.T) {
+	v, err := Read(`{:name :test-tidepool
+	 :drone {:steps [{:row 0 :pitch {:root -12} :gate 7 :gain 0.7}
+	                 {:row 8 :pitch {:root -12} :gate 7 :gain 0.6}]}
+	 :fifth {:level :drone-gain :patch :drone :steps [{:row 0 :pitch {:chord :fifth-offset} :gate 16}]}
+	 :pad   {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :pad-density}]}
+	 :pulse {:steps [{:row 0 :pitch {:chord -24} :gate 1}
+	                 {:row 13 :pitch {:chord -12} :gate 1 :gain 0.5
+	                  :chance :accent-chance :when {:pulse-gain 0.7}}]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Arrangement(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Drone.Steps[0].Gain != 0.7 || s.Pulse.Steps[0].Gain != 1 || s.Pad.Steps[0].Gain != 0 {
+		t.Errorf("gains: drone %g, pulse %g (want 1, unwritten), pad %g (want 0)", s.Drone.Steps[0].Gain, s.Pulse.Steps[0].Gain, s.Pad.Steps[0].Gain)
+	}
+	if err := engine.RegisterArrangement(s); err != nil {
+		t.Fatal(err)
+	}
+	var p engine.Params
+	if err := Settings(&p, Pairs{{"arrangement", Keyword("test-tidepool")}}); err != nil || p.Arrangement != "test-tidepool" {
+		t.Errorf("the arrangement setting refuses a registered name: %v (%q)", err, p.Arrangement)
+	}
+}
+
+func TestArrangementRefused(t *testing.T) {
+	for _, c := range []struct{ src, want string }{
+		{`[1 2]`, "want a map"},
+		{`{:drone {:steps []}}`, ":name"},
+		{`{:name :x :lead {:steps []}}`, "can't replace :lead"},
+		{`{:name :x :bass {}}`, "unknown key :bass"},
+		{`{:name :x :drone {:steps [{:row 0 :gate 4}]}}`, "want a :pitch"},
+		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:chord 0 :root 0}}]}}`, "both"},
+		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:root :up}}]}}`, "whole number"},
+		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:root 0 :plus :fifth-offset}}]}}`, ":plus goes with :chord"},
+		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:root 0} :when {:a 1 :b 2}}]}}`, ":when wants one knob"},
+		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:root 0} :swing 1}]}}`, "unknown key :swing"},
+		{`{:name :x :drone {:repeat 2 :steps []}}`, "unknown key :repeat"},
+	} {
+		v, err := Read(c.src)
+		if err != nil {
+			t.Fatalf("%s: %v", c.src, err)
+		}
+		if _, err := Arrangement(v); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want an error with %q", c.src, err, c.want)
+		}
+	}
+}
+
+// :chance 0 is written, so the step draws: it never plays.
+func TestArrangementChanceZero(t *testing.T) {
+	v, _ := Read(`{:name :x :drone {:steps [{:row 0 :gate 1 :pitch {:root 0} :chance 0}]}}`)
+	s, err := Arrangement(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := s.Drone.Steps[0]; !st.Drawn || st.Chance != 0 {
+		t.Errorf("got Drawn=%v Chance=%g; want a drawn step at 0", st.Drawn, st.Chance)
+	}
+}

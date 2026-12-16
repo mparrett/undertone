@@ -183,6 +183,12 @@
   .righttabs .lab.arr { margin-left: 10px; }
   /* a label wraps with its select, not apart from it */
   .righttabs .pick { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } .righttabs .lab { margin-right: 4px; }
+  /* in the left column, the mood and the arrangement a line each, their selects lined up, and
+     both tabs together on the last line, against the tree: on one row they wrap apart */
+  .leftcol .righttabs { flex-wrap: wrap; align-items: flex-end; }
+  .leftcol .righttabs .pick { flex: 0 0 100%; margin-bottom: 4px; }
+  .leftcol .righttabs .lab { min-width: 8.6em; } .leftcol .righttabs .lab.arr { margin-left: 0; }
+  .leftcol .righttabs select { width: 14em; }
   #moodtree .hint { margin: 2px 0 0; }
   #moodtree .branch { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 8px; margin: 8px 0 0; align-items: start; }
   #moodtree .branch > .k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }

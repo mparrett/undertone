@@ -93,3 +93,33 @@ func TestArrangementChanceZero(t *testing.T) {
 		t.Errorf("got Drawn=%v Chance=%g; want a drawn step at 0", st.Drawn, st.Chance)
 	}
 }
+
+func TestArrangementDegreeReads(t *testing.T) {
+	src := `{:name :x :air {:steps [{:row 0 :gate 4 :pitch {:degree [0 2 4] :octave -1}}
+	                            {:row 8 :gate 4 :pitch {:degree 5}}]}}`
+	v, _ := Read(src)
+	s, err := Arrangement(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p0, p1 := s.Air.Steps[0].Pitch, s.Air.Steps[1].Pitch
+	if p0.From != "degree" || !reflect.DeepEqual(p0.Degrees, []int{0, 2, 4}) || p0.Semis != -12 || !reflect.DeepEqual(p1.Degrees, []int{5}) {
+		t.Fatalf("read %+v and %+v", p0, p1)
+	}
+	back, err := Read(s.EDN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := Arrangement(back); err != nil || !reflect.DeepEqual(again, s) {
+		t.Errorf("EDN round trip: %v\n%s", err, s.EDN())
+	}
+	for _, c := range []struct{ src, want string }{
+		{`{:name :x :air {:steps [{:row 0 :gate 1 :pitch {:degree [0 :up]}}]}}`, "whole number"},
+		{`{:name :x :air {:steps [{:row 0 :gate 1 :pitch {:root 0 :octave 1}}]}}`, ":octave goes with :degree"},
+	} {
+		v, _ := Read(c.src)
+		if _, err := Arrangement(v); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.src, err, c.want)
+		}
+	}
+}

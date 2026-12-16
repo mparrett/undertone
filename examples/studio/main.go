@@ -286,9 +286,10 @@ func main() {
 			case m["gate"] != nil:
 				l, e := score.Lead(m)
 				k, s, name, err = "lead", l, l.Name, e
-			case m["kit"] != nil || m["drone"] != nil:
+			case m["kit"] != nil || m["drone"] != nil || m["base"] != nil:
+				// :base marks a palette that changes only some slots of another
 				p, e := score.Palette(m)
-				if m["kit"] == nil {
+				if m["kit"] == nil && m["base"] == nil {
 					// the page shows a kit's lanes, so the default kit is spelled out
 					for i := range p.Kit {
 						p.Kit[i].Default = true
@@ -300,7 +301,7 @@ func main() {
 				ps, e := score.Patch(m)
 				k, s, name, err = "patch", ps, ps.Name, e
 			default:
-				return fail(errors.New("not a shot (:gate-ms), lead (:gate), palette (:kit) or patch (:patch)"))
+				return fail(errors.New("not a shot (:gate-ms), lead (:gate), palette (:kit or :base) or patch (:patch)"))
 			}
 			if err != nil {
 				return fail(err)

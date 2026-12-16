@@ -164,3 +164,59 @@ func TestArrangementChanceZeroNeverPlays(t *testing.T) {
 		t.Errorf("the EDN drops the chance of 0:\n%s", s.EDN())
 	}
 }
+
+// A degree pitch plays the scale counted from the chord's root, as the
+// lead's line does; several degrees draw one per pattern from among them.
+func TestArrangementDegreePitch(t *testing.T) {
+	deg := func(ds ...int) StepSpec {
+		return StepSpec{Row: 0, Gate: 4, Gain: 1, Pitch: PitchSpec{From: "degree", Degrees: ds, Semis: -12}}
+	}
+	p, _ := DeriveMood("dungeon", 3, 4, 0.6)
+	s := ArrangementSpec{Name: "x", Air: &LayerSpec{Every: 1, Steps: []StepSpec{deg(2), {Row: 8, Gate: 4, Gain: 1, Pitch: PitchSpec{From: "degree", Degrees: []int{0, 2, 4}}}}}}
+	a, err := s.build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[int]bool{}
+	for pat := range 24 {
+		var out [nTracks][rows]trackRow
+		var l lines
+		r := rng{p.Seed | 1}
+		chord := chordAt(p, pat%4)
+		drawLayers(a, &p, &r, pat, chord, &out, &l)
+		if got, want := out[4][0].note, chord+scaleTone(p.Scale, 2)-12; got != want {
+			t.Fatalf("pattern %d: row 0 plays %d, want the chord's third an octave down, %d", pat, got, want)
+		}
+		off := out[4][8].note - chord
+		ok := false
+		for _, d := range []int{0, 2, 4} {
+			if off == scaleTone(p.Scale, d) {
+				ok, seen[d] = true, true
+			}
+		}
+		if !ok {
+			t.Fatalf("pattern %d: row 8 plays %d over the chord, none of degrees 0 2 4", pat, off)
+		}
+	}
+	if len(seen) < 2 {
+		t.Errorf("24 patterns drew only degrees %v of 0 2 4", seen)
+	}
+	edn := s.EDN()
+	if !strings.Contains(edn, "{:degree 2 :octave -1}") || !strings.Contains(edn, "{:degree [0 2 4]}") {
+		t.Errorf("EDN:\n%s", edn)
+	}
+	for _, c := range []struct {
+		st   StepSpec
+		want string
+	}{
+		{deg(), "1 to 8 degrees"},
+		{deg(0, 1, 2, 3, 4, 5, 6, 7, 8), "1 to 8 degrees"},
+		{deg(22), ":degree 22"},
+		{StepSpec{Row: 0, Gate: 1, Gain: 1, Pitch: PitchSpec{From: "degree", Degrees: []int{0}, Semis: 5}}, "whole octaves"},
+	} {
+		_, err := ArrangementSpec{Name: "x", Air: &LayerSpec{Steps: []StepSpec{c.st}}}.build()
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%+v: got %v, want %q", c.st.Pitch, err, c.want)
+		}
+	}
+}

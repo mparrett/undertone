@@ -15,6 +15,9 @@
 //	                         a built-in mood's {Palette, Leads}; "patch" a built-in patch
 //	register(kind, json)     validate and register; "" or the error
 //	edn(kind, json)          the spec as the map its register-* takes
+//	arrangement(edn, reg)    read an arrangement's EDN (register-arrangement's map, a def of
+//	                         one too) and, if reg, register it: {name} or {error}, as JSON
+//	arrangementEDN(name)     a built-in or registered arrangement as that map, or ""
 //	stack(json)              the stack after each of a patch's units (engine.StackTrace):
 //	                         [{Signal: [bool, ...], Error}], as JSON, or {error} when
 //	                         the units don't parse
@@ -303,6 +306,27 @@ func main() {
 				return fail(err)
 			}
 			return marshal(map[string]any{"k": k, "s": s, "name": name})
+		}),
+		"arrangement": js.FuncOf(func(_ js.Value, a []js.Value) any {
+			fail := func(err error) any { return marshal(map[string]string{"error": err.Error()}) }
+			v, err := score.Read(a[0].String())
+			if err != nil {
+				return fail(err)
+			}
+			s, err := score.Arrangement(score.Defined(v))
+			if err == nil && a[1].Bool() {
+				err = engine.RegisterArrangement(s)
+			}
+			if err != nil {
+				return fail(err)
+			}
+			return marshal(map[string]string{"name": s.Name})
+		}),
+		"arrangementEDN": js.FuncOf(func(_ js.Value, a []js.Value) any {
+			if s, ok := engine.ArrangementSpecByName(a[0].String()); ok {
+				return s.EDN()
+			}
+			return ""
 		}),
 		"register": js.FuncOf(func(_ js.Value, a []js.Value) any {
 			_, err := spec(a[0].String(), a[1].String(), true)

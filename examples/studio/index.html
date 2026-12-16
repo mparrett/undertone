@@ -471,7 +471,7 @@
   <div id="arrsec">
   <div class="lab">ARRANGEMENT EDN <span class="help" role="button" tabindex="0" title="what the map says" onclick="arrhelp.hidden = !arrhelp.hidden">[?]</span></div>
   <p class="hint" id="arrhelp" hidden>Experimental. The map <code>undertone/register-arrangement</code> takes: any of <code>:drone :fifth :pad :air :pulse</code>, each a vector of <code>:steps</code>; a slot left out plays the mood's own layer. A step is <code>{:row 0..15 :pitch … :gate rows}</code>, with <code>:gain</code> (1 if left out), <code>:chance</code> (0..1 or a knob, <code>:pulse-gain</code>) and <code>:when {:knob threshold}</code>. A pitch is <code>{:chord n}</code> (the chord, n semitones up), <code>{:root n}</code> (the key's root, a pedal), <code>{:note midi}</code>, or on the pad only <code>{:strike n}</code>, one of n chord tones. A layer may also take <code>:level</code> (the knob its gain follows), <code>:patch</code> (the palette slot whose sound it plays) and <code>:every</code>. The pad takes only strikes, at most two. The lead stays the mood's.</p>
-  <div class="bar"><button id="arrstart"></button><button id="arrapply" hidden></button><button id="arrcopy">copy</button></div>
+  <div class="bar"><button id="arrstart"></button><button id="arrapply" hidden></button><button id="arrcopy">copy</button><button id="arrlink" title="copy a link that opens the studio on this mood playing this arrangement">link</button></div>
   <textarea id="arredn" spellcheck="false"></textarea>
   <p class="hint" id="arrednhint"></p>
   </div>
@@ -2490,6 +2490,15 @@ $("arrstart").onclick = () => {
   const text = U().arrangementEDN(base).replace(/^\{:name :\S+/, `{:name :${name}`);
   if (arrRegister(text)) { $("arredn").value = text; arrSay(`${name}, a copy of ${base}, plays now: edit it here and it applies after a pause`); }
 };
+// a link to the mood and arrangement playing: a built-in by name, yours as
+// its EDN, so the link carries it to a fresh page
+$("arrlink").onclick = async () => {
+  const a = $("arrangement").value, h = new URLSearchParams();
+  if ($("mood").value) h.set("mood", $("mood").value);
+  if (a !== "none") h.set("arr", builtinArrs.includes(a) ? a : (JSON.parse(U().arrangement($("arredn").value, false)).name === a ? $("arredn").value : U().arrangementEDN(a)));
+  const url = `${location.origin}${location.pathname}#${h.toString().replaceAll("+", "%20")}`;
+  try { await navigator.clipboard.writeText(url); say("link copied"); } catch { prompt("copy this link", url); }
+};
 $("arrcopy").onclick = async () => { try { await navigator.clipboard.writeText($("arredn").value); say("arrangement copied"); } catch { $("arredn").select(); say("select the EDN to copy it"); } };
 const NOTE = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("edn").value); say("EDN copied"); } catch { $("edn").select(); say("select the EDN to copy it"); } };
@@ -2860,6 +2869,11 @@ function playLinked(again = false) {
 }
 function openFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
+  // an arrangement link: a built-in by name, or a map to register and play
+  const arr = h.get("arr");
+  if (arr && arrKnown(arr)) { playArrangement(arr); showArrangement(); }
+  else if (arr) { $("arredn").value = arr; if (arrRegister(arr)) arrSay(`${$("arrangement").value}, from the link, plays: edit it here and it applies after a pause`); }
+  if (arr) $("arrsec").scrollIntoView({ block: "start" });
   for (const k of ["shot", "lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); }
   // a theme link is about the THEME section, which sits below the units
   if (h.get("theme") && openTheme(h.get("theme"))) $("themesec").scrollIntoView({ block: "start" });
@@ -2922,8 +2936,16 @@ window.undertoneStudioReady = () => {
   setPlaying(false);
   document.querySelector("main").classList.remove("loading");
   requestAnimationFrame(meters);
-  // a link opens a sound: it needs a key, so dungeon is picked for it
-  if (location.hash.length > 1) { $("mood").value = "dungeon"; moodPicked(); applyBed(); document.body.classList.remove("nobench"); openFromHash(); }
+  // a link opens a sound: it needs a key, so dungeon is picked for it unless
+  // the link names a mood
+  // a link to a mood and an arrangement only changes the music
+  if (location.hash.length > 1) {
+    const h = new URLSearchParams(location.hash.slice(1));
+    $("mood").value = [...$("mood").options].some(o => o.value && o.value === h.get("mood")) ? h.get("mood") : "dungeon";
+    moodPicked(); applyBed();
+    if ([...h.keys()].some(k => k !== "mood" && k !== "arr")) document.body.classList.remove("nobench");
+    openFromHash();
+  }
 };
 const go = new Go();
 WebAssembly.instantiateStreaming(fetch("main.wasm", { cache: "no-cache" }), go.importObject)

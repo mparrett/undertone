@@ -2537,7 +2537,10 @@ let stripAt = "";
 // grey, as "pattern" (a grid, here, is a theme's); stopped, it rests.
 function themeStrip() {
   const p = U() ? U().position() : null;
-  const theme = !!(p && p[2] && U().themePlaying()), bed = !theme && !!p && playing;
+  // a shot or a solo heard from a stopped studio runs the engine for its
+  // tail: the studio still reads as stopped, and so does the strip. An
+  // audition key's note plays as a one-row theme (themeNote): not a theme here
+  const theme = !!(p && p[2] && U().themePlaying()) && !themeNote, bed = !theme && !!p && playing && !shotAlone && !soloAlone;
   const key = theme ? `t${p[0]}/${p[3]}` : bed ? `b${p[0]}` : "";
   if (key === stripAt) return;
   stripAt = key;

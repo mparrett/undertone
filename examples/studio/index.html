@@ -188,7 +188,7 @@
   .leftcol .righttabs { flex-wrap: wrap; align-items: flex-end; }
   .leftcol .righttabs .pick { flex: 0 0 100%; margin-bottom: 4px; }
   .leftcol .righttabs .lab { min-width: 8.6em; } .leftcol .righttabs .lab.arr { margin-left: 0; }
-  .leftcol .righttabs select { width: 14em; }
+  .leftcol .righttabs select { width: 14em; min-width: 0; flex: 0 1 auto; } /* shrinks in a narrow column */
   #moodtree .hint { margin: 2px 0 0; }
   #moodtree .branch { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 8px; margin: 8px 0 0; align-items: start; }
   #moodtree .branch > .k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding-top: 5px; }

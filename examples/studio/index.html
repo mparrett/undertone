@@ -2491,11 +2491,13 @@ $("arrstart").onclick = () => {
   if (arrRegister(text)) { $("arredn").value = text; arrSay(`${name}, a copy of ${base}, plays now: edit it here and it applies after a pause`); }
 };
 // a link to the mood and arrangement playing: a built-in by name, yours as
-// its EDN, so the link carries it to a fresh page
+// its registered EDN, so the link carries it to a fresh page
 $("arrlink").onclick = async () => {
   const a = $("arrangement").value, h = new URLSearchParams();
   if ($("mood").value) h.set("mood", $("mood").value);
-  if (a !== "none") h.set("arr", builtinArrs.includes(a) ? a : (JSON.parse(U().arrangement($("arredn").value, false)).name === a ? $("arredn").value : U().arrangementEDN(a)));
+  // what plays, not the box: an edit the engine refused, or one still
+  // waiting out its pause, would link to something nobody heard
+  if (a !== "none") h.set("arr", builtinArrs.includes(a) ? a : U().arrangementEDN(a));
   const url = `${location.origin}${location.pathname}#${h.toString().replaceAll("+", "%20")}`;
   try { await navigator.clipboard.writeText(url); say("link copied"); } catch { prompt("copy this link", url); }
 };

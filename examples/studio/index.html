@@ -2431,8 +2431,8 @@ function markArrangement(pulse) {
 }
 // The arrangement box: the picked arrangement's EDN. An edit to one of yours
 // registers after a pause and plays from the next pattern; a built-in can't
-// be changed in place, and a new :name waits for "register" so a name being
-// typed doesn't land in the picker letter by letter.
+// be changed in place, and any other :name waits for a click, so a name being
+// typed neither lands in the picker letter by letter nor overwrites another.
 let builtinArrs = [], arrTimer = 0, arrPending = null;
 const arrSay = (t, err) => { $("arrednhint").textContent = t; $("arrednhint").classList.toggle("err", !!err); };
 const arrKnown = n => [...$("arrangement").options].some(o => o.value === n);
@@ -2467,10 +2467,14 @@ function arrEdited() {
   const r = JSON.parse(U().arrangement(text, false));
   if (r.error) return arrSay(r.error, true);
   if (builtinArrs.includes(r.name) || r.name === "none") return arrSay(`${r.name} is built in: change :name to try your version`, true);
-  if (arrKnown(r.name)) return arrRegister(text);
+  // only the arrangement open in the box applies on a pause: a name passed
+  // through while renaming may be another of yours
+  if (r.name === $("arrangement").value) return arrRegister(text);
   arrPending = text;
-  $("arrapply").textContent = `register :${r.name}`; $("arrapply").hidden = false;
-  arrSay(`a new name: register adds it to the picker and plays it (or ${navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl"}+Enter)`);
+  const key = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl", other = arrKnown(r.name);
+  $("arrapply").textContent = `${other ? "replace" : "register"} :${r.name}`; $("arrapply").hidden = false;
+  arrSay(other ? `${r.name} is another of yours: replace overwrites it with this and plays it (or ${key}+Enter)`
+    : `a new name: register adds it to the picker and plays it (or ${key}+Enter)`);
 }
 $("arredn").addEventListener("input", () => { clearTimeout(arrTimer); arrTimer = setTimeout(arrEdited, 400); });
 $("arredn").addEventListener("keydown", e => {

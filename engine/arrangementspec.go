@@ -60,14 +60,17 @@ type StepSpec struct {
 // PitchSpec says where a step's note comes from. From is "chord" (the
 // pattern's chord plus Semis, plus SemisKnob's semitones if named), "root"
 // (the key's root plus Semis: a pedal the chords move over), "note" (Note,
-// a fixed MIDI note) or "strike" (one of Tones chord tones, drawn: the pad
-// only).
+// a fixed MIDI note), "degree" (a degree of the scale counted from the
+// chord's root, as the lead's line is: 0 the root, 2 a third in seven tones;
+// one of Degrees, drawn when there are several; Semis a whole number of
+// octaves) or "strike" (one of Tones chord tones, drawn: the pad only).
 type PitchSpec struct {
 	From      string
 	Semis     int
 	SemisKnob string
 	Note      int
 	Tones     int
+	Degrees   []int
 }
 
 // The knobs a spec may name, as layers.go reads them from Params.
@@ -94,6 +97,10 @@ const (
 	// a strike voices chord tone 2×k of the scale, so three is the most a
 	// five-tone scale can hold
 	maxStrikeTones = 3
+	// A degree pitch stays within maxSemis of the chord, as the other pitches
+	// do, in any scale: a scale has five tones at least (Params' check), so
+	// degree ±10 is two octaves at most, and the octave moves two more.
+	maxDegree, maxOctave = 10, 2
 )
 
 func nameOf[T comparable](m map[string]T, v T) string {
@@ -280,8 +287,25 @@ func (ss StepSpec) build(pad bool) (step, error) {
 			return st, fmt.Errorf(":note %d is out of 0..127", p.Note)
 		}
 		st.pitch = pitch{kind: pitchNote, note: p.Note}
+	case "degree":
+		if len(p.Degrees) == 0 || len(p.Degrees) > maxDegrees {
+			return st, fmt.Errorf(":degree wants 1 to %d degrees, got %d", maxDegrees, len(p.Degrees))
+		}
+		if p.Semis%12 != 0 {
+			return st, fmt.Errorf("a :degree pitch moves by whole octaves, got %d semitones", p.Semis)
+		}
+		if o := p.Semis / 12; o < -maxOctave || o > maxOctave {
+			return st, fmt.Errorf(":octave %d is out of -%d..%d", o, maxOctave, maxOctave)
+		}
+		st.pitch = pitch{kind: pitchDegree, semis: p.Semis, ndeg: uint8(len(p.Degrees))}
+		for i, dg := range p.Degrees {
+			if dg < -maxDegree || dg > maxDegree {
+				return st, fmt.Errorf(":degree %d is out of -%d..%d", dg, maxDegree, maxDegree)
+			}
+			st.pitch.degs[i] = int8(dg)
+		}
 	default:
-		return st, fmt.Errorf("want a pitch {:chord n}, {:root n}, {:note n} or {:strike n}, got %q", p.From)
+		return st, fmt.Errorf("want a pitch {:chord n}, {:root n}, {:note n}, {:degree n} or {:strike n}, got %q", p.From)
 	}
 	if p.From != "chord" && p.SemisKnob != "" {
 		return st, fmt.Errorf("only a :chord pitch takes an interval knob")
@@ -337,6 +361,11 @@ func specOf(name string, a *arrangement) ArrangementSpec {
 				ss.Pitch = PitchSpec{From: "note", Note: st.pitch.note}
 			case pitchStrike:
 				ss.Pitch = PitchSpec{From: "strike", Tones: st.pitch.tones}
+			case pitchDegree:
+				ss.Pitch = PitchSpec{From: "degree", Semis: st.pitch.semis}
+				for _, dg := range st.pitch.degs[:st.pitch.ndeg] {
+					ss.Pitch.Degrees = append(ss.Pitch.Degrees, int(dg))
+				}
 			}
 			ls.Steps = append(ls.Steps, ss)
 		}
@@ -407,6 +436,9 @@ func (s ArrangementSpec) clone() ArrangementSpec {
 		if *sl.l != nil {
 			c := **sl.l
 			c.Steps = slices.Clone(c.Steps)
+			for i := range c.Steps {
+				c.Steps[i].Pitch.Degrees = slices.Clone(c.Steps[i].Pitch.Degrees)
+			}
 			*sl.l = &c
 		}
 	}
@@ -464,6 +496,20 @@ func (st StepSpec) edn() string {
 		fmt.Fprintf(&b, "{:note %d}", p.Note)
 	case "strike":
 		fmt.Fprintf(&b, "{:strike %d}", p.Tones)
+	case "degree":
+		if len(p.Degrees) == 1 {
+			fmt.Fprintf(&b, "{:degree %d", p.Degrees[0])
+		} else {
+			ds := make([]string, len(p.Degrees))
+			for i, dg := range p.Degrees {
+				ds[i] = strconv.Itoa(dg)
+			}
+			fmt.Fprintf(&b, "{:degree [%s]", strings.Join(ds, " "))
+		}
+		if p.Semis != 0 {
+			fmt.Fprintf(&b, " :octave %d", p.Semis/12)
+		}
+		b.WriteString("}")
 	default:
 		fmt.Fprintf(&b, "{:%s %d}", p.From, p.Semis)
 	}

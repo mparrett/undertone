@@ -349,6 +349,9 @@ the format may change.
 - The lead can't be replaced.
 - The pad's strikes take only a row, a gate, a chance and a tone count, since
   voicing sets their patch and level.
+- A pitch may be a scale degree counted from the chord's root, as the lead's
+  line is (`{:degree 2}`), or one drawn from several (`{:degree [0 2 4]}`),
+  moved by whole octaves (`:octave -1`): the plan's chord tones, as degrees.
 - A registered name replaces its table from the next pattern drawn.
 
 ## Open questions

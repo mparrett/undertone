@@ -472,8 +472,8 @@
   <!-- the picked arrangement as data, to tweak by ear or start one of your own -->
   <div id="arrsec">
   <div class="lab">ARRANGEMENT EDN <span class="help" role="button" tabindex="0" title="what the map says" onclick="arrhelp.hidden = !arrhelp.hidden">[?]</span></div>
-  <p class="hint" id="arrhelp" hidden>Experimental. The map <code>undertone/register-arrangement</code> takes: any of <code>:drone :fifth :pad :air :pulse</code>, each a vector of <code>:steps</code>; a slot left out plays the mood's own layer. A step is <code>{:row 0..15 :pitch … :gate rows}</code>, with <code>:gain</code> (1 if left out), <code>:chance</code> (0..1 or a knob, <code>:pulse-gain</code>) and <code>:when {:knob threshold}</code>. A pitch is <code>{:chord n}</code> (the chord, n semitones up), <code>{:root n}</code> (the key's root, a pedal), <code>{:note midi}</code>, or on the pad only <code>{:strike n}</code>, one of n chord tones. A layer may also take <code>:level</code> (the knob its gain follows), <code>:patch</code> (the palette slot whose sound it plays) and <code>:every</code>. The pad takes only strikes, at most two. The lead stays the mood's.</p>
-  <div class="bar"><button id="arrstart"></button><button id="arrapply" hidden></button><button id="arrcopy">copy</button><button id="arrlink" title="copy a link that opens the studio on this mood playing this arrangement">link</button></div>
+  <p class="hint" id="arrhelp" hidden>Experimental. The map <code>undertone/register-arrangement</code> takes: any of <code>:drone :fifth :pad :air :pulse</code>, each a vector of <code>:steps</code>; a slot left out plays the mood's own layer. A step is <code>{:row 0..15 :pitch … :gate rows}</code>, with <code>:gain</code> (1 if left out), <code>:chance</code> (0..1 or a knob, <code>:pulse-gain</code>) and <code>:when {:knob threshold}</code>. A pitch is <code>{:chord n}</code> (the chord, n semitones up), <code>{:root n}</code> (the key's root, a pedal), <code>{:note midi}</code>, <code>{:degree n}</code> (a scale degree from the chord's root: 0 the root, 2 a third, 4 a fifth; <code>{:degree [0 2 4]}</code> draws one, <code>:octave -1</code> moves it), or on the pad only <code>{:strike n}</code>, one of n chord tones. A layer may also take <code>:level</code> (the knob its gain follows), <code>:patch</code> (the palette slot whose sound it plays) and <code>:every</code>. The pad takes only strikes, at most two. The lead stays the mood's. For other sounds, put a palette in the music: the <b>link</b> carries it too.</p>
+  <div class="bar"><button id="arrstart"></button><button id="arrapply" hidden></button><button id="arrcopy">copy</button><button id="arrlink" title="copy a link that opens the studio on this mood playing this arrangement, with the palette in the music if one is put in">link</button></div>
   <textarea id="arredn" spellcheck="false"></textarea>
   <p class="hint" id="arrednhint"></p>
   </div>
@@ -2505,6 +2505,9 @@ $("arrlink").onclick = async () => {
   // what plays, not the box: an edit the engine refused, or one still
   // waiting out its pause, would link to something nobody heard
   if (a !== "none") h.set("arr", builtinArrs.includes(a) ? a : U().arrangementEDN(a));
+  // the palette put in the music, if one is: a registered one as its map
+  const pal = inBed.palette;
+  if (pal) h.set("pal", registered.palette.has(pal) ? U().edn("palette", U().get("palette", pal)) : pal);
   const url = `${location.origin}${location.pathname}#${h.toString().replaceAll("+", "%20")}`;
   try { await navigator.clipboard.writeText(url); say("link copied"); } catch { prompt("copy this link", url); }
 };
@@ -2878,6 +2881,18 @@ function playLinked(again = false) {
 }
 function openFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
+  // a palette for the music, as an arrangement's sound: a name, or a map
+  // (register-palette's) to register
+  const pal = h.get("pal");
+  if (pal) {
+    let name = pal;
+    if (!JSON.parse(U().names("palette")).includes(pal)) {
+      const r = JSON.parse(U().readSound(pal));
+      const err = r.error || (r.k !== "palette" ? "pal: not a palette's map" : U().register("palette", JSON.stringify(r.s)));
+      if (err) { say(`pal: ${err}`, true); name = ""; } else { name = r.name; registered.palette.add(name); }
+    }
+    if (name) { inBed.palette = name; renderCrumb(); applyBed(); }
+  }
   // an arrangement link: a built-in by name, or a map to register and play
   const arr = h.get("arr");
   if (arr && arrKnown(arr)) { playArrangement(arr); showArrangement(); }
@@ -2952,7 +2967,7 @@ window.undertoneStudioReady = () => {
     const h = new URLSearchParams(location.hash.slice(1));
     $("mood").value = [...$("mood").options].some(o => o.value && o.value === h.get("mood")) ? h.get("mood") : "dungeon";
     moodPicked(); applyBed();
-    if ([...h.keys()].some(k => k !== "mood" && k !== "arr")) document.body.classList.remove("nobench");
+    if ([...h.keys()].some(k => !["mood", "arr", "pal"].includes(k))) document.body.classList.remove("nobench");
     openFromHash();
   }
 };

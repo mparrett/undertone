@@ -14,6 +14,7 @@ import (
 //	 :drone {:steps [{:row 0 :pitch {:root -12} :gate 7 :gain 0.7}
 //	                 {:row 8 :pitch {:root -12} :gate 7 :gain 0.6}]}
 //	 :pad   {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :pad-density}]}
+//	 :air   {:steps [{:row 4 :pitch {:degree [0 2 4] :octave 1} :gate 2 :gain 0.6}]}
 //	 :pulse {:steps [{:row 0 :pitch {:chord -24} :gate 1}
 //	                 {:row 13 :pitch {:chord -12} :gate 1 :gain 0.5
 //	                  :chance :accent-chance :when {:pulse-gain 0.7}}]}}
@@ -161,21 +162,32 @@ func arrangementPitch(v any) (engine.PitchSpec, error) {
 		return p, fmt.Errorf(":pitch wants a map, {:chord 0}, got %s", show(v))
 	}
 	from := ""
-	for _, k := range []string{"chord", "root", "note", "strike"} {
+	for _, k := range []string{"chord", "root", "note", "degree", "strike"} {
 		if m[k] != nil {
 			if from != "" {
-				return p, fmt.Errorf(":pitch wants one of :chord :root :note :strike, got both :%s and :%s", from, k)
+				return p, fmt.Errorf(":pitch wants one of :chord :root :note :degree :strike, got both :%s and :%s", from, k)
 			}
 			from = k
 		}
 	}
 	if from == "" {
-		return p, fmt.Errorf(":pitch wants one of :chord :root :note :strike, got %s", show(v))
+		return p, fmt.Errorf(":pitch wants one of :chord :root :note :degree :strike, got %s", show(v))
 	}
 	p.From = from
 	x := m[from]
 	n, isInt := integer(x)
+	ds, isVec := x.([]any)
 	switch {
+	case from == "degree" && isVec:
+		for _, dv := range ds {
+			dg, ok := integer(dv)
+			if !ok {
+				return p, fmt.Errorf(":degree wants a whole number or a vector of them, got %s", show(dv))
+			}
+			p.Degrees = append(p.Degrees, dg)
+		}
+	case from == "degree" && isInt:
+		p.Degrees = []int{n}
 	case from == "chord" && !isInt:
 		kn, ok := name(x)
 		if !ok {
@@ -194,6 +206,15 @@ func arrangementPitch(v any) (engine.PitchSpec, error) {
 	for k, y := range m {
 		switch k {
 		case from:
+		case "octave":
+			if from != "degree" {
+				return p, fmt.Errorf(":octave goes with :degree only; write semitones in :chord or :root")
+			}
+			o, ok := integer(y)
+			if !ok {
+				return p, fmt.Errorf(":octave wants a whole number, got %s", show(y))
+			}
+			p.Semis = 12 * o
 		case "plus":
 			if from != "chord" {
 				return p, fmt.Errorf(":plus goes with :chord only")

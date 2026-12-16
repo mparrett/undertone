@@ -151,7 +151,14 @@ const (
 	// kept between the scale's fourth tone and the fourth tone two octaves
 	// up. Voicing turns it into notes.
 	pitchWalk
+	// pitchDegree is a degree of the scale counted from the chord's root, as
+	// the lead's line is, plus semis: one of degs, drawn when there are
+	// several. Only arrangements write it (ArrangementSpec).
+	pitchDegree
 )
+
+// maxDegrees bounds a pitchDegree's choices, so a step holds them in place.
+const maxDegrees = 8
 
 type pitch struct {
 	kind      pitchKind
@@ -159,6 +166,8 @@ type pitch struct {
 	semisKnob semisKnob
 	note      int
 	tones     int
+	degs      [maxDegrees]int8
+	ndeg      uint8
 }
 
 // step is one strike of a layer. A pitchWalk step covers every row itself.
@@ -299,6 +308,13 @@ func drawLayer(ly *layer, p *Params, r *rng, pat, chord int, out *[nTracks][rows
 				note = chord + st.pitch.semis + st.pitch.semisKnob.of(p)
 			case pitchRoot:
 				note = p.Root + st.pitch.semis
+			case pitchDegree:
+				// the pick is drawn after the chance, and only among several
+				d := st.pitch.degs[0]
+				if st.pitch.ndeg > 1 {
+					d = st.pitch.degs[r.n(int(st.pitch.ndeg))]
+				}
+				note = chord + scaleTone(p.Scale, int(d)) + st.pitch.semis
 			}
 			out[ly.track][st.row] = trackRow{note, g * st.gain, st.gate, patch}
 		}

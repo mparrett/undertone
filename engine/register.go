@@ -513,13 +513,13 @@ func (s PaletteSpec) EDN() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "{:name :%s", s.Name)
 	if s.Base != "" {
-		fmt.Fprintf(&b, " :base :%s", s.Base)
+		fmt.Fprintf(&b, " :base :palette/%s", s.Base)
 	}
 	for i, ps := range s.tracks() {
 		if s.Base != "" && ps.zero() {
 			continue // the base's
 		}
-		fmt.Fprintf(&b, "\n :%s %s", trackNames[i], ps.edn(len(trackNames[i])+3))
+		fmt.Fprintf(&b, "\n :sound/%s %s", trackNames[i], ps.edn(len(trackNames[i])+9))
 	}
 	if s.Base != "" && s.noKit() {
 		b.WriteString("}")
@@ -549,7 +549,7 @@ func (ps PatchSpec) EDN() string {
 // EDN writes the spec as an lg map, the form undertone/register-lead takes.
 func (s LeadSpec) EDN() string {
 	if s.Patch != "" {
-		return fmt.Sprintf("{:name :%s :gate %d :patch :%s}", s.Name, s.Gate, s.Patch)
+		return fmt.Sprintf("{:name :%s :gate %d :patch :patch/%s}", s.Name, s.Gate, s.Patch)
 	}
 	return fmt.Sprintf("{:name :%s :gate %d\n :patch %s}", s.Name, s.Gate, unitsEDN(s.Units, "         "))
 }
@@ -560,7 +560,7 @@ func (ps PatchSpec) edn(col int) string {
 	if np, ok := lookupPatch(ps.Name); ok {
 		p, err := buildPatch(ps.Units, musicBounds)
 		if len(ps.Units) == 0 || err == nil && reflect.DeepEqual(p, np) {
-			return ":" + ps.Name
+			return ":patch/" + ps.Name
 		}
 	}
 	if ps.Name == "" {

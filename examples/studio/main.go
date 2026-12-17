@@ -287,7 +287,7 @@ func main() {
 			case m["gate"] != nil:
 				l, e := score.Lead(m)
 				k, s, name, err = "lead", l, l.Name, e
-			case m["kit"] != nil || m["drone"] != nil || m["base"] != nil:
+			case m["kit"] != nil || m["sound/drone"] != nil || m["drone"] != nil || m["base"] != nil:
 				// :base marks a palette that changes only some slots of another
 				p, e := score.Palette(m)
 				if m["kit"] == nil && m["base"] == nil {

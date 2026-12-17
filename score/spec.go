@@ -27,7 +27,8 @@ func Shot(v any) (engine.ShotSpec, error) {
 
 // Lead reads a lead's spec, in the shape LeadSpec.EDN writes;
 // engine.RegisterLead judges it. Its :patch is a units vector, or a patch's
-// name (:tess-felt), built-in or registered with undertone/register-patch.
+// name (:patch/tess-felt), built-in or registered with
+// undertone/register-patch.
 func Lead(v any) (engine.LeadSpec, error) {
 	var s engine.LeadSpec
 	m, ok := asMap(v)
@@ -40,8 +41,11 @@ func Lead(v any) (engine.LeadSpec, error) {
 	if s.Gate, ok = integer(m["gate"]); !ok {
 		return s, fmt.Errorf("want :gate as an integer, in rows")
 	}
-	if n, ok := name(m["patch"]); ok {
-		s.Patch = n
+	if _, ok := name(m["patch"]); ok {
+		var err error
+		if s.Patch, err = ref(m["patch"], "patch"); err != nil {
+			return s, fmt.Errorf(":patch: %w", err)
+		}
 		return s, nil
 	}
 	var err error
@@ -66,26 +70,52 @@ func Patch(v any) (engine.PatchSpec, error) {
 }
 
 // Palette reads a palette's spec, in the shape PaletteSpec.EDN writes;
-// engine.RegisterPalette judges it. An absent :kit is left zero, the default
-// kit. The lead track takes no patch here: its sound is a lead.
+// engine.RegisterPalette judges it. Each slot's sound is keyed by the slot,
+// :sound/drone, and holds a patch: :patch/organ, units, or {:name :x :patch
+// [units]}. An absent :kit is left zero, the default kit. The lead track
+// takes no patch here: its sound is a lead.
+//
+//	{:name :musicbox-pal :base :palette/dungeon :sound/air :patch/kalimba}
 func Palette(v any) (engine.PaletteSpec, error) {
 	var s engine.PaletteSpec
-	m, ok := asMap(v)
+	in, ok := asMap(v)
 	if !ok {
 		return s, fmt.Errorf("want a map, got %s", show(v))
+	}
+	// the slots' keys are names, :sound/drone; the rest are the map's own
+	m := make(map[string]any, len(in))
+	for k, x := range in {
+		switch k {
+		case "name", "base", "kit":
+			m[k] = x
+			continue
+		}
+		sl, err := refKey(k, "sound")
+		if err != nil {
+			return s, fmt.Errorf("unknown key :%s (want :name :base :kit :sound/drone :sound/fifth :sound/pad :sound/air :sound/pulse :sound/bass)", k)
+		}
+		switch sl {
+		case "drone", "fifth", "pad", "air", "pulse", "bass":
+		case "bell", "lead":
+			// Refused, not ignored: a palette that brought its own bell would
+			// otherwise register and play the bell lead instead, with no error.
+			return s, fmt.Errorf("a palette has no :sound/lead: the lead track plays a lead, so register your sound with undertone/register-lead")
+		default:
+			return s, fmt.Errorf("unknown key :%s (want :name :base :kit :sound/drone :sound/fifth :sound/pad :sound/air :sound/pulse :sound/bass)", k)
+		}
+		if _, dup := m[sl]; dup {
+			return s, fmt.Errorf(":sound/%s is written twice", sl)
+		}
+		m[sl] = x
 	}
 	if s.Name, ok = name(m["name"]); !ok {
 		return s, fmt.Errorf("want :name as a keyword or string")
 	}
 	if m["base"] != nil {
-		if s.Base, ok = name(m["base"]); !ok {
-			return s, fmt.Errorf("want :base as a palette's name, :aurora")
+		var err error
+		if s.Base, err = ref(m["base"], "palette"); err != nil {
+			return s, fmt.Errorf(":base wants a palette, :palette/aurora: %w", err)
 		}
-	}
-	// Refused, not ignored: a palette that brought its own bell would
-	// otherwise register and play the bell lead instead, with no error.
-	if m["bell"] != nil {
-		return s, fmt.Errorf("a palette has no :bell: the lead track plays a lead, so register your sound with undertone/register-lead")
 	}
 	for _, t := range []struct {
 		key string
@@ -99,7 +129,7 @@ func Palette(v any) (engine.PaletteSpec, error) {
 		}
 		ps, err := patch(m[t.key])
 		if err != nil {
-			return s, fmt.Errorf(":%s: %w", t.key, err)
+			return s, fmt.Errorf(":sound/%s: %w", t.key, err)
 		}
 		*t.ps = ps
 	}
@@ -117,7 +147,7 @@ func Palette(v any) (engine.PaletteSpec, error) {
 		}
 		lm, ok := asMap(lv)
 		if !ok {
-			return s, fmt.Errorf(":kit lane %d: want :default or {:note n :patch p}", i)
+			return s, fmt.Errorf(":kit lane %d: want :default or {:note n :patch :patch/slam}", i)
 		}
 		if s.Kit[i].Note, ok = integer(lm["note"]); !ok {
 			return s, fmt.Errorf(":kit lane %d: want :note as an integer", i)
@@ -131,11 +161,13 @@ func Palette(v any) (engine.PaletteSpec, error) {
 	return s, nil
 }
 
-// patch reads a palette's patch: a built-in by its name (:pad), a vector of
-// units, or a map {:name :x :patch [units]} naming them.
+// patch reads a palette's patch: a built-in or registered one by its name
+// (:patch/pad), a vector of units, or a map {:name :x :patch [units]}
+// naming them.
 func patch(v any) (engine.PatchSpec, error) {
-	if n, ok := name(v); ok {
-		return engine.PatchSpec{Name: n}, nil
+	if _, ok := name(v); ok {
+		n, err := ref(v, "patch")
+		return engine.PatchSpec{Name: n}, err
 	}
 	if m, ok := asMap(v); ok {
 		n, ok := name(m["name"])

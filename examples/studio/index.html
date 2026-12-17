@@ -593,8 +593,9 @@
         its own. The music plays them all at once, so you edit one slot at a time.
         <b>bass</b> is what a theme's bass lane plays (left alone, the string bass); the pads play it as a bass note under the bed.
         The slots are fixed and named, never numbered: a palette fills them but can't add one, and is written by slot name
-        (<code>{:base :dungeon :air :kalimba}</code>). An arrangement says which kind of name it means:
-        <code>:slot/air</code> is the slot a layer plays in, <code>:sound :sound/drone</code> borrows the drone slot's sound.</li>
+        (<code>{:base :palette/dungeon :sound/air :patch/kalimba}</code>). Every name says which kind it is:
+        <code>:sound/air</code> is the air slot's sound, <code>:patch/kalimba</code> a patch, <code>:palette/dungeon</code> a palette;
+        in an arrangement, <code>:slot/air</code> is the slot a layer plays in and <code>:sound :sound/drone</code> borrows the drone slot's sound.</li>
       <li><b>patch</b> on its own: a sound with a name, that slots and leads hold by name. Open one from PATCHES in the
         <b>library</b> to edit it; it plays as a lead of one gate row. Your copy goes under a new name, and
         every slot and lead that names it follows your edits.</li>

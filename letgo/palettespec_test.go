@@ -31,7 +31,7 @@ func TestRegisterPaletteFromLg(t *testing.T) {
 			want.Kit[0].Name = ""
 		}
 		edn := want.EDN()
-		if !strings.Contains(edn, ":drone [[:env") || !strings.Contains(edn, ":name :my-pad") {
+		if !strings.Contains(edn, ":sound/drone [[:env") || !strings.Contains(edn, ":name :my-pad") {
 			t.Fatalf("%s: the drone and pad are not written as units\n%s", name, edn)
 		}
 		if _, err := c.Run("(undertone/register-palette " + edn + ")"); err != nil {

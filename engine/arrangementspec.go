@@ -146,6 +146,10 @@ func (s ArrangementSpec) build() (*arrangement, error) {
 	if s.Name == "" {
 		return nil, fmt.Errorf("an arrangement needs a name")
 	}
+	// a settings map names it :arrangement/<name>, which holds one slash
+	if !validName(s.Name) {
+		return nil, fmt.Errorf("arrangement name %q: use letters, digits, - and _", s.Name)
+	}
 	if s.Name == "none" {
 		return nil, fmt.Errorf(`"none" is the arrangement setting's name for the built-in six; register yours under a name of its own`)
 	}
@@ -199,6 +203,10 @@ func (s ArrangementSpec) knobs() (knobSet, error) {
 		ks := s.Knobs[n]
 		if n == "" {
 			return k, fmt.Errorf("a knob needs a name")
+		}
+		if !validName(n) {
+			// a layer names it :knob/<name>, which holds one slash
+			return k, fmt.Errorf("knob name %q: use letters, digits, - and _", n)
 		}
 		if _, ok := knobNames[n]; ok {
 			return k, fmt.Errorf("knob %q is the engine's; name yours something else", n)

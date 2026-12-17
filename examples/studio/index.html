@@ -978,7 +978,7 @@ function bedToggle() {
   const k = bedSlot(), on = onBed(), what = kind === "patch" ? "patch, as the lead," : kind;
   // the mood's own: the music already plays it, so there is nothing to put in
   const m = lastBed && JSON.parse(U().get("mood", lastBed.mood) || "null");
-  const own = k === "palette" ? m?.Palette : lastBed?.v.lead;
+  const own = k === "palette" ? m?.Palette : bareName(lastBed?.v.lead);
   if (kind !== "patch" && spec.Name === own) {
     // the mood's own: playing already, unless something else was put in its place
     if (!inBed[k] || inBed[k] === own) return [];
@@ -1843,11 +1843,14 @@ function applyBed() {
 // What the bed plays: the mood's palette and the lead its seed picks, unless
 // one was put in the bed in its place. Each is a chip that opens it, so the
 // sound you hear is one click from the editor.
+// A derived settings map names things by namespace (:lead/reed); the page's
+// chips and lists hold bare names.
+function bareName(n) { return String(n || "").replace(/^[a-z-]+\//, ""); }
 function renderNowPlaying(v, over) {
   // the mood and seed the bed was derived from: the controls may move on to one the bed refuses
   lastBed = { v, over, mood: moodNow(), seed: seedText };
   renderCrumb();  // the tree, and the header's toggle, which depends on what the mood plays
-  const m = JSON.parse(U().get("mood", moodNow()) || "null"), moodPal = m?.Palette || "", moodLead = String(v.lead || "").replace(/^lead\//, "");
+  const m = JSON.parse(U().get("mood", moodNow()) || "null"), moodPal = m?.Palette || "", moodLead = bareName(v.lead);
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
   bedNow.patch = bedNow.lead === AUD ? audFor : "";
   for (const row of $("names").children) for (const c of row.querySelectorAll(".chip")) c.classList.toggle("bed", bedNow[row.dataset.k] === c.textContent);
@@ -1862,7 +1865,7 @@ let lastBed = null;
 function drawTree() {
   if (!lastBed) return;
   const { v, over, mood, seed } = lastBed, m = JSON.parse(U().get("mood", mood) || "null");
-  const moodPal = m?.Palette || "", moodLead = v.lead || "", leads = [...new Set(m?.Leads || [])];  // a lead listed twice is weighted, not two leads
+  const moodPal = m?.Palette || "", moodLead = bareName(v.lead), leads = [...new Set(m?.Leads || [])];  // a lead listed twice is weighted, not two leads
   const playLead = over.lead || moodLead, pal = over.palette || moodPal;
   const back = (k, own) => { const b = el("button", null, `back to ${own || "none"}`); b.onclick = () => { inBed[k] = ""; auditionIn = soloIn = null; renderCrumb(); applyBed(); }; return b; };
   const leadChip = (n) => {
@@ -2437,7 +2440,7 @@ let seedText = $("seed").value;
 // quick start: the dungeon mood, as a pick would set it, and the lead its seed picks, opened
 $("quickstart").onclick = () => {
   $("mood").value = "dungeon"; $("mood").onchange();
-  const lead = lastBed?.v.lead;
+  const lead = bareName(lastBed?.v.lead);
   if (lead && lead !== "none") pick("lead", lead, false);
 };
 $("mood").onchange = () => { moodPicked(); applyBed(); bedMark("mood", $("mood").value); lastDrone = -1; };

@@ -519,12 +519,30 @@ func registerMoodLayers(s ArrangementSpec) (string, error) {
 	defer arrMu.Unlock()
 	next := map[string]regArrangement{}
 	if cur := arrReg.Load(); cur != nil {
+		// another derive may have registered them since the look above: the
+		// table it stored may be playing, so it stays
+		if _, ok := (*cur)[name]; ok {
+			return name, nil
+		}
 		maps.Copy(next, *cur)
+	}
+	// An editor derives on every edit, and each edit is new content: keep
+	// the newest maxMoodLayers. A synth still playing one evicted plays the
+	// built-ins until its next derive registers it again.
+	moodLayersOrder = append(moodLayersOrder, name)
+	for len(moodLayersOrder) > maxMoodLayers {
+		delete(next, moodLayersOrder[0])
+		moodLayersOrder = moodLayersOrder[1:]
 	}
 	next[name] = regArrangement{a, s.clone()}
 	arrReg.Store(&next)
 	return name, nil
 }
+
+const maxMoodLayers = 64
+
+// moodLayersOrder is the mood/ names registered, oldest first; arrMu guards it.
+var moodLayersOrder []string
 
 func registeredArrangement(name string) (regArrangement, bool) {
 	cur := arrReg.Load()

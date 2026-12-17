@@ -418,3 +418,48 @@ func TestMoodLayers(t *testing.T) {
 		t.Errorf("a mood whose layers replace nothing: %v", err)
 	}
 }
+
+// Derives racing on the same layers store one table; an editor's stream of
+// new layers keeps only the newest maxMoodLayers registered.
+func TestMoodLayersRegistry(t *testing.T) {
+	layers := func(row int) ArrangementSpec {
+		return ArrangementSpec{Air: &LayerSpec{Steps: []StepSpec{{Row: row % rows, Gate: 1, Gain: 1 + float64(row)/100, Pitch: PitchSpec{From: "root"}}}}}
+	}
+	var wg sync.WaitGroup
+	tables := make([]*arrangement, 16)
+	for i := range tables {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			n, err := registerMoodLayers(layers(1))
+			if err != nil {
+				t.Error(err)
+			}
+			tables[i] = arrangementFor(n)
+		}()
+	}
+	wg.Wait()
+	for _, a := range tables {
+		if a != tables[0] {
+			t.Fatal("racing derives stored different tables for the same layers")
+		}
+	}
+	first, _ := registerMoodLayers(layers(2))
+	for i := range maxMoodLayers {
+		if _, err := registerMoodLayers(layers(3 + i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, ok := registeredArrangement(first); ok {
+		t.Error("the oldest mood layers stay registered past the cap")
+	}
+	n := 0
+	for k := range *arrReg.Load() {
+		if strings.HasPrefix(k, moodLayersPrefix) {
+			n++
+		}
+	}
+	if n > maxMoodLayers {
+		t.Errorf("%d mood layers registered, want %d at most", n, maxMoodLayers)
+	}
+}

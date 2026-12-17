@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -102,6 +103,30 @@ func TestLoadThemeErrors(t *testing.T) {
 	}
 	if _, err := loadTheme(writeTheme(t, `{"grids": [{"lead": "1030"}], "then": "silence"}`)); err == nil || !strings.Contains(err.Error(), "theme_json_to_edn") {
 		t.Errorf("the old JSON form said %v; want it to name the converter", err)
+	}
+}
+
+// The converter the old JSON form points to writes a theme that loads,
+// layer names and all.
+func TestThemeJSONToEDN(t *testing.T) {
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3")
+	}
+	in := filepath.Join(t.TempDir(), "title.json")
+	if err := os.WriteFile(in, []byte(`{"grids": [{"lead": "1030", "generated": ["drums"], "arc": ["lead"], "varies": ["lead"]}], "then": "loop"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(py, "../../examples/theme_json_to_edn.py", in).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, err := loadTheme(writeTheme(t, string(out)))
+	if err != nil {
+		t.Fatalf("the converted theme did not load: %v\n%s", err, out)
+	}
+	if g := th.Grids[0]; g.Generated == 0 || g.Arc == 0 || g.Varies == 0 || th.Then != engine.ThenLoop {
+		t.Errorf("read as %+v\n%s", th, out)
 	}
 }
 

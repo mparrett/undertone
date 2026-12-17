@@ -162,6 +162,9 @@ func arrangementLayer(v any) (engine.LayerSpec, error) {
 			if k == "patch" && !bareNames {
 				return ls, fmt.Errorf(":patch is now :sound, :sound/drone")
 			}
+			if m["sound"] != nil && m["patch"] != nil {
+				return ls, fmt.Errorf(":sound is written twice (:patch is its old name)")
+			}
 			var err error
 			if ls.Patch, err = ref(x, "sound"); err != nil {
 				return ls, fmt.Errorf(":%s: %w", k, err)

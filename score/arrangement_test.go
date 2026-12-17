@@ -275,6 +275,7 @@ func TestArrangementNamespaced(t *testing.T) {
 		{`{:name :x :drone {:steps []} :slot/drone {:steps []}}`, ":slot/drone is written twice"},
 		{`{:name :x :knobs {:swell {} :knob/swell {}}}`, ":knob/swell is written twice"},
 		{`{:name :x :knobs {:slot/swell {}}}`, "want :knob/…, got :slot/swell, a slot"},
+		{`{:name :x :slot/air {:sound :sound/drone :patch :air :steps []}}`, ":sound is written twice"},
 	} {
 		if _, err := read(c.src); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error with %q", c.src, err, c.want)

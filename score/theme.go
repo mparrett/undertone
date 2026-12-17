@@ -10,7 +10,7 @@ import (
 
 // Theme reads an authored theme:
 //
-//	{:grids [grid ...] :then :generate|:silence|:loop :bass :reed}
+//	{:grids [grid ...] :then :generate|:silence|:loop :bass :lead/reed}
 //
 // :then is what follows the last grid, :generate when left out, and :bass
 // names the lead instrument the bass lane plays for as long as the theme
@@ -54,7 +54,10 @@ func ThemeValue(t *engine.Theme) any {
 // Grid reads one grid of a theme:
 //
 //	{:lead [degrees] :bass [degrees] :pulse [bools] :drums ["X.x." ...]
-//	 :bed true :octave 1 :generated [:pulse] :arc [:lead] :varies [:lead]}
+//	 :bed true :octave 1 :generated [:slot/pulse] :arc [:slot/lead] :varies [:slot/lead]}
+//
+// Its keys are its own lanes and fields, so they stay bare; the layers it
+// names in a set are slots, :slot/pulse.
 //
 // A lane shorter than the grid rests for the rest of it. :octave moves the
 // lead an octave down (-1) or up (1). :generated, :arc and :varies are
@@ -112,13 +115,16 @@ var themeFields = []field[engine.Theme]{
 		func(t *engine.Theme) any { return Keyword(thenNames[t.Then]) }},
 	{"bass",
 		func(t *engine.Theme, v any) error {
-			s, ok := name(v)
-			if !ok {
+			if _, ok := name(v); !ok {
 				// a patch map here is a palette's :bass, which register-palette takes
-				return fmt.Errorf(":bass names a lead instrument, as :reed, got %s", show(v))
+				return fmt.Errorf(":bass names a lead instrument, as :lead/reed, got %s", show(v))
+			}
+			s, err := ref(v, "lead")
+			if err != nil {
+				return fmt.Errorf(":bass: %w", err)
 			}
 			if !slices.Contains(engine.LeadNames(), s) {
-				return fmt.Errorf(":bass %q is not a lead instrument (%v)", s, engine.LeadNames())
+				return fmt.Errorf(":bass :lead/%s is not a lead instrument (%v)", s, engine.LeadNames())
 			}
 			t.Bass = s
 			return nil
@@ -127,7 +133,7 @@ var themeFields = []field[engine.Theme]{
 			if t.Bass == "" {
 				return nil
 			}
-			return Keyword(t.Bass)
+			return Keyword("lead/" + t.Bass)
 		}},
 }
 
@@ -291,9 +297,9 @@ func layerSet(key string, set func(*engine.Grid) *engine.Layers, written func(*e
 		}}
 }
 
-// Layers reads key's value, a vector of layer names, as the set of them. A
-// name that is no layer's is an error and not passed over: a typo would
-// leave playing the layer the caller meant.
+// Layers reads key's value, a vector of slot names (:slot/drone), as the set
+// of their layers. A name that is no layer's is an error and not passed over:
+// a typo would leave playing the layer the caller meant.
 func Layers(key string, v any) (engine.Layers, error) {
 	vec, ok := v.([]any)
 	if !ok {
@@ -301,11 +307,17 @@ func Layers(key string, v any) (engine.Layers, error) {
 	}
 	var set engine.Layers
 	for _, e := range vec {
-		s, _ := name(e)
+		s, err := ref(e, "slot")
+		if err != nil {
+			return 0, fmt.Errorf(":%s: %w", key, err)
+		}
 		l, err := engine.LayersNamed(s)
 		if err != nil || s == "" {
 			// from LayerNames, so a layer added to the engine shows up here
 			names := engine.LayerNames()
+			for i := range names {
+				names[i] = ":slot/" + names[i]
+			}
 			return 0, fmt.Errorf(":%s: unknown layer %s (%s)", key, show(e), strings.Join(names[:], " "))
 		}
 		set |= l
@@ -318,7 +330,7 @@ func LayersValue(set engine.Layers) any {
 	out := []any{}
 	for _, n := range engine.LayerNames() {
 		if l, _ := engine.LayersNamed(n); l&set != 0 {
-			out = append(out, Keyword(n))
+			out = append(out, Keyword("slot/"+n))
 		}
 	}
 	return out

@@ -923,12 +923,12 @@ def grid_sets(browser, url):
         g = p.js("liveGrid()")
         check("and so does the grid the engine is sent", [g["octave"], g["generated"], g["arc"], g["varies"], g["bed"]] == [1, ["drums"], ["lead", "bass", "pulse", "drums"], ["lead"], True], g)
         edn = p.js("patternEDN()")
-        check("the EDN spells them", all(x in edn for x in (":octave 1", ":generated [:drums]", ":arc [:lead :bass :pulse :drums]", ":varies [:lead]")), edn)
+        check("the EDN spells them", all(x in edn for x in (":octave 1", ":generated [:slot/drums]", ":arc [:slot/lead :slot/bass :slot/pulse :slot/drums]", ":varies [:slot/lead]")), edn)
         back = p.js("(() => { const g = gridOf(patternEDN()); return [g.octave, g.generated, g.arc, g.varies, g.bed]; })()")
         check("and reads them back", back == [1, ["drums"], ["lead", "bass", "pulse", "drums"], ["lead"], True], back)
         spelled = p.js("(() => { const g = gridOf('{:lead [1] :generated [:drums :air :pad :fifth :drone]}'); return [g.bed, g.generated]; })()")
         check("the bed's four layers spelled out are the bed", spelled == [True, ["drums"]], spelled)
-        for bad in ("{:lead [1] :arc [:pad]}", "{:lead [1] :generated [:drumz]}", "{:lead [1] :varies :lead}", "{:lead [1] :octave 2}"):
+        for bad in ("{:lead [1] :arc [:pad]}", "{:lead [1] :generated [:drumz]}", "{:lead [1] :varies [:patch/lead]}", "{:lead [1] :varies :lead}", "{:lead [1] :octave 2}"):
             threw = p.js(f"(() => {{ try {{ gridOf({json.dumps(bad)}); return false; }} catch (e) {{ return true; }} }})()")
             check(f"{bad} is refused", threw)
         p.pg.click("#octup")

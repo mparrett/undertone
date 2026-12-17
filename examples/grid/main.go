@@ -50,6 +50,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 	"sync/atomic"
 	"syscall/js"
 	"time"
@@ -132,7 +133,26 @@ func gridOf(v js.Value) (engine.Grid, bool) {
 
 // gridJS is a grid as the page reads one: gridOf's shape, a lane left out
 // where it is empty.
-func gridJS(g engine.Grid) any { return jsbind.JS(score.GridValue(g)) }
+func gridJS(g engine.Grid) any { return jsbind.JS(bareSets(score.GridValue(g))) }
+
+// bareSets drops :slot/ from the layers a grid's sets name, since the page
+// keeps bare layer names (and gridOf reads them back, as score.Grid does).
+func bareSets(v any) any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return v
+	}
+	for _, k := range []string{"generated", "arc", "varies"} {
+		if vec, ok := m[k].([]any); ok {
+			for i, x := range vec {
+				if kw, ok := x.(score.Keyword); ok {
+					vec[i] = score.Keyword(strings.TrimPrefix(string(kw), "slot/"))
+				}
+			}
+		}
+	}
+	return m
+}
 
 // auditioner plays a cell on a synth and an output of its own, so a note can
 // be heard in its lane's voice while the pattern is stopped, or over it. The

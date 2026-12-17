@@ -21,7 +21,7 @@ func Mood(v any) (engine.MoodSpec, error) {
 		return s, err
 	}
 	known := map[string]bool{"palette": true, "leads": true, "grooves": true, "scales": true, "room": true,
-		"phrasing": true, "memory": true}
+		"phrasing": true, "memory": true, "layers": true}
 	for _, f := range []struct {
 		k   string
 		dst *int
@@ -102,6 +102,13 @@ func Mood(v any) (engine.MoodSpec, error) {
 	}
 	if s.Memory, err = Memory(m["memory"]); err != nil {
 		return s, err
+	}
+	if m["layers"] != nil {
+		l, err := MoodLayers(m["layers"])
+		if err != nil {
+			return s, fmt.Errorf(":layers: %w", err)
+		}
+		s.Layers = &l
 	}
 	if m["palette"] != nil {
 		if s.Palette, ok = name(m["palette"]); !ok {

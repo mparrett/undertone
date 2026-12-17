@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -350,5 +351,70 @@ func TestArrangementKnobRefused(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v: got %v, want %q", c.knobs, err, c.want)
 		}
+	}
+}
+
+// A mood's layers play from the mood alone, as the same spec does picked
+// beside it; a derive every turn keeps the one table; a host's pick plays
+// over them; a mood without layers has none.
+func TestMoodLayers(t *testing.T) {
+	layers := ArrangementSpec{
+		Knobs: map[string]KnobSpec{"box": {Base: 0.5, Tension: 0.4, Hi: 1}},
+		Air: &LayerSpec{Level: "box", Every: 1, Steps: []StepSpec{
+			{Row: 0, Gate: 2, Gain: 1, Pitch: PitchSpec{From: "degree", Semis: 12, Degrees: []int{0}}},
+			{Row: 4, Gate: 2, Gain: 0.9, Pitch: PitchSpec{From: "degree", Semis: 12, Degrees: []int{4}}}}}}
+	mood, _ := MoodByName("dungeon")
+	mood.Layers = &layers
+	p, err := mood.Derive(3, 2, 0.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(p.MoodArrangement, moodLayersPrefix) || p.Arrangement != "" {
+		t.Fatalf("the derive hands on %q (host %q)", p.MoodArrangement, p.Arrangement)
+	}
+	first := arrangementFor(p.MoodArrangement)
+	again, _ := mood.Derive(3, 2, 0.9)
+	if again.MoodArrangement != p.MoodArrangement || arrangementFor(again.MoodArrangement) != first {
+		t.Error("a second derive registered the layers again: the synth would play a new table, its memory lost")
+	}
+	if slices.Contains(ArrangementNames(), p.MoodArrangement) {
+		t.Error("a mood's layers are listed among the arrangements to pick")
+	}
+	beside := layers
+	beside.Name = "test-mood-layers-beside"
+	if err := RegisterArrangement(beside); err != nil {
+		t.Fatal(err)
+	}
+	play := func(p Params) []byte {
+		sy := NewSynth(p)
+		return render(sy, sy.samplesPerRow*rows*4)
+	}
+	plain, _ := DeriveMood("dungeon", 3, 2, 0.5)
+	picked := plain
+	picked.Arrangement = beside.Name
+	fromMood := play(p)
+	if !bytes.Equal(fromMood, play(picked)) {
+		t.Error("the mood's layers play differently from the same spec picked beside the mood")
+	}
+	if bytes.Equal(fromMood, play(plain)) {
+		t.Fatal("the mood's layers play the built-ins: the test hears nothing")
+	}
+	over := p
+	over.Arrangement = "flooded-ruins"
+	withHost := plain
+	withHost.Arrangement = "flooded-ruins"
+	if !bytes.Equal(play(over), play(withHost)) {
+		t.Error("a host's arrangement does not play over the mood's layers")
+	}
+	if plain.MoodArrangement != "" {
+		t.Errorf("a mood without layers hands on %q", plain.MoodArrangement)
+	}
+	if err := RegisterArrangement(ArrangementSpec{Name: moodLayersPrefix + "x", Air: layers.Air}); err == nil {
+		t.Error("a host registered a name kept for moods' layers")
+	}
+	bad := mood
+	bad.Layers = &ArrangementSpec{}
+	if _, err := bad.Derive(3, 2, 0); err == nil || !strings.Contains(err.Error(), ":layers") {
+		t.Errorf("a mood whose layers replace nothing: %v", err)
 	}
 }

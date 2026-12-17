@@ -3,6 +3,7 @@ package engine
 import (
 	"maps"
 	"slices"
+	"strings"
 )
 
 // The generator's layers as data (docs/layers.md, slice 2): each layer is a
@@ -425,6 +426,15 @@ func withSlots(over map[int]layer) *arrangement {
 	return &a
 }
 
+// arrangement is the name of the table p plays: the host's pick, or else the
+// mood's own.
+func (p *Params) arrangement() string {
+	if p.Arrangement != "" {
+		return p.Arrangement
+	}
+	return p.MoodArrangement
+}
+
 // arrangementFor is the table name plays, built-in or registered; an
 // unknown name plays the built-ins (Settings refuses one, so only a raw
 // Params can carry it). It runs on the audio thread: no lock, no allocation.
@@ -470,7 +480,12 @@ func ArrangementLayers(name string) (names []string, ok bool) {
 func ArrangementNames() []string {
 	names := slices.Collect(maps.Keys(builtinArrangements))
 	if cur := arrReg.Load(); cur != nil {
-		names = append(names, slices.Collect(maps.Keys(*cur))...)
+		for n := range *cur {
+			// a mood's layers are the mood's to play, not a pick of their own
+			if !strings.HasPrefix(n, moodLayersPrefix) {
+				names = append(names, n)
+			}
+		}
 	}
 	slices.Sort(names)
 	return names

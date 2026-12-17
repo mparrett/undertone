@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"hash/fnv"
 	"maps"
 	"slices"
 	"strconv"
@@ -150,6 +151,9 @@ func (s ArrangementSpec) build() (*arrangement, error) {
 	}
 	if _, ok := builtinArrangements[s.Name]; ok {
 		return nil, fmt.Errorf("%q is a built-in arrangement; register yours under a name of its own", s.Name)
+	}
+	if strings.HasPrefix(s.Name, moodLayersPrefix) {
+		return nil, fmt.Errorf("names starting %q are kept for moods' own layers", moodLayersPrefix)
 	}
 	a := builtinArrangement
 	k, err := s.knobs()
@@ -488,6 +492,40 @@ func RegisterArrangement(s ArrangementSpec) error {
 	return nil
 }
 
+// moodLayersPrefix begins the names moods' layers are registered under.
+const moodLayersPrefix = "mood/"
+
+// registerMoodLayers registers a mood's layers under a name of their own
+// content, so a derive repeated every turn finds them registered already and
+// the synth keeps playing the same table, with its motif memory, rather than
+// a copy of it.
+func registerMoodLayers(s ArrangementSpec) (string, error) {
+	s.Name = moodLayersPrefix
+	h := fnv.New64a()
+	h.Write([]byte(s.EDN()))
+	s.Name = fmt.Sprintf("%s%016x", moodLayersPrefix, h.Sum64())
+	if _, ok := registeredArrangement(s.Name); ok {
+		return s.Name, nil
+	}
+	// build refuses the prefix to everyone else
+	name := s.Name
+	s.Name = "layers"
+	a, err := s.build()
+	if err != nil {
+		return "", err
+	}
+	s.Name = name
+	arrMu.Lock()
+	defer arrMu.Unlock()
+	next := map[string]regArrangement{}
+	if cur := arrReg.Load(); cur != nil {
+		maps.Copy(next, *cur)
+	}
+	next[name] = regArrangement{a, s.clone()}
+	arrReg.Store(&next)
+	return name, nil
+}
+
 func registeredArrangement(name string) (regArrangement, bool) {
 	cur := arrReg.Load()
 	if cur == nil {
@@ -588,6 +626,22 @@ func (s ArrangementSpec) EDN() string {
 	}
 	b.WriteString("}")
 	return b.String()
+}
+
+// layersEDN writes s as a mood's :layers, the arrangement's map without its
+// name, its keys under the first as an entry's keys are.
+func (s ArrangementSpec) layersEDN(key string) string {
+	s.Name = "x"
+	lines := strings.Split(s.EDN(), "\n")[1:] // after "{:name :x"
+	pad := strings.Repeat(" ", len(key)) // each line has its own one space
+	for i := range lines {
+		if i == 0 {
+			lines[i] = key + "{" + strings.TrimPrefix(lines[i], " ")
+		} else {
+			lines[i] = pad + lines[i]
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (st StepSpec) edn() string {

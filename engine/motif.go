@@ -574,7 +574,7 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 	// table's strikes (a held pad's one, the built-in pad's two), which the
 	// new table's would not replace until a rare redraw. Without memory there
 	// is nothing to replace, and the arc goes on.
-	arr := arrangementFor(p.Arrangement)
+	arr := arrangementFor(p.arrangement())
 	first := !started || wasPhr != phr || wasMem != mem || (mem && m.arrangement != arr)
 	if first {
 		*m = motifState{started: true, restarted: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T, arrangement: arr}

@@ -37,6 +37,11 @@ type MoodSpec struct {
 	// turns them off (Params.NoPhrasing, NoMemory); nil is none.
 	Phrasing *Phrasing
 	Memory   *Memory
+	// Layers, when set, replace some of the generator's layers as an
+	// arrangement does (ArrangementSpec; its Name is not used): a derive
+	// registers them and hands them on as Params.MoodArrangement, which a
+	// host's arrangement plays over. Experimental, as arrangements are.
+	Layers *ArrangementSpec
 }
 
 func clonePhrasing(p *Phrasing) *Phrasing {
@@ -212,7 +217,15 @@ func (s MoodSpec) Derive(seed uint64, level int, tension float64) (Params, error
 		// copies, so editing the spec later can't reach a synth playing it
 		phrasing: clonePhrasing(s.Phrasing), memory: cloneMemory(s.Memory),
 	}
-	return m.derive(pal, seed, level, tension), nil
+	p := m.derive(pal, seed, level, tension)
+	if s.Layers != nil {
+		n, err := registerMoodLayers(*s.Layers)
+		if err != nil {
+			return Params{}, fmt.Errorf(":layers: %w", err)
+		}
+		p.MoodArrangement = n
+	}
+	return p, nil
 }
 
 // EDN writes the spec as an entry for the moods map, in the shape
@@ -289,6 +302,9 @@ func (s MoodSpec) EDN() string {
 		if s.TenseDrums > 0 {
 			fmt.Fprintf(&b, "\n :tense-drums %s", num(s.TenseDrums))
 		}
+	}
+	if s.Layers != nil {
+		b.WriteString("\n" + s.Layers.layersEDN(" :layers    "))
 	}
 	return b.String() + "}"
 }

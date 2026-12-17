@@ -33,9 +33,28 @@ func Arrangement(v any) (engine.ArrangementSpec, error) {
 	if s.Name, ok = name(m["name"]); !ok {
 		return s, fmt.Errorf("want :name as a keyword or string")
 	}
+	return arrangementBody(s, m, "name")
+}
+
+// MoodLayers reads a mood entry's :layers: an arrangement's map without a
+// name, since the mood's layers are the mood's.
+func MoodLayers(v any) (engine.ArrangementSpec, error) {
+	m, ok := asMap(v)
+	if !ok {
+		return engine.ArrangementSpec{}, fmt.Errorf("want a map, got %s", show(v))
+	}
+	if m["name"] != nil {
+		return engine.ArrangementSpec{}, fmt.Errorf("a mood's layers take no :name: they are the mood's")
+	}
+	return arrangementBody(engine.ArrangementSpec{}, m, "")
+}
+
+// arrangementBody reads the rest of an arrangement's map into s; named is
+// the key holding its name, "" for none.
+func arrangementBody(s engine.ArrangementSpec, m map[string]any, named string) (engine.ArrangementSpec, error) {
 	for k := range m {
 		switch k {
-		case "name", "knobs", "drone", "fifth", "pad", "air", "pulse":
+		case named, "knobs", "drone", "fifth", "pad", "air", "pulse":
 		case "lead":
 			return s, fmt.Errorf("an arrangement can't replace :lead: its line is a walk no step can stand in for yet")
 		default:

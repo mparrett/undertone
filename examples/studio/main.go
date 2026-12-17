@@ -51,6 +51,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"io"
 	"math"
 	"sync/atomic"
@@ -322,6 +323,29 @@ func main() {
 				return fail(err)
 			}
 			return marshal(map[string]string{"name": s.Name})
+		}),
+		// moodLayers is built-in mood name's entry with layers as its :layers,
+		// as EDN deriveSpec takes in place of the name; a derive checks them
+		"moodLayers": js.FuncOf(func(_ js.Value, a []js.Value) any {
+			fail := func(err error) any { return marshal(map[string]string{"error": err.Error()}) }
+			s, ok := engine.MoodByName(a[0].String())
+			if !ok {
+				return fail(fmt.Errorf("no mood %s", a[0].String()))
+			}
+			v, err := score.Read(a[1].String())
+			if err != nil {
+				return fail(err)
+			}
+			l, err := score.MoodLayers(score.Defined(v))
+			if err != nil {
+				return fail(err)
+			}
+			s.Layers = &l
+			if _, err := s.Derive(1, 0, 0); err != nil {
+				return fail(err)
+			}
+			entry := s.EDN()
+			return marshal(map[string]string{"edn": entry[strings.Index(entry, "\n")+1:]})
 		}),
 		"arrangementEDN": js.FuncOf(func(_ js.Value, a []js.Value) any {
 			if s, ok := engine.ArrangementSpecByName(a[0].String()); ok {

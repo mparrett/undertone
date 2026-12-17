@@ -371,6 +371,23 @@ the format may change.
   moved by whole octaves (`:octave -1`): the plan's chord tones, as degrees.
 - A registered name replaces its table from the next pattern drawn.
 
+A mood entry can carry the same map as `:layers`, without a name: the mood
+plays them with no arrangement picked. Also experimental.
+
+- A derive registers them under `mood/` and a name of their content, so a
+  derive repeated every turn finds them registered and the synth keeps its
+  table and motif memory. They are not listed among the arrangements to pick,
+  and a host can't register a `mood/` name.
+- derive-spec hands them on as `:mood-arrangement`, beside `:mood-phrasing`
+  and `:mood-memory`. A mood without layers sends `:none`, which clears the
+  last mood's: the second gap slice 3 named.
+- A host's `:arrangement` plays over the mood's layers, and `:none` gives
+  them back. There is no setting yet that plays the built-in six over a
+  mood's own layers.
+- Knobs are read as the pattern is drawn (slice 3, above), in a mood's
+  layers as in an arrangement's.
+- The studio opens one from a link: `#mood=dungeon&layers=<the map>`.
+
 ## Open questions
 
 Each has a leaning, from the review, to settle when its slice comes.

@@ -31,6 +31,7 @@ import (
 	"encoding/json"
 	"io"
 	"math"
+	"strings"
 	"sync/atomic"
 	"syscall/js"
 
@@ -125,7 +126,7 @@ func main() {
 			if !ok {
 				return nil
 			}
-			return jsbind.JS(score.MoodValue(s))
+			return jsbind.JS(bareRefs(score.MoodValue(s)))
 		}),
 		"apply": js.FuncOf(func(_ js.Value, a []js.Value) any {
 			s, err := mood(a[0], a[1])
@@ -209,4 +210,34 @@ func main() {
 	js.Global().Set("undertoneDesigner", js.ValueOf(api))
 	js.Global().Call("undertoneDesignerReady")
 	select {}
+}
+
+// bareRefs drops the namespace from the names an entry refers to (:palette
+// :palette/dungeon is "dungeon"), since the page matches them against
+// palettes(), leads() and grooves(), which list bare names; apply reads
+// bare names back as score.Mood does.
+func bareRefs(v any) any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return v
+	}
+	bare := func(x any) any {
+		if k, ok := x.(score.Keyword); ok {
+			if i := strings.IndexByte(string(k), '/'); i >= 0 {
+				return k[i+1:]
+			}
+		}
+		return x
+	}
+	if m["palette"] != nil {
+		m["palette"] = bare(m["palette"])
+	}
+	for _, k := range []string{"leads", "grooves"} {
+		if vec, ok := m[k].([]any); ok {
+			for i := range vec {
+				vec[i] = bare(vec[i])
+			}
+		}
+	}
+	return m
 }

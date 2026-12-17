@@ -169,7 +169,7 @@ func (s ArrangementSpec) build() (*arrangement, error) {
 		}
 		ly, err := ls.build(sl.i, k)
 		if err != nil {
-			return nil, fmt.Errorf(":%s: %w", sl.name, err)
+			return nil, fmt.Errorf(":slot/%s: %w", sl.name, err)
 		}
 		a.ls[sl.i], a.replaced[sl.i] = ly, true
 		replaced = true
@@ -233,12 +233,16 @@ func (k knobSet) value(n string) (value, bool) {
 	return value{}, false
 }
 
+// list names the knobs a spec may name, as EDN writes them.
 func (k knobSet) list() string {
 	names := slices.Collect(maps.Keys(knobNames))
 	for _, c := range k.curves {
 		names = append(names, c.name)
 	}
 	slices.Sort(names)
+	for i := range names {
+		names[i] = ":knob/" + names[i]
+	}
 	return strings.Join(names, " ")
 }
 
@@ -252,7 +256,7 @@ func (ls *LayerSpec) build(i int, k knobSet) (layer, error) {
 	if ls.Level != "" {
 		v, ok := k.value(ls.Level)
 		if !ok {
-			return ly, fmt.Errorf(":level %q is not a knob (%s)", ls.Level, k.list())
+			return ly, fmt.Errorf(":level :knob/%s is not a knob (%s)", ls.Level, k.list())
 		}
 		ly.on, ly.gain = guard{knob: v.knob, above: 0.01, cv: v.cv}, v
 		if v.knob == knobPulseLevel {
@@ -264,7 +268,7 @@ func (ls *LayerSpec) build(i int, k knobSet) (layer, error) {
 	if ls.Patch != "" {
 		p, ok := slotNames[ls.Patch]
 		if !ok {
-			return ly, fmt.Errorf(":patch %q is not a palette slot (drone fifth pad lead air pulse)", ls.Patch)
+			return ly, fmt.Errorf(":sound :sound/%s is not a palette slot (:sound/drone :sound/fifth :sound/pad :sound/lead :sound/air :sound/pulse)", ls.Patch)
 		}
 		ly.patch = p
 	}
@@ -311,7 +315,7 @@ func (ss StepSpec) build(pad bool, k knobSet) (step, error) {
 		}
 		v, ok := k.value(ss.ChanceKnob)
 		if !ok {
-			return st, fmt.Errorf(":chance %q is not a knob (%s)", ss.ChanceKnob, k.list())
+			return st, fmt.Errorf(":chance :knob/%s is not a knob (%s)", ss.ChanceKnob, k.list())
 		}
 		st.draws, st.chance = true, v
 	case !ss.Drawn && ss.Chance != 0:
@@ -324,7 +328,7 @@ func (ss StepSpec) build(pad bool, k knobSet) (step, error) {
 	if ss.When != "" {
 		v, ok := k.value(ss.When)
 		if !ok {
-			return st, fmt.Errorf(":when %q is not a knob (%s)", ss.When, k.list())
+			return st, fmt.Errorf(":when :knob/%s is not a knob (%s)", ss.When, k.list())
 		}
 		if ss.Above < -1 || ss.Above > 2 {
 			return st, fmt.Errorf(":when's threshold %g is out of -1..2", ss.Above)
@@ -364,7 +368,7 @@ func (ss StepSpec) build(pad bool, k knobSet) (step, error) {
 		case "fifth-offset":
 			st.pitch.semisKnob = semisFifthOffset
 		default:
-			return st, fmt.Errorf("%q is not an interval knob (fifth-offset)", p.SemisKnob)
+			return st, fmt.Errorf(":knob/%s is not an interval knob (:knob/fifth-offset)", p.SemisKnob)
 		}
 	case "root":
 		st.pitch = pitch{kind: pitchRoot, semis: p.Semis}
@@ -581,7 +585,8 @@ func (s ArrangementSpec) clone() ArrangementSpec {
 }
 
 // EDN writes the spec as an lg map, the form undertone/register-arrangement
-// takes.
+// takes, with its names namespaced (score/names.go): :slot/drone,
+// :knob/drone-gain, :sound/drone.
 func (s ArrangementSpec) EDN() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "{:name :%s", s.Name)
@@ -596,7 +601,7 @@ func (s ArrangementSpec) EDN() string {
 			} else {
 				b.WriteString("\n" + strings.Repeat(" ", len(open)-1))
 			}
-			fmt.Fprintf(&b, ":%s {:base %s", n, num(ks.Base))
+			fmt.Fprintf(&b, ":knob/%s {:base %s", n, num(ks.Base))
 			if ks.Level != 0 {
 				fmt.Fprintf(&b, " :level %s", num(ks.Level))
 			}
@@ -620,13 +625,13 @@ func (s ArrangementSpec) EDN() string {
 		}
 		// one key and its value a line, as Clojure lays out a map, under the
 		// first; a layer of steps alone stays on its slot's line
-		open := fmt.Sprintf(" :%s {", sl.name)
+		open := fmt.Sprintf(" :slot/%s {", sl.name)
 		var pairs []string
 		if ls.Level != "" {
-			pairs = append(pairs, fmt.Sprintf(":level :%s", ls.Level))
+			pairs = append(pairs, fmt.Sprintf(":level :knob/%s", ls.Level))
 		}
 		if ls.Patch != "" {
-			pairs = append(pairs, fmt.Sprintf(":patch :%s", ls.Patch))
+			pairs = append(pairs, fmt.Sprintf(":sound :sound/%s", ls.Patch))
 		}
 		if ls.Every != 0 {
 			pairs = append(pairs, fmt.Sprintf(":every %d", ls.Every))
@@ -669,9 +674,9 @@ func (st StepSpec) edn() string {
 	switch p.From {
 	case "chord":
 		if p.SemisKnob != "" && p.Semis == 0 {
-			fmt.Fprintf(&b, "{:chord :%s}", p.SemisKnob)
+			fmt.Fprintf(&b, "{:chord :knob/%s}", p.SemisKnob)
 		} else if p.SemisKnob != "" {
-			fmt.Fprintf(&b, "{:chord %d :plus :%s}", p.Semis, p.SemisKnob)
+			fmt.Fprintf(&b, "{:chord %d :plus :knob/%s}", p.Semis, p.SemisKnob)
 		} else {
 			fmt.Fprintf(&b, "{:chord %d}", p.Semis)
 		}
@@ -703,12 +708,12 @@ func (st StepSpec) edn() string {
 		fmt.Fprintf(&b, " :gain %s", num(st.Gain))
 	}
 	if st.ChanceKnob != "" {
-		fmt.Fprintf(&b, " :chance :%s", st.ChanceKnob)
+		fmt.Fprintf(&b, " :chance :knob/%s", st.ChanceKnob)
 	} else if st.Drawn {
 		fmt.Fprintf(&b, " :chance %s", num(st.Chance))
 	}
 	if st.When != "" {
-		fmt.Fprintf(&b, " :when {:%s %s}", st.When, num(st.Above))
+		fmt.Fprintf(&b, " :when {:knob/%s %s}", st.When, num(st.Above))
 	}
 	b.WriteString("}")
 	return b.String()

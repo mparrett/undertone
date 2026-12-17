@@ -62,7 +62,7 @@ func TestArrangementRefused(t *testing.T) {
 	for _, c := range []struct{ src, want string }{
 		{`[1 2]`, "want a map"},
 		{`{:drone {:steps []}}`, ":name"},
-		{`{:name :x :lead {:steps []}}`, "can't replace :lead"},
+		{`{:name :x :lead {:steps []}}`, "can't replace :slot/lead"},
 		{`{:name :x :bass {}}`, "unknown key :bass"},
 		{`{:name :x :drone {:steps [{:row 0 :gate 4}]}}`, "want a :pitch"},
 		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:chord 0 :root 0}}]}}`, "both"},
@@ -234,4 +234,51 @@ func mapWith(v any, k string, x any) map[string]any {
 	}
 	out[k] = x
 	return out
+}
+
+// Names are namespaced: a slot, a knob and a sound read under their own
+// namespace, the bare names read the same while they last, and a name from
+// another namespace says which one was wanted.
+func TestArrangementNamespaced(t *testing.T) {
+	read := func(src string) (engine.ArrangementSpec, error) {
+		v, err := Read(src)
+		if err != nil {
+			t.Fatalf("%s: %v", src, err)
+		}
+		return Arrangement(v)
+	}
+	ns, err := read(`{:name :x :knobs {:knob/swell {:base 0.3}}
+	 :slot/fifth {:level :knob/swell :sound :sound/drone
+	              :steps [{:row 0 :pitch {:chord :knob/fifth-offset} :gate 4
+	                       :chance :knob/pad-density :when {:knob/pulse-gain 0.5}}]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bare, err := read(`{:name :x :knobs {:swell {:base 0.3}}
+	 :fifth {:level :swell :patch :drone
+	         :steps [{:row 0 :pitch {:chord :fifth-offset} :gate 4
+	                  :chance :pad-density :when {:pulse-gain 0.5}}]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(ns, bare) {
+		t.Errorf("namespaced %+v\nbare %+v", ns, bare)
+	}
+	if ns.Fifth == nil || ns.Fifth.Patch != "drone" || ns.Fifth.Level != "swell" || ns.Knobs["swell"].Base != 0.3 {
+		t.Errorf("read %+v", ns)
+	}
+	for _, c := range []struct{ src, want string }{
+		{`{:name :x :slot/fifth {:level :sound/drone :steps []}}`, "want :knob/…, got :sound/drone, a sound"},
+		{`{:name :x :slot/fifth {:sound :knob/drone-gain :steps []}}`, "want :sound/…, got :knob/drone-gain, a knob"},
+		{`{:name :x :knob/fifth {:steps []}}`, "unknown key :knob/fifth"},
+		{`{:name :x :slot/bass {:steps []}}`, "unknown key :slot/bass"},
+		{`{:name :x :drone {:steps []} :slot/drone {:steps []}}`, ":slot/drone is written twice"},
+		{`{:name :x :knobs {:swell {} :knob/swell {}}}`, ":knob/swell is written twice"},
+		{`{:name :x :knobs {:slot/swell {}}}`, "want :knob/…, got :slot/swell, a slot"},
+		{`{:name :x :slot/air {:sound :sound/drone :patch :air :steps []}}`, ":sound is written twice"},
+	} {
+		if _, err := read(c.src); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want an error with %q", c.src, err, c.want)
+		}
+	}
 }

@@ -352,10 +352,17 @@ the format may change.
 
   ```clojure
   {:name :musicbox
-   :knobs {:box {:base 0.3 :tension 0.5}}
-   :air {:level :box
-         :steps [{:row 0 :pitch {:degree 0} :gate 2 :chance :box}]}}
+   :knobs {:knob/box {:base 0.3 :tension 0.5}}
+   :slot/air {:level :knob/box
+              :steps [{:row 0 :pitch {:degree 0} :gate 2 :chance :knob/box}]}}
   ```
+
+  Names in an arrangement are namespaced (2026-12-16), so a keyword says what
+  it names: `:slot/air` the slot a layer plays in, `:knob/box` a knob,
+  `:sound/drone` a slot's sound borrowed through `:sound` (formerly `:patch`).
+  The bare forms (`:air`, `:box`, `:patch :drone`) still read while the
+  projects using undertone move over; everything writes the namespaced ones.
+  Palettes, moods and leads follow in later changes.
 
   This differs from slice 3's design in one way: the curve is read as the
   pattern is drawn, from the level and tension a derive hands on

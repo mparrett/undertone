@@ -29,7 +29,7 @@ func goldenLine(name string, p Params) string {
 func goldenPalette(pl Palette) any {
 	return struct {
 		Drone, Fifth, Pad, Lead, Air, Pulse, Bass Patch
-		Kit                                      kit
+		Kit                                       kit
 	}{pl.Drone, pl.Fifth, pl.Pad, pl.Lead, pl.Air, pl.Pulse, pl.Bass, pl.Kit}
 }
 

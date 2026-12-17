@@ -633,7 +633,7 @@ func (s ArrangementSpec) EDN() string {
 func (s ArrangementSpec) layersEDN(key string) string {
 	s.Name = "x"
 	lines := strings.Split(s.EDN(), "\n")[1:] // after "{:name :x"
-	pad := strings.Repeat(" ", len(key)) // each line has its own one space
+	pad := strings.Repeat(" ", len(key))      // each line has its own one space
 	for i := range lines {
 		if i == 0 {
 			lines[i] = key + "{" + strings.TrimPrefix(lines[i], " ")

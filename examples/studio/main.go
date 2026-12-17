@@ -51,9 +51,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"io"
 	"math"
+	"strings"
 	"sync/atomic"
 	"syscall/js"
 

@@ -1,9 +1,20 @@
 name: ci
 
+# Docs, images and the license can't change a build or test result: no code
+# embeds or reads them, and the studio page only displays pieces.svg. So they
+# skip this workflow; anything else runs it, new file types included.
+# Security scanning is in security.yml, which runs for every change.
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", LICENSE, "**.png", "**.jpg", "**.gif", "**.svg"]
   pull_request:
+    paths-ignore: ["**.md", LICENSE, "**.png", "**.jpg", "**.gif", "**.svg"]
+
+# A new push to a branch cancels its run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -16,6 +27,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go test ./...
       # -tags audio_oto swaps the letgo binding's native output for let-go's
       # audio seam, so both builds are checked.

@@ -49,10 +49,10 @@ func TestRegisterPatchIsFollowed(t *testing.T) {
 				t.Errorf("%s: the %s reads back %v, want out gain %v", when, what, out, gain)
 			}
 		}
-		if ls.Patch != "rp-felt" || !strings.Contains(ls.EDN(), ":patch :rp-felt") {
+		if ls.Patch != "rp-felt" || !strings.Contains(ls.EDN(), ":patch :patch/rp-felt") {
 			t.Errorf("%s: the lead reads back %q, EDN %s", when, ls.Patch, ls.EDN())
 		}
-		if !strings.Contains(ps.EDN(), ":bass :rp-felt") {
+		if !strings.Contains(ps.EDN(), ":sound/bass :patch/rp-felt") {
 			t.Errorf("%s: the palette's EDN does not name the patch:\n%s", when, ps.EDN())
 		}
 	}

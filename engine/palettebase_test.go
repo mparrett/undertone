@@ -41,7 +41,7 @@ func TestPaletteBase(t *testing.T) {
 		t.Errorf("editing base-soft on itself: bass %q, pad %q, want reed and veil", got.Bass.Name, got.Pad.Name)
 	}
 	// EDN writes only what the spec changes, and lg reads it back the same
-	if edn := soft.EDN(); edn != "{:name :base-soft :base :aurora\n :bass :reed}" {
+	if edn := soft.EDN(); edn != "{:name :base-soft :base :palette/aurora\n :sound/bass :patch/reed}" {
 		t.Errorf("EDN of a based spec:\n%s", edn)
 	}
 }

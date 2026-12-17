@@ -180,14 +180,20 @@ start from:
 ```clojure
 (undertone/register-palette
   {:name :ember
-   :drone {:name :ember-drone :patch [[:env 4.0 2.0 1.0 8.0] [:osc 0.0 :saw 0.0 1.0]
-                                      [:mul] [:lpf 220.0] [:out 0.4 0.5]]}
-   :fifth :smear :pad :smear :air :hiss :pulse :grind
-   :kit [{:note 33 :patch :slam} :default :default]})
+   :sound/drone {:name :ember-drone :patch [[:env 4.0 2.0 1.0 8.0] [:osc 0.0 :saw 0.0 1.0]
+                                            [:mul] [:lpf 220.0] [:out 0.4 0.5]]}
+   :sound/fifth :patch/smear :sound/pad :patch/smear :sound/air :patch/hiss :sound/pulse :patch/grind
+   :kit [{:note 33 :patch :patch/slam} :default :default]})
 (undertone/register-lead {:name :glass :gate 1 :patch [[:env 0.001 1.2 0 0.6] [:osc 0 :sine 0 1]
                                                          [:mul] [:send 0.5] [:out 0.5 0.5]]})
 (undertone/set-parameters {:palette :ember :lead :glass})
 ```
+
+A palette's keys say which slot's sound they set (`:sound/drone`), and a
+patch named by reference is `:patch/smear`; a palette or lead's own `:name`
+stays a bare keyword. The bare forms (`:drone :smear`) still read for now. A key a palette doesn't know
+is refused, since 2026-12-16, rather than dropped: a misspelt slot used to play the
+base's sound with no error. Move a note or comment out of the map.
 
 To change only some tracks, start from another palette with `:base`: every
 track the map leaves out, and the kit if it gives none, is the base's, read
@@ -198,8 +204,8 @@ own name is the built-in. So one call gives the dungeon mood a softer bass:
 
 ```clojure
 (undertone/register-palette
-  {:name :dungeon :base :dungeon
-   :bass [[:env 0.01 0.4 0.6 0.3] [:osc 0 :sine 0 1] [:mul] [:out 0.1 0.5]]})
+  {:name :dungeon :base :palette/dungeon
+   :sound/bass [[:env 0.01 0.4 0.6 0.3] [:osc 0 :sine 0 1] [:mul] [:out 0.1 0.5]]})
 ```
 
 A sound used in more than one place can be registered once as a patch with
@@ -213,8 +219,8 @@ lists them).
 ```clojure
 (undertone/register-patch {:name :felt :patch [[:env 0.002 0.9 0 0.4] [:osc 0 :saw 0 1]
                                                [:mul] [:lpf 1800] [:out 0.4 0.5]]})
-(undertone/register-palette {:name :ember :base :dungeon :pad :felt})
-(undertone/register-lead {:name :felt-lead :gate 1 :patch :felt})
+(undertone/register-palette {:name :ember :base :palette/dungeon :sound/pad :patch/felt})
+(undertone/register-lead {:name :felt-lead :gate 1 :patch :patch/felt})
 ```
 
 A track names a patch by keyword or gives its units. A palette's

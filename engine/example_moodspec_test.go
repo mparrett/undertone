@@ -56,17 +56,17 @@ func ExampleRegisterPalette() {
 	// Output:
 	// glass
 	// {:name :ember
-	//  :drone {:name :ember-drone :patch [[:env 4.0 2.0 1.0 8.0]
-	//                                     [:osc 0.0 :saw 0.0 1.0]
-	//                                     [:mul]
-	//                                     [:lpf 220.0]
-	//                                     [:out 0.4 0.5]]}
-	//  :fifth :smear
-	//  :pad :smear
-	//  :air :hiss
-	//  :pulse :grind
-	//  :bass :pluck
-	//  :kit [{:note 33 :patch :slam}
-	//        {:note 50 :patch :clank}
-	//        {:note 84 :patch :tick}]}
+	//  :sound/drone {:name :ember-drone :patch [[:env 4.0 2.0 1.0 8.0]
+	//                                           [:osc 0.0 :saw 0.0 1.0]
+	//                                           [:mul]
+	//                                           [:lpf 220.0]
+	//                                           [:out 0.4 0.5]]}
+	//  :sound/fifth :patch/smear
+	//  :sound/pad :patch/smear
+	//  :sound/air :patch/hiss
+	//  :sound/pulse :patch/grind
+	//  :sound/bass :patch/pluck
+	//  :kit [{:note 33 :patch :patch/slam}
+	//        {:note 50 :patch :patch/clank}
+	//        {:note 84 :patch :patch/tick}]}
 }

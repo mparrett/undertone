@@ -90,7 +90,11 @@ func Palette(v any) (engine.PaletteSpec, error) {
 			m[k] = x
 			continue
 		}
-		sl, err := refKey(k, "sound")
+		key := k
+		if k == "bell" || k == "lead" {
+			key = "sound/" + k // the retired bell, and the lead, get the message below
+		}
+		sl, err := refKey(key, "sound")
 		if err != nil {
 			return s, fmt.Errorf("unknown key :%s (want :name :base :kit :sound/drone :sound/fifth :sound/pad :sound/air :sound/pulse :sound/bass)", k)
 		}

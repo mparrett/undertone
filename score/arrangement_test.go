@@ -32,13 +32,13 @@ func TestArrangementReadsItsEDN(t *testing.T) {
 // The doc comment's example reads, registers and plays.
 func TestArrangementExample(t *testing.T) {
 	v, err := Read(`{:name :test-tidepool
-	 :drone {:steps [{:row 0 :pitch {:root -12} :gate 7 :gain 0.7}
+	 :slot/drone {:steps [{:row 0 :pitch {:root -12} :gate 7 :gain 0.7}
 	                 {:row 8 :pitch {:root -12} :gate 7 :gain 0.6}]}
-	 :fifth {:level :drone-gain :patch :drone :steps [{:row 0 :pitch {:chord :fifth-offset} :gate 16}]}
-	 :pad   {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :pad-density}]}
-	 :pulse {:steps [{:row 0 :pitch {:chord -24} :gate 1}
+	 :slot/fifth {:level :knob/drone-gain :sound :sound/drone :steps [{:row 0 :pitch {:chord :knob/fifth-offset} :gate 16}]}
+	 :slot/pad {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :knob/pad-density}]}
+	 :slot/pulse {:steps [{:row 0 :pitch {:chord -24} :gate 1}
 	                 {:row 13 :pitch {:chord -12} :gate 1 :gain 0.5
-	                  :chance :accent-chance :when {:pulse-gain 0.7}}]}}`)
+	                  :chance :knob/accent-chance :when {:knob/pulse-gain 0.7}}]}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestArrangementExample(t *testing.T) {
 		t.Fatal(err)
 	}
 	var p engine.Params
-	if err := Settings(&p, Pairs{{"arrangement", Keyword("test-tidepool")}}); err != nil || p.Arrangement != "test-tidepool" {
+	if err := Settings(&p, Pairs{{"arrangement", Keyword("arrangement/test-tidepool")}}); err != nil || p.Arrangement != "test-tidepool" {
 		t.Errorf("the arrangement setting refuses a registered name: %v (%q)", err, p.Arrangement)
 	}
 }
@@ -61,16 +61,16 @@ func TestArrangementExample(t *testing.T) {
 func TestArrangementRefused(t *testing.T) {
 	for _, c := range []struct{ src, want string }{
 		{`[1 2]`, "want a map"},
-		{`{:drone {:steps []}}`, ":name"},
-		{`{:name :x :lead {:steps []}}`, "can't replace :slot/lead"},
-		{`{:name :x :bass {}}`, "unknown key :bass"},
-		{`{:name :x :drone {:steps [{:row 0 :gate 4}]}}`, "want a :pitch"},
-		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:chord 0 :root 0}}]}}`, "both"},
-		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:root :up}}]}}`, "whole number"},
-		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:root 0 :plus :fifth-offset}}]}}`, ":plus goes with :chord"},
-		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:root 0} :when {:a 1 :b 2}}]}}`, ":when wants one knob"},
-		{`{:name :x :drone {:steps [{:row 0 :gate 4 :pitch {:root 0} :swing 1}]}}`, "unknown key :swing"},
-		{`{:name :x :drone {:repeat 2 :steps []}}`, "unknown key :repeat"},
+		{`{:slot/drone {:steps []}}`, ":name"},
+		{`{:name :x :slot/lead {:steps []}}`, "can't replace :slot/lead"},
+		{`{:name :x :slot/bass {}}`, "unknown key :slot/bass"},
+		{`{:name :x :slot/drone {:steps [{:row 0 :gate 4}]}}`, "want a :pitch"},
+		{`{:name :x :slot/drone {:steps [{:row 0 :gate 4 :pitch {:chord 0 :root 0}}]}}`, "both"},
+		{`{:name :x :slot/drone {:steps [{:row 0 :gate 4 :pitch {:root :up}}]}}`, "whole number"},
+		{`{:name :x :slot/drone {:steps [{:row 0 :gate 4 :pitch {:root 0 :plus :knob/fifth-offset}}]}}`, ":plus goes with :chord"},
+		{`{:name :x :slot/drone {:steps [{:row 0 :gate 4 :pitch {:root 0} :when {:knob/a 1 :b 2}}]}}`, ":when wants one knob"},
+		{`{:name :x :slot/drone {:steps [{:row 0 :gate 4 :pitch {:root 0} :swing 1}]}}`, "unknown key :swing"},
+		{`{:name :x :slot/drone {:repeat 2 :steps []}}`, "unknown key :repeat"},
 	} {
 		v, err := Read(c.src)
 		if err != nil {
@@ -84,7 +84,7 @@ func TestArrangementRefused(t *testing.T) {
 
 // :chance 0 is written, so the step draws: it never plays.
 func TestArrangementChanceZero(t *testing.T) {
-	v, _ := Read(`{:name :x :drone {:steps [{:row 0 :gate 1 :pitch {:root 0} :chance 0}]}}`)
+	v, _ := Read(`{:name :x :slot/drone {:steps [{:row 0 :gate 1 :pitch {:root 0} :chance 0}]}}`)
 	s, err := Arrangement(v)
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestArrangementChanceZero(t *testing.T) {
 }
 
 func TestArrangementDegreeReads(t *testing.T) {
-	src := `{:name :x :air {:steps [{:row 0 :gate 4 :pitch {:degree [0 2 4] :octave -1}}
+	src := `{:name :x :slot/air {:steps [{:row 0 :gate 4 :pitch {:degree [0 2 4] :octave -1}}
 	                            {:row 8 :gate 4 :pitch {:degree 5}}]}}`
 	v, _ := Read(src)
 	s, err := Arrangement(v)
@@ -114,8 +114,8 @@ func TestArrangementDegreeReads(t *testing.T) {
 		t.Errorf("EDN round trip: %v\n%s", err, s.EDN())
 	}
 	for _, c := range []struct{ src, want string }{
-		{`{:name :x :air {:steps [{:row 0 :gate 1 :pitch {:degree [0 :up]}}]}}`, "whole number"},
-		{`{:name :x :air {:steps [{:row 0 :gate 1 :pitch {:root 0 :octave 1}}]}}`, ":octave goes with :degree"},
+		{`{:name :x :slot/air {:steps [{:row 0 :gate 1 :pitch {:degree [0 :up]}}]}}`, "whole number"},
+		{`{:name :x :slot/air {:steps [{:row 0 :gate 1 :pitch {:root 0 :octave 1}}]}}`, ":octave goes with :degree"},
 	} {
 		v, _ := Read(c.src)
 		if _, err := Arrangement(v); err == nil || !strings.Contains(err.Error(), c.want) {
@@ -129,9 +129,9 @@ func TestArrangementDegreeReads(t *testing.T) {
 // level and tension they follow.
 func TestArrangementKnobsRead(t *testing.T) {
 	v, err := Read(`{:name :test-knobs
-	 :knobs {:swell {:base 0.3 :tension 0.5}
-	         :busy {:level 0.1 :lo 0.2 :hi 0.9}}
-	 :air {:level :swell :steps [{:row 4 :pitch {:degree 0} :gate 2 :chance :busy}]}}`)
+	 :knobs {:knob/swell {:base 0.3 :tension 0.5}
+	         :knob/busy {:level 0.1 :lo 0.2 :hi 0.9}}
+	 :slot/air {:level :knob/swell :steps [{:row 4 :pitch {:degree 0} :gate 2 :chance :knob/busy}]}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestArrangementKnobsRead(t *testing.T) {
 	if err := engine.RegisterArrangement(s); err != nil {
 		t.Fatal(err)
 	}
-	bad, _ := Read(`{:name :x :knobs {:swell {:pitch 1}}}`)
+	bad, _ := Read(`{:name :x :knobs {:knob/swell {:pitch 1}}}`)
 	if _, err := Arrangement(bad); err == nil || !strings.Contains(err.Error(), "unknown key :pitch") {
 		t.Errorf("an unknown knob key: %v", err)
 	}
@@ -176,8 +176,8 @@ func TestArrangementKnobsRead(t *testing.T) {
 func TestMoodLayersSettings(t *testing.T) {
 	base, _ := engine.MoodByName("dungeon")
 	text := "{" + base.EDN()[:len(base.EDN())-1] + `
- :layers {:knobs {:box {:base 0.5 :tension 0.4}}
-          :air {:level :box :steps [{:row 0 :pitch {:degree 0 :octave 1} :gate 2}]}}}}`
+ :layers {:knobs {:knob/box {:base 0.5 :tension 0.4}}
+          :slot/air {:level :knob/box :steps [{:row 0 :pitch {:degree 0 :octave 1} :gate 2}]}}}}`
 	v, err := Read(text)
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestMoodLayersSettings(t *testing.T) {
 	}
 
 	var p engine.Params
-	if err := Settings(&p, Pairs{{"arrangement", Keyword("flooded-ruins")}}); err != nil {
+	if err := Settings(&p, Pairs{{"arrangement", Keyword("arrangement/flooded-ruins")}}); err != nil {
 		t.Fatal(err)
 	}
 	withLayers, err := DeriveSpec(entry["dungeon"], 3, 2, 0)
@@ -237,8 +237,8 @@ func mapWith(v any, k string, x any) map[string]any {
 }
 
 // Names are namespaced: a slot, a knob and a sound read under their own
-// namespace, the bare names read the same while they last, and a name from
-// another namespace says which one was wanted.
+// namespace; a bare name, or one from another namespace, is refused with the
+// namespaced spelling wanted.
 func TestArrangementNamespaced(t *testing.T) {
 	read := func(src string) (engine.ArrangementSpec, error) {
 		v, err := Read(src)
@@ -254,28 +254,21 @@ func TestArrangementNamespaced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bare, err := read(`{:name :x :knobs {:swell {:base 0.3}}
-	 :fifth {:level :swell :patch :drone
-	         :steps [{:row 0 :pitch {:chord :fifth-offset} :gate 4
-	                  :chance :pad-density :when {:pulse-gain 0.5}}]}}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(ns, bare) {
-		t.Errorf("namespaced %+v\nbare %+v", ns, bare)
-	}
 	if ns.Fifth == nil || ns.Fifth.Patch != "drone" || ns.Fifth.Level != "swell" || ns.Knobs["swell"].Base != 0.3 {
 		t.Errorf("read %+v", ns)
 	}
 	for _, c := range []struct{ src, want string }{
+		{`{:name :x :fifth {:steps []}}`, "unknown key :fifth"},
+		{`{:name :x :knobs {:swell {}}}`, "want :knob/swell, got :swell"},
+		{`{:name :x :slot/fifth {:level :swell :steps []}}`, "want :knob/swell, got :swell"},
+		{`{:name :x :slot/fifth {:sound :drone :steps []}}`, "want :sound/drone, got :drone"},
+		{`{:name :x :slot/fifth {:patch :drone :steps []}}`, ":patch is now :sound"},
+		{`{:name :x :slot/fifth {:steps [{:row 0 :gate 4 :pitch {:root 0} :chance :busy}]}}`, "want :knob/busy, got :busy"},
 		{`{:name :x :slot/fifth {:level :sound/drone :steps []}}`, "want :knob/…, got :sound/drone, a sound"},
 		{`{:name :x :slot/fifth {:sound :knob/drone-gain :steps []}}`, "want :sound/…, got :knob/drone-gain, a knob"},
 		{`{:name :x :knob/fifth {:steps []}}`, "unknown key :knob/fifth"},
 		{`{:name :x :slot/bass {:steps []}}`, "unknown key :slot/bass"},
-		{`{:name :x :drone {:steps []} :slot/drone {:steps []}}`, ":slot/drone is written twice"},
-		{`{:name :x :knobs {:swell {} :knob/swell {}}}`, ":knob/swell is written twice"},
 		{`{:name :x :knobs {:slot/swell {}}}`, "want :knob/…, got :slot/swell, a slot"},
-		{`{:name :x :slot/air {:sound :sound/drone :patch :air :steps []}}`, ":sound is written twice"},
 	} {
 		if _, err := read(c.src); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error with %q", c.src, err, c.want)

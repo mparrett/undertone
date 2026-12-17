@@ -15,7 +15,7 @@ import (
 func TestTrimsAndMuteFromLg(t *testing.T) {
 	c, m := lgRuntime(t)
 	m.params = engine.DeriveDungeon(1, 0, 0)
-	if _, err := c.Run("(undertone/set-parameters {:lead-db -3 :pad-db 2.5 :bass-db -6 :mute [:lead :drums]})"); err != nil {
+	if _, err := c.Run("(undertone/set-parameters {:lead-db -3 :pad-db 2.5 :bass-db -6 :mute [:slot/lead :slot/drums]})"); err != nil {
 		t.Fatal(err)
 	}
 	p := m.params
@@ -34,14 +34,14 @@ func TestTrimsAndMuteFromLg(t *testing.T) {
 	if m.params.Mute != 0 {
 		t.Fatalf(":mute [] left %b muted", m.params.Mute)
 	}
-	if _, err := c.Run(`(undertone/set-parameters {:mute ["pad" :air]})`); err != nil || m.params.Mute != engine.LayerPad|engine.LayerAir {
-		t.Fatalf(`:mute ["pad" :air]: err %v, mute %b`, err, m.params.Mute)
+	if _, err := c.Run(`(undertone/set-parameters {:mute ["slot/pad" :slot/air]})`); err != nil || m.params.Mute != engine.LayerPad|engine.LayerAir {
+		t.Fatalf(`:mute ["slot/pad" :slot/air]: err %v, mute %b`, err, m.params.Mute)
 	}
 	// a rejected map changes nothing, not even the keys before the bad one
 	before := m.params
-	_, err := c.Run("(undertone/set-parameters {:bpm 140 :lead-db -12 :mute [:leed]})")
+	_, err := c.Run("(undertone/set-parameters {:bpm 140 :lead-db -12 :mute [:slot/leed]})")
 	if err == nil || !strings.Contains(err.Error(), "unknown layer") {
-		t.Fatalf(":mute [:leed]: err %v, want unknown layer", err)
+		t.Fatalf(":mute [:slot/leed]: err %v, want unknown layer", err)
 	}
 	if m.params.BPM != before.BPM || m.params.LeadDB != before.LeadDB || m.params.Mute != before.Mute {
 		t.Fatalf("a rejected map left bpm %v lead-db %v mute %b behind", m.params.BPM, m.params.LeadDB, m.params.Mute)

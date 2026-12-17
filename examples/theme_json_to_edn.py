@@ -32,7 +32,8 @@ def edn(theme):
             keys.append(f":octave {g['octave']}")
         for layers in ("generated", "arc", "varies"):
             if g.get(layers):
-                keys.append(f":{layers} [{' '.join(':' + n for n in g[layers])}]")
+                # a layer is named in its namespace, :slot/drums, as play-theme reads it
+                keys.append(f":{layers} [{' '.join(':slot/' + n.lower() for n in g[layers])}]")
         grids.append("{" + "\n          ".join(keys) + "}")
     then = theme.get("then") or "generate"
     return "{:grids [" + "\n         ".join(grids) + "]\n :then :" + then + "}"

@@ -360,9 +360,10 @@ the format may change.
   Names in an arrangement are namespaced (2026-12-16), so a keyword says what
   it names: `:slot/air` the slot a layer plays in, `:knob/box` a knob,
   `:sound/drone` a slot's sound borrowed through `:sound` (formerly `:patch`).
-  The bare forms (`:air`, `:box`, `:patch :drone`) still read while the
-  projects using undertone move over; everything writes the namespaced ones.
-  Palettes, moods and leads follow in later changes.
+  The bare forms (`:air`, `:box`, `:patch :drone`) read until 2026-12-17,
+  while the projects using undertone moved over; since then they are refused
+  with the namespaced spelling wanted. Palettes, moods, leads, themes and
+  settings maps are namespaced the same way.
 
   This differs from slice 3's design in one way: the curve is read as the
   pattern is drawn, from the level and tension a derive hands on

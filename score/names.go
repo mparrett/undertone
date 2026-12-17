@@ -9,12 +9,8 @@ import (
 // it is written: :slot/drone is the drone slot (its layer, track, voice and
 // meter), :sound/drone the drone slot's sound in the palette playing,
 // :knob/drone-gain a number read as the pattern is drawn. A bare :drone
-// meant any of them, by where it stood.
-//
-// The bare forms are still read while the projects using undertone move to
-// the namespaced ones; the writers write only those. bareNames goes, and
-// with it every bare form, once they have moved.
-const bareNames = true
+// meant any of them, by where it stood. A bare name in a namespace's place is
+// refused with the namespaced spelling, :slot/drone, since 2026-12-17.
 
 // ref reads v as the name of something in namespace ns: :ns/x is x. A
 // name in another namespace is an error that says which was wanted.
@@ -36,8 +32,5 @@ func refName(s, ns string) (string, error) {
 	if i := strings.IndexByte(s, '/'); i >= 0 {
 		return "", fmt.Errorf("want :%s/…, got :%s, a %s", ns, s, s[:i])
 	}
-	if !bareNames {
-		return "", fmt.Errorf("want :%s/%s, got :%s", ns, s, s)
-	}
-	return s, nil
+	return "", fmt.Errorf("want :%s/%s, got :%s", ns, s, s)
 }

@@ -1109,8 +1109,9 @@
     for (const [k, among] of Object.entries(SETS)) {
       const a = m[":" + k] ?? [];
       if (!Array.isArray(a)) throw new Error(`:${k} should be a vector of layer names, like [:slot/lead]`);
-      // :slot/lead, or the bare :lead the engine still reads for now
-      const names = a.map((n) => String(n).replace(/^:/, "").replace(/^slot\//, ""));
+      const bare = a.find((n) => !/^:?slot\//.test(String(n)));
+      if (bare != null) throw new Error(`:${k} names layers as :slot/lead, not ${String(bare).startsWith(":") ? "" : ":"}${bare}`);
+      const names = a.map((n) => String(n).replace(/^:?slot\//, ""));
       const bad = names.find((n) => !among.includes(n));
       if (bad != null) throw new Error(`:${k} cannot name :${bad}; it takes ${among.map((n) => ":slot/" + n).join(" ")}`);
       g[k] = names;

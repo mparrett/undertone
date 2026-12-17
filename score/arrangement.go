@@ -158,16 +158,12 @@ func arrangementLayer(v any) (engine.LayerSpec, error) {
 			if ls.Level, err = ref(x, "knob"); err != nil {
 				return ls, fmt.Errorf(":level: %w", err)
 			}
-		case "sound", "patch": // :patch is the bare-names spelling
-			if k == "patch" && !bareNames {
-				return ls, fmt.Errorf(":patch is now :sound, :sound/drone")
-			}
-			if m["sound"] != nil && m["patch"] != nil {
-				return ls, fmt.Errorf(":sound is written twice (:patch is its old name)")
-			}
+		case "patch":
+			return ls, fmt.Errorf(":patch is now :sound, :sound/drone")
+		case "sound":
 			var err error
 			if ls.Patch, err = ref(x, "sound"); err != nil {
-				return ls, fmt.Errorf(":%s: %w", k, err)
+				return ls, fmt.Errorf(":sound: %w", err)
 			}
 		case "every":
 			if ls.Every, ok = integer(x); !ok {

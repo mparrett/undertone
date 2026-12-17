@@ -8,9 +8,8 @@ import (
 	"github.com/mparrett/undertone/engine"
 )
 
-// A settings map names what it refers to by namespace, reads bare names the
-// same while they last, keeps :none bare, and refuses a name from another
-// namespace before anything changes.
+// A settings map names what it refers to by namespace, keeps :none bare, and
+// refuses a bare name or one from another namespace before anything changes.
 func TestSettingsNamespaced(t *testing.T) {
 	apply := func(src string) (engine.Params, error) {
 		var p engine.Params
@@ -23,13 +22,6 @@ func TestSettingsNamespaced(t *testing.T) {
 	ns, err := apply(`{:mood :mood/dungeon :palette :palette/overworld :lead :lead/reed :bass :lead/chime :groove :groove/amble :arrangement :arrangement/flooded-ruins}`)
 	if err != nil {
 		t.Fatal(err)
-	}
-	bare, err := apply(`{:mood :dungeon :palette :overworld :lead :reed :bass :chime :groove :amble :arrangement :flooded-ruins}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(ns, bare) {
-		t.Errorf("namespaced and bare differ")
 	}
 	if ns.LeadName != "reed" || ns.Groove != "amble" || ns.Arrangement != "flooded-ruins" {
 		t.Errorf("read lead %q groove %q arrangement %q", ns.LeadName, ns.Groove, ns.Arrangement)
@@ -45,6 +37,13 @@ func TestSettingsNamespaced(t *testing.T) {
 		{`{:groove :lead/amble}`, "want :groove/…"},
 		{`{:arrangement :mood/flooded-ruins}`, "want :arrangement/…, got :mood/flooded-ruins, a mood"},
 		{`{:lead 3}`, ":lead wants a name or :none"},
+		{`{:mood :dungeon}`, "want :mood/dungeon, got :dungeon"},
+		{`{:palette :overworld}`, "want :palette/overworld, got :overworld"},
+		{`{:lead :reed}`, "want :lead/reed, got :reed"},
+		{`{:bass :chime}`, "want :lead/chime, got :chime"},
+		{`{:groove :amble}`, "want :groove/amble, got :amble"},
+		{`{:arrangement :flooded-ruins}`, "want :arrangement/flooded-ruins, got :flooded-ruins"},
+		{`{:mute [:pad]}`, "want :slot/pad, got :pad"},
 	} {
 		if _, err := apply(c.src); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error with %q", c.src, err, c.want)

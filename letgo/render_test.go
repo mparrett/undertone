@@ -62,7 +62,7 @@ func TestRenderWAVScriptLandsOnItsFrames(t *testing.T) {
 	c := renderLg(t, "renderscript")
 	const script = `[[0.5 :play-theme {:grids [{:lead [1 0 3 0 5] :drums ["X...x..."]}] :then :silence}]
 	                 [1.25 :trigger [{:shot :hit :gain 0.8 :pan 0.3}]]
-	                 [2.0 :set-parameters [{:mood :rust} :now]]]`
+	                 [2.0 :set-parameters [{:mood :mood/rust} :now]]]`
 	got, err := c.Run(`(undertone/render-wav nil 3.0 ` + script + `)`)
 	if err != nil {
 		t.Fatal(err)
@@ -209,15 +209,15 @@ func TestRenderWAVRejectsBadScripts(t *testing.T) {
 		`(undertone/render-wav nil 2.0 [[3.0 :trigger {:shot :hit}]])`,
 		`(undertone/render-wav nil 2.0 [[0.0 :music-start nil]])`,
 		`(undertone/render-wav nil 2.0 [[0.0 :play-theme {:grids [{:lead [9]}]}]])`,
-		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters {:palette :nope}]])`,
+		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters {:palette :palette/nope}]])`,
 		`(undertone/render-wav 7 2.0)`,
 		`(undertone/render-wav nil -1)`,
 		`(undertone/render-wav "out.wav" -1)`,
 		`(undertone/render-wav nil 1e9)`,
-		`(undertone/render-wav nil 2.0 [[2.0 :set-parameters [{:mood :rust} :now]]])`,
-		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters [{:mood :rust} :soon]]])`,
-		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters [{:mood :rust} {:over -2}]]])`,
-		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters-now {:mood :rust}]])`,
+		`(undertone/render-wav nil 2.0 [[2.0 :set-parameters [{:mood :mood/rust} :now]]])`,
+		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters [{:mood :mood/rust} :soon]]])`,
+		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters [{:mood :mood/rust} {:over -2}]]])`,
+		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters-now {:mood :mood/rust}]])`,
 		`(undertone/render-wav nil 2.0 [[1.0 :trigger {:shto :hit}]])`,
 		`(undertone/render-wav nil 2.0 [[1.0 :trigger :hit]])`,
 		`(undertone/render-wav nil 2.0 [[1.0 :trigger [{:shot :hit} {:gain 1}]]])`,

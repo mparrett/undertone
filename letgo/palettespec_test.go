@@ -43,7 +43,7 @@ func TestRegisterPaletteFromLg(t *testing.T) {
 	}
 
 	m.params = engine.DeriveDungeon(1, 0, 0)
-	if _, err := c.Run("(undertone/set-parameters {:palette :lg-rust :lead :clang})"); err != nil {
+	if _, err := c.Run("(undertone/set-parameters {:palette :palette/lg-rust :lead :lead/clang})"); err != nil {
 		t.Fatal(err)
 	}
 	want, _ := engine.PaletteByName("rust")
@@ -53,13 +53,13 @@ func TestRegisterPaletteFromLg(t *testing.T) {
 	}
 
 	for _, c2 := range []struct{ palette, says string }{
-		{"{:name :lg-bad :drone :nope :fifth :pad :pad :pad :air :air :pulse :pulse}", "the name of a patch"},
-		{"{:name :lg-bad :fifth :pad :pad :pad :air :air :pulse :pulse}", "drone"},
-		{"{:name :lg-bad :drone :drone :fifth :pad :pad :pad :air :air :pulse :pulse :kit [:default]}", "3 lanes"},
-		{"{:name :lg-bad :drone :drone :fifth :pad :pad :pad :air :air :pulse :pulse :kit [:default {:patch :kick} :default]}", ":note"},
-		{"{:name :lg-bad :base :nope}", "base"},
+		{"{:name :lg-bad :sound/drone :patch/nope :sound/fifth :patch/pad :sound/pad :patch/pad :sound/air :patch/air :sound/pulse :patch/pulse}", "the name of a patch"},
+		{"{:name :lg-bad :sound/fifth :patch/pad :sound/pad :patch/pad :sound/air :patch/air :sound/pulse :patch/pulse}", "drone"},
+		{"{:name :lg-bad :sound/drone :patch/drone :sound/fifth :patch/pad :sound/pad :patch/pad :sound/air :patch/air :sound/pulse :patch/pulse :kit [:default]}", "3 lanes"},
+		{"{:name :lg-bad :sound/drone :patch/drone :sound/fifth :patch/pad :sound/pad :patch/pad :sound/air :patch/air :sound/pulse :patch/pulse :kit [:default {:patch :patch/kick} :default]}", ":note"},
+		{"{:name :lg-bad :base :palette/nope}", "base"},
 		{"{:name :lg-bad :base 3}", ":base"},
-		{"{:name :lg-bad :drone [[:env 0 0.1 0 0.1] [:mul] [:out 1 0.5]] :fifth :pad :pad :pad :air :air :pulse :pulse}", "run dry"},
+		{"{:name :lg-bad :sound/drone [[:env 0 0.1 0 0.1] [:mul] [:out 1 0.5]] :sound/fifth :patch/pad :sound/pad :patch/pad :sound/air :patch/air :sound/pulse :patch/pulse}", "run dry"},
 	} {
 		_, err := c.Run("(undertone/register-palette " + c2.palette + ")")
 		if err == nil || !strings.Contains(err.Error(), c2.says) {
@@ -84,7 +84,7 @@ func TestRegisterLeadFromLg(t *testing.T) {
 		t.Errorf("lg registered\n%+v\nwant\n%+v", got, want)
 	}
 	m.params = engine.DeriveDungeon(1, 0, 0)
-	if _, err := c.Run("(undertone/set-parameters {:lead :lg-reed})"); err != nil {
+	if _, err := c.Run("(undertone/set-parameters {:lead :lead/lg-reed})"); err != nil {
 		t.Fatal(err)
 	}
 	reed := m.params
@@ -104,8 +104,8 @@ func TestRegisterPatchFromLg(t *testing.T) {
 	for _, form := range []string{
 		`(undertone/register-patch {:name :felt :patch [[:env 0.002 0.9 0 0.4] [:osc 0 :saw 0 1]
 		                                               [:mul] [:lpf 1800] [:out 0.4 0.5]]})`,
-		`(undertone/register-palette {:name :ember :base :dungeon :pad :felt})`,
-		`(undertone/register-lead {:name :felt-lead :gate 1 :patch :felt})`,
+		`(undertone/register-palette {:name :ember :base :palette/dungeon :sound/pad :patch/felt})`,
+		`(undertone/register-lead {:name :felt-lead :gate 1 :patch :patch/felt})`,
 	} {
 		if _, err := c.Run(form); err != nil {
 			t.Fatalf("%s: %v", form, err)

@@ -111,8 +111,8 @@ func TestPrettyBreaksWhatIsLong(t *testing.T) {
 func TestTheme(t *testing.T) {
 	v, err := Read(`{:grids [{:lead [5 0 0 4] :bass [1] :bed true}
 	                        {:lead [8] :pulse [true false true] :drums ["X..." "" "x.x."]
-	                         :octave -1 :generated [:pulse "bass"] :arc [:lead] :varies [:lead :drums]}]
-	                :then :silence :bass :reed}`)
+	                         :octave -1 :generated [:slot/pulse "slot/bass"] :arc [:slot/lead] :varies [:slot/lead :slot/drums]}]
+	                :then :silence :bass :lead/reed}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,11 +160,11 @@ func TestThemeRefuses(t *testing.T) {
 		`{:grids [{:lead [1] :octave 2}]}`:                       ":octave must be",
 		`{:grids [{:lead [1] :octave "up"}]}`:                    ":octave must be",
 		`{:grids [{:lead [1] :bed 1}]}`:                          ":bed must be",
-		`{:grids [{:lead [1] :arc [:leed]}]}`:                    ":arc: unknown layer :leed",
-		`{:grids [{:lead [1] :arc :lead}]}`:                      ":arc wants a vector",
+		`{:grids [{:lead [1] :arc [:slot/leed]}]}`:               ":arc: unknown layer :slot/leed",
+		`{:grids [{:lead [1] :arc :slot/lead}]}`:                 ":arc wants a vector",
 		`{:grids [{:lead [1] :laed [2] :bas []}]}`:               ":bas, :laed is not a key of a grid",
 		`{:grids [{}] :then :fade}`:                              ":then must be",
-		`{:grids [{}] :bass :tuba}`:                              "is not a lead instrument",
+		`{:grids [{}] :bass :lead/tuba}`:                         "is not a lead instrument",
 		`{:grids [{}] :bass {:patch []}}`:                        ":bass names a lead instrument",
 		`{:grids [{}] :tempo 90}`:                                ":tempo is not a key of a theme",
 	} {
@@ -177,7 +177,7 @@ func TestThemeRefuses(t *testing.T) {
 		}
 	}
 	// what the engine's own check refuses comes through, named as a key is
-	g, _ := Read(`{:lead [1] :arc [:pad]}`)
+	g, _ := Read(`{:lead [1] :arc [:slot/pad]}`)
 	if _, err := Grid(g); err == nil || !strings.HasPrefix(err.Error(), ":arc names pad") {
 		t.Errorf("an arc over a layer no grid writes: %v; want the engine's refusal", err)
 	}

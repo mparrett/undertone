@@ -8,8 +8,8 @@ import (
 	"github.com/mparrett/undertone/engine"
 )
 
-// A palette and a lead read namespaced names and bare ones the same, write
-// namespaced ones, and refuse a name from another namespace.
+// A palette and a lead read namespaced names, write them, and refuse a bare
+// name or one from another namespace.
 func TestPaletteLeadNamespaced(t *testing.T) {
 	pal := func(src string) (engine.PaletteSpec, error) {
 		v, err := Read(src)
@@ -23,15 +23,6 @@ func TestPaletteLeadNamespaced(t *testing.T) {
 	 :kit [{:note 33 :patch :patch/slam} :default :default]}`)
 	if err != nil {
 		t.Fatal(err)
-	}
-	bare, err := pal(`{:name :x :base :dungeon :air :kalimba
-	 :bass [[:env 0.01 0.4 0.6 0.3] [:osc 0 :sine 0 1] [:mul] [:out 0.1 0.5]]
-	 :kit [{:note 33 :patch :slam} :default :default]}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(ns, bare) {
-		t.Errorf("namespaced %+v\nbare %+v", ns, bare)
 	}
 	if ns.Base != "dungeon" || ns.Air.Name != "kalimba" || ns.Kit[0].Name != "slam" {
 		t.Errorf("read %+v", ns)
@@ -47,25 +38,28 @@ func TestPaletteLeadNamespaced(t *testing.T) {
 		{`{:name :x :slot/air :patch/hiss}`, "unknown key :slot/air"},
 		{`{:name :x :sound/lead :patch/hiss}`, "a palette has no :sound/lead"},
 		{`{:name :x :bell :hiss}`, "a palette has no :sound/lead"},
-		{`{:name :x :air :hiss :sound/air :patch/hiss}`, ":sound/air is written twice"},
-		{`{:name :x :ari :hiss}`, "unknown key :ari"},
+		{`{:name :x :lead :hiss}`, "a palette has no :sound/lead"},
+		{`{:name :x :air :patch/hiss}`, "unknown key :air (want :name :base :kit :sound/drone"},
+		{`{:name :x :sound/air :hiss}`, "want :patch/hiss, got :hiss"},
+		{`{:name :x :base :dungeon}`, "want :palette/dungeon, got :dungeon"},
+		{`{:name :x :kit [{:note 33 :patch :slam} :default :default]}`, "want :patch/slam, got :slam"},
 		{`{:name :x :kit [{:note 33 :patch :sound/slam} :default :default]}`, "want :patch/…, got :sound/slam"},
 	} {
 		if _, err := pal(c.src); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error with %q", c.src, err, c.want)
 		}
 	}
+	v, _ := Read(`{:name :x :gate 1 :patch :patch/felt}`)
+	if l, err := Lead(v); err != nil || l.Patch != "felt" {
+		t.Errorf("a lead's :patch :patch/felt: %+v, %v", l, err)
+	}
 	for src, want := range map[string]string{
-		`{:name :x :gate 1 :patch :patch/felt}`: "felt",
-		`{:name :x :gate 1 :patch :felt}`:       "felt",
+		`{:name :x :gate 1 :patch :sound/felt}`: "want :patch/…",
+		`{:name :x :gate 1 :patch :felt}`:       "want :patch/felt, got :felt",
 	} {
 		v, _ := Read(src)
-		if l, err := Lead(v); err != nil || l.Patch != want {
-			t.Errorf("%s: %+v, %v", src, l, err)
+		if _, err := Lead(v); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want an error with %q", src, err, want)
 		}
-	}
-	v, _ := Read(`{:name :x :gate 1 :patch :sound/felt}`)
-	if _, err := Lead(v); err == nil || !strings.Contains(err.Error(), "want :patch/…") {
-		t.Errorf("a lead's :patch :sound/felt: %v", err)
 	}
 }

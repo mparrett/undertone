@@ -11,7 +11,7 @@ import (
 // and a based spec's EDN registers as the spec does.
 func TestRegisterPaletteBaseFromLg(t *testing.T) {
 	c, _ := lgRuntime(t)
-	if _, err := c.Run(`(undertone/register-palette {:name :lg-aurora-soft :base :aurora :bass :reed})`); err != nil {
+	if _, err := c.Run(`(undertone/register-palette {:name :lg-aurora-soft :base :palette/aurora :sound/bass :patch/reed})`); err != nil {
 		t.Fatal(err)
 	}
 	want, _ := engine.PaletteSpecByName("aurora")
@@ -25,8 +25,8 @@ func TestRegisterPaletteBaseFromLg(t *testing.T) {
 	}
 	// the README's softer dungeon bass, under a name that shadows nothing
 	if _, err := c.Run(`(undertone/register-palette
-	                      {:name :lg-dungeon-sine :base :dungeon
-	                       :bass [[:env 0.01 0.4 0.6 0.3] [:osc 0 :sine 0 1] [:mul] [:out 0.1 0.5]]})`); err != nil {
+	                      {:name :lg-dungeon-sine :base :palette/dungeon
+	                       :sound/bass [[:env 0.01 0.4 0.6 0.3] [:osc 0 :sine 0 1] [:mul] [:out 0.1 0.5]]})`); err != nil {
 		t.Errorf("the README's example: %v", err)
 	}
 	spec := engine.PaletteSpec{Name: "lg-aurora-edn", Base: "aurora", Bass: engine.PatchSpec{Name: "reed"}}

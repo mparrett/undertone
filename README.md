@@ -190,7 +190,7 @@ start from:
 
 A palette's keys say which slot's sound they set (`:sound/drone`), and a
 patch named by reference is `:patch/smear`; a palette or lead's own `:name`
-stays a bare keyword. The bare forms (`:drone :smear`) still read for now. A key a palette doesn't know
+stays a bare keyword. A bare form (`:drone :smear`) is refused, since 2026-12-17. A key a palette doesn't know
 is refused, since 2026-12-16, rather than dropped: a misspelt slot used to play the
 base's sound with no error. Move a note or comment out of the map.
 
@@ -386,7 +386,8 @@ already sounding fade to the new level.
 A map's keys are bare, since each is a setting; a value that names something
 says what it names: `:mood/dungeon`, `:palette/ember`, `:lead/reed` (for
 `:lead` and `:bass`), `:groove/amble`, `:arrangement/flooded-ruins`, and
-`:slot/` in `:mute`. `:none` stays bare. The bare names still read for now.
+`:slot/` in `:mute`. `:none` stays bare. A bare name is refused, since 2026-12-17,
+with the namespaced spelling it wants.
 
 `:bass` names the lead instrument (`:lead/reed`, `:lead/bell`, any lead) a theme's bass
 lane plays. A built-in lead plays at a gain measured to match the string

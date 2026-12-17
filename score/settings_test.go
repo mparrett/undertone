@@ -34,15 +34,15 @@ func TestAMoodsMapOverAnythingIsItsOwnDerive(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					over := map[string]any{"mute": []any{"pad"}}
+					over := map[string]any{"mute": []any{"slot/pad"}}
 					for _, p := range d {
 						over[p.Key] = p.Value
 					}
 					if pal != "" {
-						over["palette"] = pal
+						over["palette"] = "palette/" + pal
 					}
 					if lead != "" {
-						over["lead"] = lead
+						over["lead"] = "lead/" + lead
 					}
 					got, _ := engine.DeriveMood("village", 3, 0, 0) // whatever was playing
 					if err := Settings(&got, over); err != nil {
@@ -60,7 +60,7 @@ func TestAMoodsMapOverAnythingIsItsOwnDerive(t *testing.T) {
 // The text of a settings map reads as the map does, a seed in every way a
 // host may write one, and when a change lands.
 func TestSettingsFromText(t *testing.T) {
-	v, err := Read(`{:bpm 90 :mute [:drums "pad"] :lead :none :seed -3 :feel 0.5 :not-a-key 1}`)
+	v, err := Read(`{:bpm 90 :mute [:slot/drums "slot/pad"] :lead :none :seed -3 :feel 0.5 :not-a-key 1}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestSettingsFromText(t *testing.T) {
 	if p.BPM != 90 || p.Mute != engine.LayerDrums|engine.LayerPad || p.LeadName != "" || p.Seed != 1<<64-3 || p.Feel != 0.5 {
 		t.Errorf("bpm %v mute %v lead %q seed %d feel %v", p.BPM, p.Mute, p.LeadName, p.Seed, p.Feel)
 	}
-	for _, bad := range []string{`{:mute [:drumz]}`, `{:palette :nowhere}`, `{:bass :nothing}`, `{:phrasing 1}`, `{:bell-lift 2}`, `[1]`} {
+	for _, bad := range []string{`{:mute [:slot/drumz]}`, `{:palette :palette/nowhere}`, `{:bass :lead/nothing}`, `{:phrasing 1}`, `{:bell-lift 2}`, `[1]`} {
 		v, _ := Read(bad)
 		q := p
 		if err := Settings(&q, v); err == nil {

@@ -172,8 +172,8 @@ func TestPlayThemeReadsAGridsSets(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := c.Run(`(undertone/play-theme
-	                      {:grids [{:lead [1] :generated [:pad :air :drums] :arc [:lead :bass] :varies [:lead]}
-	                               {:lead [1] :bed true :generated [:drums]}
+	                      {:grids [{:lead [1] :generated [:slot/pad :slot/air :slot/drums] :arc [:slot/lead :slot/bass] :varies [:slot/lead]}
+	                               {:lead [1] :bed true :generated [:slot/drums]}
 	                               {:lead [1] :bed true}
 	                               {:lead [1] :generated []}]})`); err != nil {
 		t.Fatal(err)
@@ -190,10 +190,10 @@ func TestPlayThemeReadsAGridsSets(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{
-		`(undertone/play-theme {:grids [{:lead [1] :generated [:drumz]}]})`,
-		`(undertone/play-theme {:grids [{:lead [1] :generated :drums}]})`,
-		`(undertone/play-theme {:grids [{:lead [1] :arc [:pad]}]})`,
-		`(undertone/play-theme {:grids [{:lead [1] :varies [:drone]}]})`,
+		`(undertone/play-theme {:grids [{:lead [1] :generated [:slot/drumz]}]})`,
+		`(undertone/play-theme {:grids [{:lead [1] :generated :slot/drums}]})`,
+		`(undertone/play-theme {:grids [{:lead [1] :arc [:slot/pad]}]})`,
+		`(undertone/play-theme {:grids [{:lead [1] :varies [:slot/drone]}]})`,
 	} {
 		if _, err := c.Run(bad); err == nil {
 			t.Errorf("%s: want an error", bad)

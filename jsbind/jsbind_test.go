@@ -19,13 +19,13 @@ func eval(src string) js.Value { return js.Global().Call("eval", "("+src+")") }
 // takes either, so they are the same theme.
 func TestAnObjectAndEDNTextAreTheSameTheme(t *testing.T) {
 	obj := eval(`{grids: [{lead: [5, 0, 0, 4], bass: [1], pulse: [true, false], drums: ["X..x", "g.|"], bed: true, octave: -1,
-	                       generated: ["pulse"], arc: ["lead", "bass"], varies: []},
+	                       generated: ["slot/pulse"], arc: ["slot/lead", "slot/bass"], varies: []},
 	                      {lead: [8]}],
-	              then: "loop", bass: "reed"}`)
+	              then: "loop", bass: "lead/reed"}`)
 	edn := `{:grids [{:lead [5 0 0 4] :bass [1] :pulse [true false] :drums ["X..x" "g.|"] :bed true :octave -1
-	                  :generated [:pulse] :arc [:lead :bass] :varies []}
+	                  :generated [:slot/pulse] :arc [:slot/lead :slot/bass] :varies []}
 	                 {:lead [8]}]
-	         :then :loop :bass :reed}`
+	         :then :loop :bass :lead/reed}`
 	fromObj, err := score.Theme(Value(obj))
 	if err != nil {
 		t.Fatal(err)
@@ -151,15 +151,15 @@ func TestSettingsFromJavaScript(t *testing.T) {
 	}
 
 	// a partial map over it, as an object and as text; a glide
-	u.Call("setParameters", eval(`{bpm: 90, mute: ["drums"], lead: undefined}`))
-	u.Call("setParameters", `{:feel 0.5 :bass :reed}`, eval(`{over: 2}`))
+	u.Call("setParameters", eval(`{bpm: 90, mute: ["slot/drums"], lead: undefined}`))
+	u.Call("setParameters", `{:feel 0.5 :bass :lead/reed}`, eval(`{over: 2}`))
 	if p := b.Params; p.BPM != 90 || p.Mute != engine.LayerDrums || p.Feel != 0.5 || p.LeadName != want.LeadName {
 		t.Errorf("after two partial maps: bpm %v mute %v feel %v lead %q", p.BPM, p.Mute, p.Feel, p.LeadName)
 	}
 	if len(sent) != 3 {
 		t.Errorf("%d sends; want 3", len(sent))
 	}
-	for _, bad := range []string{`{mute: ["drumz"]}`, `{palette: "nowhere"}`} {
+	for _, bad := range []string{`{mute: ["slot/drumz"]}`, `{palette: "palette/nowhere"}`, `{mute: ["drums"]}`, `{palette: "dungeon"}`} {
 		if r := u.Call("setParameters", eval(bad)); r.Get("error").IsUndefined() {
 			t.Errorf("%s was taken", bad)
 		}

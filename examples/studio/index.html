@@ -591,7 +591,10 @@
       <li><b>bed palette</b>: the backing band, everything but the melody: a patch each for drone, fifth, pad, air and pulse,
         and for the drum lanes (kick, clap, shaker). Each of these is a <b>slot</b>, holding a built-in patch by name or units of
         its own. The music plays them all at once, so you edit one slot at a time.
-        <b>bass</b> is what a theme's bass lane plays (left alone, the string bass); the pads play it as a bass note under the bed.</li>
+        <b>bass</b> is what a theme's bass lane plays (left alone, the string bass); the pads play it as a bass note under the bed.
+        The slots are fixed and named, never numbered: a palette fills them but can't add one, and is written by slot name
+        (<code>{:base :dungeon :air :kalimba}</code>). An arrangement's layer names the slot it plays the same way
+        (<code>:patch :drone</code>).</li>
       <li><b>patch</b> on its own: a sound with a name, that slots and leads hold by name. Open one from PATCHES in the
         <b>library</b> to edit it; it plays as a lead of one gate row. Your copy goes under a new name, and
         every slot and lead that names it follows your edits.</li>

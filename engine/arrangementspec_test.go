@@ -83,7 +83,7 @@ func TestArrangementSpecRefused(t *testing.T) {
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Pitch.Semis = 60 })}, "60 semitones"},
 		{ArrangementSpec{Name: "x", Drone: drone(strike)}, "only the pad strikes"},
 		{ArrangementSpec{Name: "x", Drone: &LayerSpec{Level: "volume", Steps: []StepSpec{step}}}, ":level"},
-		{ArrangementSpec{Name: "x", Drone: &LayerSpec{Patch: "bass", Steps: []StepSpec{step}}}, ":patch"},
+		{ArrangementSpec{Name: "x", Drone: &LayerSpec{Patch: "bass", Steps: []StepSpec{step}}}, ":sound"},
 		{ArrangementSpec{Name: "x", Pad: drone(step)}, "strike chord tones"},
 		{ArrangementSpec{Name: "x", Pad: &LayerSpec{Patch: "drone", Steps: []StepSpec{strike}}}, "the pad takes no"},
 		{ArrangementSpec{Name: "x", Pad: &LayerSpec{Steps: []StepSpec{strike, strike}}}, "rows of their own"},
@@ -242,10 +242,10 @@ func TestArrangementDegreeBound(t *testing.T) {
 // Clojure lays out a map; a layer of steps alone stays on its slot's line.
 func TestArrangementEDNLayout(t *testing.T) {
 	s, _ := ArrangementSpecByName("flooded-ruins-murk")
-	want := ` :fifth {:level :drone-gain
-         :patch :drone
-         :steps [{:row 0 :pitch {:root -10} :gate 16 :gain 0.45}]}
- :pad {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :pad-density}]}`
+	want := ` :slot/fifth {:level :knob/drone-gain
+              :sound :sound/drone
+              :steps [{:row 0 :pitch {:root -10} :gate 16 :gain 0.45}]}
+ :slot/pad {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :knob/pad-density}]}`
 	if !strings.Contains(s.EDN(), want) {
 		t.Errorf("EDN:\n%s\nwant within it:\n%s", s.EDN(), want)
 	}
@@ -280,7 +280,7 @@ func TestArrangementKnobCurve(t *testing.T) {
 	if !ly.on.pass(&Params{}) {
 		t.Error("a layer at 0.2 is silenced")
 	}
-	if !strings.Contains(s.EDN(), ":knobs {:swell {:base 0.2 :level 0.1 :tension 0.6}}") {
+	if !strings.Contains(s.EDN(), ":knobs {:knob/swell {:base 0.2 :level 0.1 :tension 0.6}}") {
 		t.Errorf("EDN:\n%s", s.EDN())
 	}
 }
@@ -344,7 +344,7 @@ func TestArrangementKnobRefused(t *testing.T) {
 		{map[string]KnobSpec{"swell": {Hi: 5}}, ":lo < :hi"},
 		{map[string]KnobSpec{"swell": {Tension: 9, Hi: 1}}, ":tension 9 is out of"},
 		{map[string]KnobSpec{"swell": {Level: math.NaN(), Hi: 1}}, ":level NaN is out of"},
-		{map[string]KnobSpec{"other": {Hi: 1}}, `"swell" is not a knob (accent-chance air-gain drone-gain fifth-gain lead-density other pad-density pulse-gain pulse-level)`},
+		{map[string]KnobSpec{"other": {Hi: 1}}, `:knob/swell is not a knob (:knob/accent-chance :knob/air-gain :knob/drone-gain :knob/fifth-gain :knob/lead-density :knob/other :knob/pad-density :knob/pulse-gain :knob/pulse-level)`},
 		{many, "8 knobs at most"},
 	} {
 		_, err := ArrangementSpec{Name: "x", Knobs: c.knobs, Drone: layer}.build()

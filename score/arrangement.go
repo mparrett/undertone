@@ -11,19 +11,22 @@ import (
 // Experimental, as arrangements are:
 //
 //	{:name :tidepool
-//	 :knobs {:swell {:base 0.3 :tension 0.5}}
-//	 :drone {:steps [{:row 0 :pitch {:root -12} :gate 7 :gain 0.7}
-//	                 {:row 8 :pitch {:root -12} :gate 7 :gain 0.6}]}
-//	 :pad   {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :pad-density}]}
-//	 :air   {:steps [{:row 4 :pitch {:degree [0 2 4] :octave 1} :gate 2 :gain 0.6}]}
-//	 :pulse {:steps [{:row 0 :pitch {:chord -24} :gate 1}
-//	                 {:row 13 :pitch {:chord -12} :gate 1 :gain 0.5
-//	                  :chance :accent-chance :when {:pulse-gain 0.7}}]}}
+//	 :knobs {:knob/swell {:base 0.3 :tension 0.5}}
+//	 :slot/drone {:steps [{:row 0 :pitch {:root -12} :gate 7 :gain 0.7}
+//	                      {:row 8 :pitch {:root -12} :gate 7 :gain 0.6}]}
+//	 :slot/pad   {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :knob/pad-density}]}
+//	 :slot/air   {:level :knob/swell
+//	              :steps [{:row 4 :pitch {:degree [0 2 4] :octave 1} :gate 2 :gain 0.6}]}
+//	 :slot/pulse {:steps [{:row 0 :pitch {:chord -24} :gate 1}
+//	                      {:row 13 :pitch {:chord -12} :gate 1 :gain 0.5
+//	                       :chance :knob/accent-chance :when {:knob/pulse-gain 0.7}}]}}
 //
-// A slot it leaves out plays the built-in layer. A step's :gain is 1 unless
-// given; a pad strike takes none. A knob is {:base b :level l :tension t
-// :lo lo :hi hi}: its terms are 0 and its clamp 0..1 unless given, and a
-// layer names it as it names one of the engine's (:level :swell).
+// Names are namespaced (names.go): a slot is :slot/drone, a knob
+// :knob/pad-density, a slot's sound :sound/drone (a layer's :sound). A slot
+// it leaves out plays the built-in layer. A step's :gain is 1 unless given;
+// a pad strike takes none. A knob is {:base b :level l :tension t :lo lo
+// :hi hi}: its terms are 0 and its clamp 0..1 unless given, and a layer
+// names it as it names one of the engine's (:level :knob/swell).
 func Arrangement(v any) (engine.ArrangementSpec, error) {
 	var s engine.ArrangementSpec
 	m, ok := asMap(v)
@@ -51,15 +54,29 @@ func MoodLayers(v any) (engine.ArrangementSpec, error) {
 
 // arrangementBody reads the rest of an arrangement's map into s; named is
 // the key holding its name, "" for none.
-func arrangementBody(s engine.ArrangementSpec, m map[string]any, named string) (engine.ArrangementSpec, error) {
-	for k := range m {
-		switch k {
-		case named, "knobs", "drone", "fifth", "pad", "air", "pulse":
-		case "lead":
-			return s, fmt.Errorf("an arrangement can't replace :lead: its line is a walk no step can stand in for yet")
-		default:
-			return s, fmt.Errorf("unknown key :%s (want :name :knobs :drone :fifth :pad :air :pulse)", k)
+func arrangementBody(s engine.ArrangementSpec, in map[string]any, named string) (engine.ArrangementSpec, error) {
+	// the slots' keys are names, :slot/drone; the rest are the map's own
+	m := make(map[string]any, len(in))
+	for k, v := range in {
+		if k == named || k == "knobs" {
+			m[k] = v
+			continue
 		}
+		sl, err := refKey(k, "slot")
+		if err != nil {
+			return s, fmt.Errorf("unknown key :%s (want :name :knobs :slot/drone :slot/fifth :slot/pad :slot/air :slot/pulse)", k)
+		}
+		switch sl {
+		case "drone", "fifth", "pad", "air", "pulse":
+		case "lead":
+			return s, fmt.Errorf("an arrangement can't replace :slot/lead: its line is a walk no step can stand in for yet")
+		default:
+			return s, fmt.Errorf("unknown key :%s (want :name :knobs :slot/drone :slot/fifth :slot/pad :slot/air :slot/pulse)", k)
+		}
+		if _, dup := m[sl]; dup {
+			return s, fmt.Errorf(":slot/%s is written twice", sl)
+		}
+		m[sl] = v
 	}
 	if m["knobs"] != nil {
 		ks, err := arrangementKnobs(m["knobs"])
@@ -77,7 +94,7 @@ func arrangementBody(s engine.ArrangementSpec, m map[string]any, named string) (
 		}
 		ls, err := arrangementLayer(m[sl.key])
 		if err != nil {
-			return s, fmt.Errorf(":%s: %w", sl.key, err)
+			return s, fmt.Errorf(":slot/%s: %w", sl.key, err)
 		}
 		*sl.l = &ls
 	}
@@ -90,7 +107,14 @@ func arrangementKnobs(v any) (map[string]engine.KnobSpec, error) {
 		return nil, fmt.Errorf("want a map of knobs by name, got %s", show(v))
 	}
 	out := make(map[string]engine.KnobSpec, len(m))
-	for n, kv := range m {
+	for k, kv := range m {
+		n, err := refKey(k, "knob")
+		if err != nil {
+			return nil, err
+		}
+		if _, dup := out[n]; dup {
+			return nil, fmt.Errorf(":knob/%s is written twice", n)
+		}
 		km, ok := asMap(kv)
 		if !ok {
 			return nil, fmt.Errorf(":%s: want {:base b :level l :tension t}, got %s", n, show(kv))
@@ -130,12 +154,17 @@ func arrangementLayer(v any) (engine.LayerSpec, error) {
 	for k, x := range m {
 		switch k {
 		case "level":
-			if ls.Level, ok = name(x); !ok {
-				return ls, fmt.Errorf(":level wants a knob's name, :drone-gain")
+			var err error
+			if ls.Level, err = ref(x, "knob"); err != nil {
+				return ls, fmt.Errorf(":level: %w", err)
 			}
-		case "patch":
-			if ls.Patch, ok = name(x); !ok {
-				return ls, fmt.Errorf(":patch wants a palette slot's name, :drone")
+		case "sound", "patch": // :patch is the bare-names spelling
+			if k == "patch" && !bareNames {
+				return ls, fmt.Errorf(":patch is now :sound, :sound/drone")
+			}
+			var err error
+			if ls.Patch, err = ref(x, "sound"); err != nil {
+				return ls, fmt.Errorf(":%s: %w", k, err)
 			}
 		case "every":
 			if ls.Every, ok = integer(x); !ok {
@@ -154,7 +183,7 @@ func arrangementLayer(v any) (engine.LayerSpec, error) {
 				ls.Steps = append(ls.Steps, st)
 			}
 		default:
-			return ls, fmt.Errorf("unknown key :%s (want :steps :level :patch :every)", k)
+			return ls, fmt.Errorf("unknown key :%s (want :steps :level :sound :every)", k)
 		}
 	}
 	return ls, nil
@@ -186,18 +215,24 @@ func arrangementStep(v any) (engine.StepSpec, error) {
 			gain = true
 		case "chance":
 			st.Drawn = true
-			if kn, isName := name(x); isName {
-				st.ChanceKnob = kn
+			if _, isName := name(x); isName {
+				var err error
+				if st.ChanceKnob, err = ref(x, "knob"); err != nil {
+					return st, fmt.Errorf(":chance: %w", err)
+				}
 			} else if st.Chance, ok = number(x); !ok {
-				return st, fmt.Errorf(":chance wants a number or a knob's name, got %s", show(x))
+				return st, fmt.Errorf(":chance wants a number or a knob, :knob/pad-density, got %s", show(x))
 			}
 		case "when":
 			w, ok := asMap(x)
 			if !ok || len(w) != 1 {
-				return st, fmt.Errorf(":when wants one knob and its threshold, {:pulse-gain 0.5}, got %s", show(x))
+				return st, fmt.Errorf(":when wants one knob and its threshold, {:knob/pulse-gain 0.5}, got %s", show(x))
 			}
 			for kn, th := range w {
-				st.When = kn
+				var err error
+				if st.When, err = refKey(kn, "knob"); err != nil {
+					return st, fmt.Errorf(":when: %w", err)
+				}
 				if st.Above, ok = number(th); !ok {
 					return st, fmt.Errorf(":when's threshold wants a number, got %s", show(th))
 				}
@@ -255,9 +290,9 @@ func arrangementPitch(v any) (engine.PitchSpec, error) {
 	case from == "degree" && isInt:
 		p.Degrees = []int{n}
 	case from == "chord" && !isInt:
-		kn, ok := name(x)
-		if !ok {
-			return p, fmt.Errorf(":chord wants semitones or an interval knob, :fifth-offset, got %s", show(x))
+		kn, err := ref(x, "knob")
+		if err != nil {
+			return p, fmt.Errorf(":chord wants semitones or an interval knob, :knob/fifth-offset: %w", err)
 		}
 		p.SemisKnob = kn
 	case !isInt:
@@ -285,9 +320,9 @@ func arrangementPitch(v any) (engine.PitchSpec, error) {
 			if from != "chord" {
 				return p, fmt.Errorf(":plus goes with :chord only")
 			}
-			kn, ok := name(y)
-			if !ok {
-				return p, fmt.Errorf(":plus wants an interval knob, :fifth-offset")
+			kn, err := ref(y, "knob")
+			if err != nil {
+				return p, fmt.Errorf(":plus wants an interval knob, :knob/fifth-offset: %w", err)
 			}
 			p.SemisKnob = kn
 		default:

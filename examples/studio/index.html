@@ -1599,7 +1599,7 @@ const NOTES_ONLY = "the xsofy title's notes (Title, v1) over whatever bed is set
 let themeName = "the xsofy title theme", themeLabel = "xsofy title", themeThen = "generate", themeAlone = false;
 // alone is without the bed however a grid asks for it: by :bed, or by naming its layers in :generated
 const BED = ["drone", "fifth", "pad", "air"];
-const themeNow = () => ({ grids: themeAlone ? TITLE.map((g) => ({ ...g, bed: false, ...(g.generated ? { generated: g.generated.filter((n) => !BED.includes(n)) } : {}) })) : TITLE, then: themeThen });
+const themeNow = () => ({ grids: themeAlone ? TITLE.map((g) => ({ ...g, bed: false, ...(g.generated ? { generated: g.generated.filter((n) => !BED.includes(String(n).replace(/^slot\//, ""))) } : {}) })) : TITLE, then: themeThen });
 let themeWatch = 0;  // clears ♫'s outline when the theme ends
 let linkedTail = 0;  // stops what a linked theme's button started, once its last notes have rung
 // Whatever is played or chosen while those notes ring is the user's, so the

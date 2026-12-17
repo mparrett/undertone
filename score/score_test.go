@@ -210,7 +210,7 @@ func TestGridWritesAndReadsBack(t *testing.T) {
 			}
 		}
 	}
-	if s := Write(GridValue(whole)); s != `{:bass [0 3 0 0 0 0 0 0 0 0 0 0 0 0 0 0] :bed true :octave -1 :generated [:lead]}` {
+	if s := Write(GridValue(whole)); s != `{:bass [0 3 0 0 0 0 0 0 0 0 0 0 0 0 0 0] :bed true :octave -1 :generated [:slot/lead]}` {
 		t.Errorf("a grid over the whole bed is written %s", s)
 	}
 }

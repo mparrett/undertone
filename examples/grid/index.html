@@ -1034,7 +1034,7 @@
   const PAT_HINT = "Edit it, or paste a grid in; the cells follow after a pause.";
   // a grid's octave and sets, each on a line of its own after nl, and only when it says something
   const ednExtras = (g, nl) => (g.octave ? `${nl}:octave ${g.octave}` : "") +
-    Object.keys(SETS).map((k) => g[k]?.length ? `${nl}:${k} [${g[k].map((n) => ":" + n).join(" ")}]` : "").join("");
+    Object.keys(SETS).map((k) => g[k]?.length ? `${nl}:${k} [${g[k].map((n) => ":slot/" + n).join(" ")}]` : "").join("");
   const patternEDN = () => {
     const v = (a) => `[${a.join(" ")}]`;
     return `{:lead  ${v(st.lead)}\n :bass  ${v(st.bass)}\n :pulse ${v(st.pulse)}\n` +
@@ -1108,10 +1108,11 @@
     if (![-1, 0, 1].includes(g.octave)) throw new Error(":octave should be -1, 0 or 1: the lead an octave down, as written, or up");
     for (const [k, among] of Object.entries(SETS)) {
       const a = m[":" + k] ?? [];
-      if (!Array.isArray(a)) throw new Error(`:${k} should be a vector of layer names, like [:lead]`);
-      const names = a.map((n) => String(n).replace(/^:/, ""));
+      if (!Array.isArray(a)) throw new Error(`:${k} should be a vector of layer names, like [:slot/lead]`);
+      // :slot/lead, or the bare :lead the engine still reads for now
+      const names = a.map((n) => String(n).replace(/^:/, "").replace(/^slot\//, ""));
       const bad = names.find((n) => !among.includes(n));
-      if (bad != null) throw new Error(`:${k} cannot name ${bad}; it takes ${among.map((n) => ":" + n).join(" ")}`);
+      if (bad != null) throw new Error(`:${k} cannot name :${bad}; it takes ${among.map((n) => ":slot/" + n).join(" ")}`);
       g[k] = names;
     }
     if (BED.every((n) => g.generated.includes(n))) g.bed = true; // the bed's four layers spelled out are the bed

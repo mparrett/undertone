@@ -175,9 +175,10 @@ func TestArrangementKnobsRead(t *testing.T) {
 // arrangement keeps playing over them, and the next mood's map clears them.
 func TestMoodLayersSettings(t *testing.T) {
 	base, _ := engine.MoodByName("dungeon")
-	text := "{" + base.EDN()[:len(base.EDN())-1] + `
- :layers {:knobs {:knob/box {:base 0.5 :tension 0.4}}
-          :slot/air {:level :knob/box :steps [{:row 0 :pitch {:degree 0 :octave 1} :gate 2}]}}}}`
+	// the mood's own knob sits in its :knobs, beside the engine's
+	own := strings.Replace(base.EDN(), ":knobs     {", ":knobs     {:knob/box {:base 0.5 :tension 0.4} ", 1)
+	text := "{" + own[:len(own)-1] + `
+ :layers {:slot/air {:level :knob/box :steps [{:row 0 :pitch {:degree 0 :octave 1} :gate 2}]}}}}`
 	v, err := Read(text)
 	if err != nil {
 		t.Fatal(err)

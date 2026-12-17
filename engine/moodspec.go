@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"math/bits"
 	"slices"
@@ -10,8 +11,19 @@ import (
 )
 
 // Line is one parameter's response to level: Base + Step*level, clamped to
-// [Lo, Hi]. An unbounded side is ±Inf.
-type Line struct{ Base, Step, Lo, Hi float64 }
+// [Lo, Hi]. An unbounded side is ±Inf. EDN writes Step as :level, the name
+// an arrangement's knob curve has for the same term.
+//
+// Tension, on the lines that set a knob (Drone, Fifth, Pad, LeadDensity, Air,
+// Pulse), is a tension term of the line's own: the value is then Base +
+// Step*level + Tension*tension, clamped, and the engine's rule for that knob
+// is not applied. Nil keeps the rule, which is what the built-in moods play:
+// the fifth rises 0.25 at full tension, pad and lead density thin by 60% and
+// 50%, the air rises 0.1, the pulse follows tension, the drone holds.
+type Line struct {
+	Base, Step, Lo, Hi float64
+	Tension            *float64
+}
 
 // MoodSpec is a mood row as data: the form a designer edits and exports. A
 // built-in mood converts to one and back without changing what it derives.
@@ -23,6 +35,7 @@ type MoodSpec struct {
 	RootBase, RootStep    int
 	Drone, Fifth          Line
 	Pad, LeadDensity, Air Line
+	Pulse                 Line // pulse-gain's line; the zero line plays tension itself
 	Calm, LeadLift        int
 	Palette               string
 	Leads                 []string // empty for a mood with no lead
@@ -127,7 +140,13 @@ func PaletteNames() []string {
 // a built-in of the same name.
 func PaletteByName(name string) (Palette, bool) { return lookupPalette(name) }
 
-func (l Line) internal() line { return line{l.Base, l.Step, l.Lo, l.Hi} }
+func (l Line) internal() line {
+	in := line{base: l.Base, step: l.Step, lo: l.Lo, hi: l.Hi}
+	if l.Tension != nil {
+		in.tension, in.tensed = *l.Tension, true
+	}
+	return in
+}
 
 // export converts a table line. A mood without drums leaves its drum lines
 // as zero values, clamped to [0, 0]; they derive 0 either way, so they export
@@ -136,7 +155,12 @@ func (l line) export() Line {
 	if l == (line{}) {
 		l = lin(0, 0)
 	}
-	return Line{l.base, l.step, l.lo, l.hi}
+	out := Line{Base: l.base, Step: l.step, Lo: l.lo, Hi: l.hi}
+	if l.tensed {
+		t := l.tension
+		out.Tension = &t
+	}
+	return out
 }
 
 // cloneScales copies a scale list, so a spec and the mood table never share
@@ -160,7 +184,7 @@ func MoodByName(name string) (MoodSpec, bool) {
 			Name: m.name, Scales: cloneScales(m.scales), BPM: m.bpm.export(),
 			RootBase: m.rootBase, RootStep: m.rootStep,
 			Drone: m.drone.export(), Fifth: m.fifth.export(), Pad: m.pad.export(),
-			LeadDensity: m.leadDensity.export(), Air: m.air.export(),
+			LeadDensity: m.leadDensity.export(), Air: m.air.export(), Pulse: m.pulse.export(),
 			Calm: m.calm, LeadLift: m.leadLift,
 			Leads: slices.Clone(m.leads), Grooves: slices.Clone(m.grooves),
 			Drums: m.drums.export(), Busy: m.busy.export(), Swing: m.swing,
@@ -209,7 +233,7 @@ func (s MoodSpec) Derive(seed uint64, level int, tension float64) (Params, error
 		name: s.Name, scales: cloneScales(s.Scales), bpm: s.BPM.internal(),
 		rootBase: s.RootBase, rootStep: s.RootStep,
 		drone: s.Drone.internal(), fifth: s.Fifth.internal(), pad: s.Pad.internal(),
-		leadDensity: s.LeadDensity.internal(), air: s.Air.internal(),
+		leadDensity: s.LeadDensity.internal(), air: s.Air.internal(), pulse: s.Pulse.internal(),
 		calm: s.Calm, leadLift: s.LeadLift, palette: s.Palette, leads: slices.Clone(s.Leads),
 		grooves: slices.Clone(s.Grooves), drums: s.Drums.internal(), busy: s.Busy.internal(), swing: s.Swing,
 		tenseDrums: s.TenseDrums, open: s.Open.internal(), room: s.Room,
@@ -241,7 +265,10 @@ func (s MoodSpec) EDN() string {
 		return t
 	}
 	ln := func(l Line) string {
-		out := "{:base " + num(l.Base) + " :step " + num(l.Step)
+		out := "{:base " + num(l.Base) + " :level " + num(l.Step)
+		if l.Tension != nil {
+			out += " :tension " + num(*l.Tension)
+		}
 		if !math.IsInf(l.Lo, -1) {
 			out += " :lo " + num(l.Lo)
 		}
@@ -249,6 +276,9 @@ func (s MoodSpec) EDN() string {
 			out += " :hi " + num(l.Hi)
 		}
 		return out + "}"
+	}
+	unset := func(l Line) bool {
+		return l.Base == 0 && l.Step == 0 && l.Tension == nil && math.IsInf(l.Lo, -1) && math.IsInf(l.Hi, 1)
 	}
 	// a mood names its leads and grooves as :lead/reed, :groove/march
 	kws := func(ns string, names []string) string {
@@ -265,18 +295,32 @@ func (s MoodSpec) EDN() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, ":%s\n{:scales    [%s]\n", s.Name, strings.Join(scales, " "))
 	fmt.Fprintf(&b, " :bpm       %s\n :root-base %d :root-step %d\n", ln(s.BPM), s.RootBase, s.RootStep)
+	// the lines that set a knob are that knob's curve, with the mood's own
+	// knobs (its layers read them) beside them; an unset pulse-gain line
+	// (tension itself) is left out, as the built-in moods leave it
+	knobs := []string{}
 	for _, f := range []struct {
 		k string
 		l Line
-	}{{"drone", s.Drone}, {"fifth", s.Fifth}, {"pad", s.Pad}, {"lead-density", s.LeadDensity}, {"air", s.Air}} {
-		fmt.Fprintf(&b, " :%-9s %s\n", f.k, ln(f.l))
+	}{{"drone-gain", s.Drone}, {"fifth-gain", s.Fifth}, {"pad-density", s.Pad}, {"lead-density", s.LeadDensity},
+		{"air-gain", s.Air}, {"pulse-gain", s.Pulse}} {
+		if f.k == "pulse-gain" && unset(f.l) {
+			continue
+		}
+		knobs = append(knobs, fmt.Sprintf(":knob/%s %s", f.k, ln(f.l)))
 	}
+	if s.Layers != nil {
+		for _, n := range slices.Sorted(maps.Keys(s.Layers.Knobs)) {
+			knobs = append(knobs, ":knob/"+n+" "+s.Layers.Knobs[n].edn())
+		}
+	}
+	fmt.Fprintf(&b, " :knobs     {%s}\n", strings.Join(knobs, "\n             "))
 	fmt.Fprintf(&b, " :calm      %d\n :lead-lift %d\n", s.Calm, s.LeadLift)
 	if s.Palette != "" { // a bare ":" would not read back
 		fmt.Fprintf(&b, " :palette   :palette/%s\n", s.Palette)
 	}
 	// the default is the zero line, unclamped; a clamp alone still moves it
-	if s.Open.Base != 0 || s.Open.Step != 0 || !math.IsInf(s.Open.Lo, -1) || !math.IsInf(s.Open.Hi, 1) {
+	if !unset(s.Open) {
 		fmt.Fprintf(&b, " :open      %s\n", ln(s.Open))
 	}
 	if s.Room != (Room{}) {
@@ -305,7 +349,10 @@ func (s MoodSpec) EDN() string {
 		}
 	}
 	if s.Layers != nil {
-		b.WriteString("\n" + s.Layers.layersEDN(" :layers    "))
+		// its knobs are written in the mood's :knobs, above
+		l := *s.Layers
+		l.Knobs = nil
+		b.WriteString("\n" + l.layersEDN(" :layers    "))
 	}
 	return b.String() + "}"
 }
@@ -320,7 +367,7 @@ func (t *Phrasing) edn(num func(float64) string) string {
 	sound := soundDrop(t.Drop)
 	drop := make([]string, len(sound))
 	for i, l := range sound {
-		drop[i] = ":" + LayerNames()[bits.TrailingZeros8(uint8(l))]
+		drop[i] = ":slot/" + LayerNames()[bits.TrailingZeros8(uint8(l))]
 	}
 	fmt.Fprintf(&b, "             :drop [%s]", strings.Join(drop, " "))
 	var secs []string

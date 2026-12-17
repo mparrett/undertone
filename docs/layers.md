@@ -394,6 +394,14 @@ plays them with no arrangement picked. Also experimental.
   mood's own layers.
 - Knobs are read as the pattern is drawn (slice 3, above), in a mood's
   layers as in an arrangement's.
+- A mood's lines that set a knob are written as that knob's curve
+  (2026-12-17): `:knobs {:knob/pad-density {:base 0.55 :level 0.05}}`, in the
+  same map as the knobs of its own that its layers read. These are resolved
+  in the derivation, so a host's settings still override them, as slice 3
+  planned; a mood's own knobs are still read as the pattern is drawn. A curve
+  with no `:tension` term keeps the engine's tension rule for that knob, which
+  is not linear for every knob (pad and lead density thin by a share), so the
+  built-in moods derive exactly as before.
 - The studio opens one from a link: `#mood=dungeon&layers=<the map>`.
 
 ## Open questions

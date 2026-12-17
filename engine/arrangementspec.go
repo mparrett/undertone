@@ -594,6 +594,26 @@ func (s ArrangementSpec) clone() ArrangementSpec {
 	return s
 }
 
+// edn writes a knob's curve, its terms in the order the curve adds them; a
+// clamp appears where it is not the 0..1 a reader fills in.
+func (ks KnobSpec) edn() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "{:base %s", num(ks.Base))
+	if ks.Level != 0 {
+		fmt.Fprintf(&b, " :level %s", num(ks.Level))
+	}
+	if ks.Tension != 0 {
+		fmt.Fprintf(&b, " :tension %s", num(ks.Tension))
+	}
+	if ks.Lo != 0 {
+		fmt.Fprintf(&b, " :lo %s", num(ks.Lo))
+	}
+	if ks.Hi != 1 {
+		fmt.Fprintf(&b, " :hi %s", num(ks.Hi))
+	}
+	return b.String() + "}"
+}
+
 // EDN writes the spec as an lg map, the form undertone/register-arrangement
 // takes, with its names namespaced (score/names.go): :slot/drone,
 // :knob/drone-gain, :sound/drone.
@@ -611,20 +631,7 @@ func (s ArrangementSpec) EDN() string {
 			} else {
 				b.WriteString("\n" + strings.Repeat(" ", len(open)-1))
 			}
-			fmt.Fprintf(&b, ":knob/%s {:base %s", n, num(ks.Base))
-			if ks.Level != 0 {
-				fmt.Fprintf(&b, " :level %s", num(ks.Level))
-			}
-			if ks.Tension != 0 {
-				fmt.Fprintf(&b, " :tension %s", num(ks.Tension))
-			}
-			if ks.Lo != 0 {
-				fmt.Fprintf(&b, " :lo %s", num(ks.Lo))
-			}
-			if ks.Hi != 1 {
-				fmt.Fprintf(&b, " :hi %s", num(ks.Hi))
-			}
-			b.WriteString("}")
+			fmt.Fprintf(&b, ":knob/%s %s", n, ks.edn())
 		}
 		b.WriteString("}")
 	}

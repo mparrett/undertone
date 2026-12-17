@@ -49,6 +49,9 @@ func MoodLayers(v any) (engine.ArrangementSpec, error) {
 	if m["name"] != nil {
 		return engine.ArrangementSpec{}, fmt.Errorf("a mood's layers take no :name: they are the mood's")
 	}
+	if m["knobs"] != nil {
+		return engine.ArrangementSpec{}, fmt.Errorf("a mood's own knobs go in the mood's :knobs, beside drone-gain and the rest")
+	}
 	return arrangementBody(engine.ArrangementSpec{}, m, "")
 }
 
@@ -115,34 +118,44 @@ func arrangementKnobs(v any) (map[string]engine.KnobSpec, error) {
 		if _, dup := out[n]; dup {
 			return nil, fmt.Errorf(":knob/%s is written twice", n)
 		}
-		km, ok := asMap(kv)
-		if !ok {
-			return nil, fmt.Errorf(":%s: want {:base b :level l :tension t}, got %s", n, show(kv))
-		}
-		ks := engine.KnobSpec{Hi: 1}
-		for k, x := range km {
-			f, ok := number(x)
-			if !ok {
-				return nil, fmt.Errorf(":%s: :%s wants a number, got %s", n, k, show(x))
-			}
-			switch k {
-			case "base":
-				ks.Base = f
-			case "level":
-				ks.Level = f
-			case "tension":
-				ks.Tension = f
-			case "lo":
-				ks.Lo = f
-			case "hi":
-				ks.Hi = f
-			default:
-				return nil, fmt.Errorf(":%s: unknown key :%s (want :base :level :tension :lo :hi)", n, k)
-			}
+		ks, err := knobCurve(n, kv)
+		if err != nil {
+			return nil, err
 		}
 		out[n] = ks
 	}
 	return out, nil
+}
+
+// knobCurve reads the curve of the knob named n: {:base b :level l :tension t},
+// clamped to :lo..:hi, 0..1 unless written.
+func knobCurve(n string, kv any) (engine.KnobSpec, error) {
+	km, ok := asMap(kv)
+	if !ok {
+		return engine.KnobSpec{}, fmt.Errorf(":%s: want {:base b :level l :tension t}, got %s", n, show(kv))
+	}
+	ks := engine.KnobSpec{Hi: 1}
+	for k, x := range km {
+		f, ok := number(x)
+		if !ok {
+			return ks, fmt.Errorf(":%s: :%s wants a number, got %s", n, k, show(x))
+		}
+		switch k {
+		case "base":
+			ks.Base = f
+		case "level":
+			ks.Level = f
+		case "tension":
+			ks.Tension = f
+		case "lo":
+			ks.Lo = f
+		case "hi":
+			ks.Hi = f
+		default:
+			return ks, fmt.Errorf(":%s: unknown key :%s (want :base :level :tension :lo :hi)", n, k)
+		}
+	}
+	return ks, nil
 }
 
 func arrangementLayer(v any) (engine.LayerSpec, error) {

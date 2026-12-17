@@ -132,6 +132,7 @@ var paramKey = map[string]string{
 	"Grit": "grit", "Open": "open", "Room.Size": "room-size", "Room.Damp": "room-damp",
 	"Mute": "mute", "Arrangement": "arrangement", "LeadDB": "lead-db", "PadDB": "pad-db", "BassDB": "bass-db", "Feel": "feel",
 	"MoodLeadDB": "mood-lead-db", "MoodPadDB": "mood-pad-db",
+	"Level": "level", "Tension": "tension",
 	// the arc: lg plays the mood's own, handed on by derive-spec, and turns each part off
 	"MoodPhrasing": "mood-phrasing", "MoodMemory": "mood-memory", "NoPhrasing": "phrasing", "NoMemory": "memory",
 	"Phrasing": "go:a host's own phrasing in place of the mood's, for the Designer and the grid page; lg plays the mood's",

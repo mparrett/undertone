@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"math"
 	"reflect"
 	"strings"
 	"sync"
@@ -246,5 +247,96 @@ func TestArrangementEDNLayout(t *testing.T) {
  :pad {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :pad-density}]}`
 	if !strings.Contains(s.EDN(), want) {
 		t.Errorf("EDN:\n%s\nwant within it:\n%s", s.EDN(), want)
+	}
+}
+
+// An arrangement's own knob follows level and tension on its curve, clamped,
+// wherever a layer names it: a level, a chance, a guard.
+func TestArrangementKnobCurve(t *testing.T) {
+	s := ArrangementSpec{Name: "x",
+		Knobs: map[string]KnobSpec{"swell": {Base: 0.2, Level: 0.1, Tension: 0.6, Hi: 1}},
+		Drone: &LayerSpec{Level: "swell", Steps: []StepSpec{
+			{Row: 0, Gate: 4, Gain: 1, Drawn: true, ChanceKnob: "swell", When: "swell", Above: 0.5, Pitch: PitchSpec{From: "root"}}}}}
+	a, err := s.build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ly, st := a.ls[0], a.ls[0].steps[0]
+	for _, c := range []struct{ level, tension, want float64 }{
+		{0, 0, 0.2}, {0, 1, 0.8}, {3, 0.5, 0.8}, {9, 1, 1}, // the last clamps
+	} {
+		p := Params{Level: c.level, Tension: c.tension}
+		if g := ly.gain.at(&p); g < c.want-1e-12 || g > c.want+1e-12 {
+			t.Errorf("level %g tension %g: gain %g, want %g", c.level, c.tension, g, c.want)
+		}
+		if ch := st.chance.at(&p); ch != ly.gain.at(&p) {
+			t.Errorf("level %g tension %g: the chance reads %g, the level %g", c.level, c.tension, ch, ly.gain.at(&p))
+		}
+		if pass := st.on.pass(&p); pass != (c.want > 0.5) {
+			t.Errorf("level %g tension %g: :when {:swell 0.5} passes %v", c.level, c.tension, pass)
+		}
+	}
+	if !ly.on.pass(&Params{}) {
+		t.Error("a layer at 0.2 is silenced")
+	}
+	if !strings.Contains(s.EDN(), ":knobs {:swell {:base 0.2 :level 0.1 :tension 0.6}}") {
+		t.Errorf("EDN:\n%s", s.EDN())
+	}
+}
+
+// A derive carries the level and tension it read, and a knob on them changes
+// what plays where the mood's own curves for that layer would not.
+func TestArrangementKnobFollowsTension(t *testing.T) {
+	if err := RegisterArrangement(ArrangementSpec{Name: "test-knob-swell",
+		Knobs: map[string]KnobSpec{"swell": {Tension: 1, Hi: 1}},
+		Drone: &LayerSpec{Level: "swell", Steps: []StepSpec{{Row: 0, Gate: 16, Gain: 1, Pitch: PitchSpec{From: "root", Semis: -12}}}}}); err != nil {
+		t.Fatal(err)
+	}
+	play := func(arr string, tension float64) []byte {
+		p, _ := DeriveMood("dungeon", 3, 2, tension)
+		if p.Level != 2 || p.Tension != tension {
+			t.Fatalf("the derive carries level %g tension %g; want 2 and %g", p.Level, p.Tension, tension)
+		}
+		p.Arrangement = arr
+		sy := NewSynth(p)
+		return render(sy, sy.samplesPerRow*rows*2)
+	}
+	calm, tense := play("test-knob-swell", 0), play("test-knob-swell", 0.8)
+	if bytes.Equal(calm, tense) {
+		t.Fatal("the drone on a tension knob plays the same at tension 0 and 0.8")
+	}
+	// at tension 0 the knob is 0, so the drone falls silent: the mix is the
+	// built-in six with the drone muted
+	p, _ := DeriveMood("dungeon", 3, 2, 0)
+	p.Mute = 1 << trackLayer[0]
+	sy := NewSynth(p)
+	if muted := render(sy, sy.samplesPerRow*rows*2); !bytes.Equal(calm, muted) {
+		t.Error("a drone at a knob of 0 still sounds")
+	}
+}
+
+func TestArrangementKnobRefused(t *testing.T) {
+	layer := &LayerSpec{Level: "swell", Steps: []StepSpec{{Row: 0, Gate: 4, Gain: 1, Pitch: PitchSpec{From: "root"}}}}
+	many := map[string]KnobSpec{}
+	for i := range maxKnobs + 1 {
+		many[string(rune('a'+i))] = KnobSpec{Hi: 1}
+	}
+	for _, c := range []struct {
+		knobs map[string]KnobSpec
+		want  string
+	}{
+		{map[string]KnobSpec{"drone-gain": {Hi: 1}}, "is the engine's"},
+		{map[string]KnobSpec{"swell": {Hi: 0}}, ":lo < :hi"},
+		{map[string]KnobSpec{"swell": {Lo: -1, Hi: 1}}, ":lo < :hi"},
+		{map[string]KnobSpec{"swell": {Hi: 5}}, ":lo < :hi"},
+		{map[string]KnobSpec{"swell": {Tension: 9, Hi: 1}}, ":tension 9 is out of"},
+		{map[string]KnobSpec{"swell": {Level: math.NaN(), Hi: 1}}, ":level NaN is out of"},
+		{map[string]KnobSpec{"other": {Hi: 1}}, `"swell" is not a knob (accent-chance air-gain drone-gain fifth-gain lead-density other pad-density pulse-gain pulse-level)`},
+		{many, "8 knobs at most"},
+	} {
+		_, err := ArrangementSpec{Name: "x", Knobs: c.knobs, Drone: layer}.build()
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v: got %v, want %q", c.knobs, err, c.want)
+		}
 	}
 }

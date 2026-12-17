@@ -11,6 +11,7 @@ import (
 // Experimental, as arrangements are:
 //
 //	{:name :tidepool
+//	 :knobs {:swell {:base 0.3 :tension 0.5}}
 //	 :drone {:steps [{:row 0 :pitch {:root -12} :gate 7 :gain 0.7}
 //	                 {:row 8 :pitch {:root -12} :gate 7 :gain 0.6}]}
 //	 :pad   {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :pad-density}]}
@@ -20,7 +21,9 @@ import (
 //	                  :chance :accent-chance :when {:pulse-gain 0.7}}]}}
 //
 // A slot it leaves out plays the built-in layer. A step's :gain is 1 unless
-// given; a pad strike takes none.
+// given; a pad strike takes none. A knob is {:base b :level l :tension t
+// :lo lo :hi hi}: its terms are 0 and its clamp 0..1 unless given, and a
+// layer names it as it names one of the engine's (:level :swell).
 func Arrangement(v any) (engine.ArrangementSpec, error) {
 	var s engine.ArrangementSpec
 	m, ok := asMap(v)
@@ -32,12 +35,19 @@ func Arrangement(v any) (engine.ArrangementSpec, error) {
 	}
 	for k := range m {
 		switch k {
-		case "name", "drone", "fifth", "pad", "air", "pulse":
+		case "name", "knobs", "drone", "fifth", "pad", "air", "pulse":
 		case "lead":
 			return s, fmt.Errorf("an arrangement can't replace :lead: its line is a walk no step can stand in for yet")
 		default:
-			return s, fmt.Errorf("unknown key :%s (want :name :drone :fifth :pad :air :pulse)", k)
+			return s, fmt.Errorf("unknown key :%s (want :name :knobs :drone :fifth :pad :air :pulse)", k)
 		}
+	}
+	if m["knobs"] != nil {
+		ks, err := arrangementKnobs(m["knobs"])
+		if err != nil {
+			return s, fmt.Errorf(":knobs: %w", err)
+		}
+		s.Knobs = ks
 	}
 	for _, sl := range []struct {
 		key string
@@ -53,6 +63,43 @@ func Arrangement(v any) (engine.ArrangementSpec, error) {
 		*sl.l = &ls
 	}
 	return s, nil
+}
+
+func arrangementKnobs(v any) (map[string]engine.KnobSpec, error) {
+	m, ok := asMap(v)
+	if !ok {
+		return nil, fmt.Errorf("want a map of knobs by name, got %s", show(v))
+	}
+	out := make(map[string]engine.KnobSpec, len(m))
+	for n, kv := range m {
+		km, ok := asMap(kv)
+		if !ok {
+			return nil, fmt.Errorf(":%s: want {:base b :level l :tension t}, got %s", n, show(kv))
+		}
+		ks := engine.KnobSpec{Hi: 1}
+		for k, x := range km {
+			f, ok := number(x)
+			if !ok {
+				return nil, fmt.Errorf(":%s: :%s wants a number, got %s", n, k, show(x))
+			}
+			switch k {
+			case "base":
+				ks.Base = f
+			case "level":
+				ks.Level = f
+			case "tension":
+				ks.Tension = f
+			case "lo":
+				ks.Lo = f
+			case "hi":
+				ks.Hi = f
+			default:
+				return nil, fmt.Errorf(":%s: unknown key :%s (want :base :level :tension :lo :hi)", n, k)
+			}
+		}
+		out[n] = ks
+	}
+	return out, nil
 }
 
 func arrangementLayer(v any) (engine.LayerSpec, error) {

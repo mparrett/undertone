@@ -123,3 +123,49 @@ func TestArrangementDegreeReads(t *testing.T) {
 		}
 	}
 }
+
+// An arrangement's knobs read with their defaults (terms 0, clamp 0..1),
+// write back, and read again as the same spec; a derive's map carries the
+// level and tension they follow.
+func TestArrangementKnobsRead(t *testing.T) {
+	v, err := Read(`{:name :test-knobs
+	 :knobs {:swell {:base 0.3 :tension 0.5}
+	         :busy {:level 0.1 :lo 0.2 :hi 0.9}}
+	 :air {:level :swell :steps [{:row 4 :pitch {:degree 0} :gate 2 :chance :busy}]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Arrangement(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]engine.KnobSpec{"swell": {Base: 0.3, Tension: 0.5, Hi: 1}, "busy": {Level: 0.1, Lo: 0.2, Hi: 0.9}}
+	if !reflect.DeepEqual(s.Knobs, want) {
+		t.Errorf("knobs %+v, want %+v", s.Knobs, want)
+	}
+	back, err := Read(s.EDN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := Arrangement(back); err != nil || !reflect.DeepEqual(again, s) {
+		t.Errorf("the EDN reads back as %+v, %v\n%s", again, err, s.EDN())
+	}
+	if err := engine.RegisterArrangement(s); err != nil {
+		t.Fatal(err)
+	}
+	bad, _ := Read(`{:name :x :knobs {:swell {:pitch 1}}}`)
+	if _, err := Arrangement(bad); err == nil || !strings.Contains(err.Error(), "unknown key :pitch") {
+		t.Errorf("an unknown knob key: %v", err)
+	}
+	d, err := DeriveSpec("dungeon", 3, 2, 0.7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p engine.Params
+	if err := Settings(&p, d); err != nil {
+		t.Fatal(err)
+	}
+	if p.Level != 2 || p.Tension != 0.7 {
+		t.Errorf("a derive's settings carry level %g tension %g; want 2 and 0.7", p.Level, p.Tension)
+	}
+}

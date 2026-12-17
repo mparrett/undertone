@@ -75,6 +75,13 @@ type Params struct {
 	// and keeps the rest. Experimental: the table is the engine's own, and
 	// which names exist may change.
 	Arrangement string
+	// Level and Tension are where the game stands, as the derive that made
+	// these settings saw it. The mood's lines have already turned them into
+	// the levels and chances above, so setting one alone moves none of
+	// those: only what reads them directly, an arrangement's own knobs
+	// (ArrangementSpec.Knobs). Experimental, as Arrangement is. A second
+	// axis, dread say, would be one more field here.
+	Level, Tension float64
 
 	// LeadDB, PadDB and BassDB trim the lead, the pad and a theme's grid bass,
 	// in dB, to balance a mix without re-authoring a patch. They are offsets,
@@ -1128,6 +1135,10 @@ func (p *Params) resolve() {
 	}
 }
 
+// maxLevel bounds Params.Level: deeper than any game goes, and small enough
+// that a knob's level term stays a number a gain can be clamped from.
+const maxLevel = 100
+
 // sanitized makes p safe to play. Parameters arrive from lg code and pages,
 // and a bad one used to panic the synth (a scale under 5 notes indexes past
 // its end in the pad; a bpm of zero or NaN makes rows infinitely long), which
@@ -1181,6 +1192,14 @@ func (p Params) sanitized() Params {
 	if math.IsNaN(p.Open) {
 		p.Open = 0
 	}
+	if !(p.Level >= 0) {
+		p.Level = 0
+	}
+	p.Level = min(p.Level, maxLevel)
+	if !(p.Tension >= 0) {
+		p.Tension = 0
+	}
+	p.Tension = min(p.Tension, 1)
 	p.Open = max(-1, min(p.Open, 1))
 	p.resolve()
 	if m := p.Memory; m != nil {

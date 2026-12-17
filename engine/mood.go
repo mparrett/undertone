@@ -40,7 +40,7 @@ type mood struct {
 	air         line
 	calm        int // the second drone's interval from the chord at low tension; positive floats above it
 	leadLift    int
-	palette     string // a name, looked up as the mood derives: a game's palette of that name is the one heard
+	palette     string   // a name, looked up as the mood derives: a game's palette of that name is the one heard
 	leads       []string // the seed picks one; repeats are the weights; none leaves the lead silent
 
 	// Drums, for rhythmic moods; the zero values leave them off.

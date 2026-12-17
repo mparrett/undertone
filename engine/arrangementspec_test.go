@@ -235,3 +235,16 @@ func TestArrangementDegreeBound(t *testing.T) {
 		}
 	}
 }
+
+// A layer with keys beside :steps writes one key and its value a line, as
+// Clojure lays out a map; a layer of steps alone stays on its slot's line.
+func TestArrangementEDNLayout(t *testing.T) {
+	s, _ := ArrangementSpecByName("flooded-ruins-murk")
+	want := ` :fifth {:level :drone-gain
+         :patch :drone
+         :steps [{:row 0 :pitch {:root -10} :gate 16 :gain 0.45}]}
+ :pad {:steps [{:row 0 :pitch {:strike 3} :gate 16 :chance :pad-density}]}`
+	if !strings.Contains(s.EDN(), want) {
+		t.Errorf("EDN:\n%s\nwant within it:\n%s", s.EDN(), want)
+	}
+}

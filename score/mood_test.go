@@ -97,6 +97,18 @@ func TestMoodKnobs(t *testing.T) {
 	if got := derive(s, 2, 0).PadDensity; math.Abs(got-0.75) > 1e-12 {
 		t.Errorf("a tensed pad density at level 2, tension 0: %v, want 0.75", got)
 	}
+	// a tensed curve with no clamp written is held to 0..1, as an
+	// arrangement's knob is, and is written with that clamp
+	s, err = read(with(":knob/pad-density {:base 0.55 :level 0.0}", ":knob/pad-density {:base 0.55 :level 0.1 :tension 0.5}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := derive(s, 5, 1).PadDensity; got != 1 {
+		t.Errorf("an unclamped tensed pad density at level 5, tension 1: %v, want 1", got)
+	}
+	if !strings.Contains(s.EDN(), ":knob/pad-density {:base 0.55 :level 0.1 :tension 0.5 :lo 0.0 :hi 1.0}") {
+		t.Errorf("the default clamp is not written:\n%s", s.EDN())
+	}
 	// pulse-gain is tension itself until a mood curves it
 	if got := derive(base, 0, 0.4).PulseGain; got != 0.4 {
 		t.Errorf("an uncurved pulse gain at tension 0.4: %v", got)
@@ -107,6 +119,9 @@ func TestMoodKnobs(t *testing.T) {
 	}
 	if got := derive(s, 0, 0.4).PulseGain; math.Abs(got-0.6) > 1e-12 {
 		t.Errorf("a pulse gain line of 0.2 at tension 0.4: %v, want 0.6", got)
+	}
+	if got := derive(s, 0, 1).PulseGain; got != 1 {
+		t.Errorf("a pulse gain line of 0.2 at full tension: %v, want it held at 1", got)
 	}
 	if !strings.Contains(s.EDN(), ":knob/pulse-gain {:base 0.2 :level 0.0}") {
 		t.Errorf("a curved pulse gain is not written:\n%s", s.EDN())

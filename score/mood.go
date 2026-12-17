@@ -437,6 +437,15 @@ func moodLine(l *engine.Line, v any, tensed bool) error {
 				return fmt.Errorf(":tension must be a number")
 			}
 			l.Tension = &t
+			// a curve of its own is clamped as an arrangement's knob is,
+			// to 0..1 where it does not say; the engine's rule, which it
+			// replaces, kept the knob in range
+			if _, has := m["lo"]; !has {
+				l.Lo = 0
+			}
+			if _, has := m["hi"]; !has {
+				l.Hi = 1
+			}
 		}
 	}
 	return onlyKeys(m, keys...)

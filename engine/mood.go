@@ -329,7 +329,7 @@ func (m *mood) derive(pal Palette, seed uint64, level int, tension float64) Para
 		PadDensity:  m.pad.knob(l, t, func(v float64) float64 { return v * (1 - float64(0.6*t)) }),
 		LeadDensity: m.leadDensity.knob(l, t, func(v float64) float64 { return v * (1 - float64(0.5*t)) }),
 		AirGain:     m.air.knob(l, t, func(v float64) float64 { return v + float64(0.1*t) }),
-		PulseGain:   m.pulse.knob(l, t, func(v float64) float64 { return v + t }),
+		PulseGain:   m.pulse.knob(l, t, func(v float64) float64 { return math.Min(1, math.Max(0, v+t)) }),
 		Grit:        t,
 		Open:        math.Max(-1, math.Min(1, m.open.at(l))),
 		Room:        m.room,

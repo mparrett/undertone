@@ -108,7 +108,7 @@ func TestOpenClampExports(t *testing.T) {
 		t.Error("a mood with no open line exports one")
 	}
 	s.Open.Lo = 0.3
-	if !strings.Contains(s.EDN(), ":open      {:base 0.0 :step 0.0 :lo 0.3}") {
+	if !strings.Contains(s.EDN(), ":open      {:base 0.0 :level 0.0 :lo 0.3}") {
 		t.Errorf("a clamped open line was dropped:\n%s", s.EDN())
 	}
 }
@@ -141,7 +141,7 @@ func TestDropEntriesNameOneLayer(t *testing.T) {
 	ph := *s.Phrasing
 	ph.Drop = []Layers{LayerLead, 0, LayerPulse, LayerPad | LayerAir}
 	s.Phrasing = &ph
-	if got := s.EDN(); !strings.Contains(got, ":drop [:lead :pulse]") {
+	if got := s.EDN(); !strings.Contains(got, ":drop [:slot/lead :slot/pulse]") {
 		t.Fatalf("the drop list was written as:\n%s", got)
 	}
 	p, _ := DeriveMood("dungeon", 1, 0, 1)

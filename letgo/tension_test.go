@@ -178,4 +178,14 @@ func TestDeriveMoodNamesTheMood(t *testing.T) {
 	if v.String() != ":mood/village" {
 		t.Errorf("derive-mood's :mood is %s, want :mood/village", v)
 	}
+	// and the name it returns, handed back, is the same mood, not the dungeon
+	for _, expr := range []string{
+		`(:mood (ambience/derive-mood :mood/village 3 2 0.3))`,
+		`(= (ambience/derive-mood :village 3 2 0.3) (ambience/derive-mood :mood/village 3 2 0.3))`,
+	} {
+		v, err := c.Run(expr)
+		if err != nil || (v.String() != ":mood/village" && v.String() != "true") {
+			t.Errorf("%s: %v, %v", expr, v, err)
+		}
+	}
 }

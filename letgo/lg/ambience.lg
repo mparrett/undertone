@@ -83,8 +83,10 @@
   signed-depth sugar below cannot reach every state. An unknown mood derives
   as the dungeon."
   [mood seed level tension]
-  (let [mood (if (contains? moods mood) mood :dungeon)]
-    ;; the table is keyed by bare names; a settings map names the mood :mood/dungeon
+  ;; the table is keyed by bare names; a settings map names the mood
+  ;; :mood/dungeon, and a mood this returned may come back in that spelling
+  (let [mood (if (and (keyword? mood) (= "mood" (namespace mood))) (keyword (name mood)) mood)
+        mood (if (contains? moods mood) mood :dungeon)]
     (assoc (derive-spec (get moods mood) seed level tension) :mood (keyword "mood" (name mood)))))
 
 (defn derive-dungeon [seed depth tension] (derive-mood :dungeon seed depth tension))

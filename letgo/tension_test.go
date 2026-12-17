@@ -165,3 +165,27 @@ func TestTensionFallCanEase(t *testing.T) {
 		}
 	}
 }
+
+// derive-mood tags its map with the mood as a settings map names one,
+// :mood/village, which set-parameters takes; the table it looks the mood up
+// in stays keyed by the bare name.
+func TestDeriveMoodNamesTheMood(t *testing.T) {
+	c, _ := tensionLG(t)
+	v, err := c.Run(`(let [d (ambience/derive-mood :village 3 2 0.3)] (undertone/set-parameters d) (:mood d))`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.String() != ":mood/village" {
+		t.Errorf("derive-mood's :mood is %s, want :mood/village", v)
+	}
+	// and the name it returns, handed back, is the same mood, not the dungeon
+	for _, expr := range []string{
+		`(:mood (ambience/derive-mood :mood/village 3 2 0.3))`,
+		`(= (ambience/derive-mood :village 3 2 0.3) (ambience/derive-mood :mood/village 3 2 0.3))`,
+	} {
+		v, err := c.Run(expr)
+		if err != nil || (v.String() != ":mood/village" && v.String() != "true") {
+			t.Errorf("%s: %v, %v", expr, v, err)
+		}
+	}
+}

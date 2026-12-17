@@ -80,6 +80,9 @@ class Page:
         self.pg = self.ctx.new_page()
         self.errors = []
         self.pg.on("pageerror", lambda e: self.errors.append(str(e)))
+        # a grid the engine's reader refuses is logged ("grid: …") and not played, and the
+        # page built it, so it is a page error too
+        self.pg.on("console", lambda m: m.text.startswith("grid:") and self.errors.append(m.text))
         # the page asks before a chain's link replaces slots: answer says what it is told, and
         # asked keeps what it said. Unanswered, a question is a failure of the check that met it.
         self.asked, self.answer = [], answer

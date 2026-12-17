@@ -21,6 +21,19 @@ import (
 type ArrangementSpec struct {
 	Name                          string
 	Drone, Fifth, Pad, Air, Pulse *LayerSpec
+	// Knobs are the arrangement's own, by name, which its layers may name
+	// wherever they name a knob (Level, ChanceKnob, When). A knob follows
+	// where the game stands (Params.Level, Tension) on a curve of its own,
+	// so a layer can answer tension in its own way rather than borrow a
+	// mood's curve for another layer.
+	Knobs map[string]KnobSpec
+}
+
+// KnobSpec is a knob's curve: Base + Level×level + Tension×tension, clamped
+// to Lo..Hi. A gain or a chance it feeds wants Lo 0 and Hi 1 at most; Hi
+// above 1 lets a gain go louder than a mood's levels reach.
+type KnobSpec struct {
+	Base, Level, Tension, Lo, Hi float64
 }
 
 // LayerSpec is one slot's replacement. Level, Patch and Every left zero keep
@@ -101,6 +114,8 @@ const (
 	// do, in any scale: a scale has five tones at least (Params' check), so
 	// degree ±10 is two octaves at most, and the octave moves two more.
 	maxDegree, maxOctave = 10, 2
+	// a knob's terms and its clamp: enough for a gain of 0..4 from any level
+	maxKnobs, maxKnobTerm = 8, 4
 )
 
 func nameOf[T comparable](m map[string]T, v T) string {
@@ -137,13 +152,18 @@ func (s ArrangementSpec) build() (*arrangement, error) {
 		return nil, fmt.Errorf("%q is a built-in arrangement; register yours under a name of its own", s.Name)
 	}
 	a := builtinArrangement
+	k, err := s.knobs()
+	if err != nil {
+		return nil, err
+	}
+	a.curves = k.curves
 	replaced := false
 	for _, sl := range s.slots() {
 		ls := *sl.l
 		if ls == nil {
 			continue
 		}
-		ly, err := ls.build(sl.i)
+		ly, err := ls.build(sl.i, k)
 		if err != nil {
 			return nil, fmt.Errorf(":%s: %w", sl.name, err)
 		}
@@ -156,7 +176,69 @@ func (s ArrangementSpec) build() (*arrangement, error) {
 	return &a, nil
 }
 
-func (ls *LayerSpec) build(i int) (layer, error) {
+// knobSet is what a spec's knob names resolve to: the engine's own, read from
+// Params, or the spec's curves.
+type knobSet struct {
+	curves []curve
+}
+
+// knobs checks the spec's knobs and makes their curves, in name order.
+func (s ArrangementSpec) knobs() (knobSet, error) {
+	if len(s.Knobs) > maxKnobs {
+		return knobSet{}, fmt.Errorf("want %d knobs at most, got %d", maxKnobs, len(s.Knobs))
+	}
+	var k knobSet // nil curves without knobs, as the built-in tables have
+	if len(s.Knobs) > 0 {
+		k.curves = make([]curve, 0, len(s.Knobs))
+	}
+	for _, n := range slices.Sorted(maps.Keys(s.Knobs)) {
+		ks := s.Knobs[n]
+		if n == "" {
+			return k, fmt.Errorf("a knob needs a name")
+		}
+		if _, ok := knobNames[n]; ok {
+			return k, fmt.Errorf("knob %q is the engine's; name yours something else", n)
+		}
+		for _, t := range []struct {
+			k string
+			v float64
+		}{{"base", ks.Base}, {"level", ks.Level}, {"tension", ks.Tension}} {
+			if !(t.v >= -maxKnobTerm && t.v <= maxKnobTerm) {
+				return k, fmt.Errorf("knob %q: :%s %g is out of -%d..%d", n, t.k, t.v, maxKnobTerm, maxKnobTerm)
+			}
+		}
+		if !(ks.Lo >= 0 && ks.Lo < ks.Hi && ks.Hi <= maxKnobTerm) {
+			return k, fmt.Errorf("knob %q: want 0 <= :lo < :hi <= %d, got %g and %g", n, maxKnobTerm, ks.Lo, ks.Hi)
+		}
+		k.curves = append(k.curves, curve{name: n, base: ks.Base, level: ks.Level, tension: ks.Tension, lo: ks.Lo, hi: ks.Hi})
+	}
+	return k, nil
+}
+
+// value is the knob named n as a layer reads it. The curves are the
+// arrangement's own from here, so a pointer into them stays put.
+func (k knobSet) value(n string) (value, bool) {
+	if kn, ok := knobNames[n]; ok {
+		return value{knob: kn}, true
+	}
+	for i := range k.curves {
+		if k.curves[i].name == n {
+			return value{cv: &k.curves[i]}, true
+		}
+	}
+	return value{}, false
+}
+
+func (k knobSet) list() string {
+	names := slices.Collect(maps.Keys(knobNames))
+	for _, c := range k.curves {
+		names = append(names, c.name)
+	}
+	slices.Sort(names)
+	return strings.Join(names, " ")
+}
+
+func (ls *LayerSpec) build(i int, k knobSet) (layer, error) {
 	ly := builtinLayers[i]
 	ly.steps = nil
 	pad := i == 2
@@ -164,12 +246,12 @@ func (ls *LayerSpec) build(i int) (layer, error) {
 		return ly, fmt.Errorf("the pad takes no :level, :patch or :every: its strikes are voiced on the pad's patch and level")
 	}
 	if ls.Level != "" {
-		k, ok := knobNames[ls.Level]
+		v, ok := k.value(ls.Level)
 		if !ok {
-			return ly, fmt.Errorf(":level %q is not a knob (%s)", ls.Level, knobList())
+			return ly, fmt.Errorf(":level %q is not a knob (%s)", ls.Level, k.list())
 		}
-		ly.on, ly.gain = audible(k), value{knob: k}
-		if k == knobPulseLevel {
+		ly.on, ly.gain = guard{knob: v.knob, above: 0.01, cv: v.cv}, v
+		if v.knob == knobPulseLevel {
 			// the level is 0.35 at least, so it would never fall silent:
 			// guard on the gain under it, as the built-in pulse does
 			ly.on = audible(knobPulseGain)
@@ -197,7 +279,7 @@ func (ls *LayerSpec) build(i int) (layer, error) {
 		return ly, fmt.Errorf("the pad strikes at most twice a pattern, got %d steps", len(ls.Steps))
 	}
 	for j, ss := range ls.Steps {
-		st, err := ss.build(pad)
+		st, err := ss.build(pad, k)
 		if err != nil {
 			return ly, fmt.Errorf("step %d: %w", j, err)
 		}
@@ -209,7 +291,7 @@ func (ls *LayerSpec) build(i int) (layer, error) {
 	return ly, nil
 }
 
-func (ss StepSpec) build(pad bool) (step, error) {
+func (ss StepSpec) build(pad bool, k knobSet) (step, error) {
 	var st step
 	if ss.Row < 0 || ss.Row >= rows {
 		return st, fmt.Errorf(":row %d is out of 0..15", ss.Row)
@@ -223,11 +305,11 @@ func (ss StepSpec) build(pad bool) (step, error) {
 		if !ss.Drawn {
 			return st, fmt.Errorf("a chance knob on a step not Drawn")
 		}
-		k, ok := knobNames[ss.ChanceKnob]
+		v, ok := k.value(ss.ChanceKnob)
 		if !ok {
-			return st, fmt.Errorf(":chance %q is not a knob (%s)", ss.ChanceKnob, knobList())
+			return st, fmt.Errorf(":chance %q is not a knob (%s)", ss.ChanceKnob, k.list())
 		}
-		st.draws, st.chance = true, value{knob: k}
+		st.draws, st.chance = true, v
 	case !ss.Drawn && ss.Chance != 0:
 		return st, fmt.Errorf("a chance of %g on a step not Drawn", ss.Chance)
 	case ss.Chance < 0 || ss.Chance > 1:
@@ -236,14 +318,14 @@ func (ss StepSpec) build(pad bool) (step, error) {
 		st.draws, st.chance = true, value{c: ss.Chance}
 	}
 	if ss.When != "" {
-		k, ok := knobNames[ss.When]
+		v, ok := k.value(ss.When)
 		if !ok {
-			return st, fmt.Errorf(":when %q is not a knob (%s)", ss.When, knobList())
+			return st, fmt.Errorf(":when %q is not a knob (%s)", ss.When, k.list())
 		}
 		if ss.Above < -1 || ss.Above > 2 {
 			return st, fmt.Errorf(":when's threshold %g is out of -1..2", ss.Above)
 		}
-		st.on = guard{k, ss.Above}
+		st.on = guard{knob: v.knob, above: ss.Above, cv: v.cv}
 	}
 	p := ss.Pitch
 	strike := p.From == "strike"
@@ -311,10 +393,6 @@ func (ss StepSpec) build(pad bool) (step, error) {
 		return st, fmt.Errorf("only a :chord pitch takes an interval knob")
 	}
 	return st, nil
-}
-
-func knobList() string {
-	return strings.Join(slices.Sorted(maps.Keys(knobNames)), " ")
 }
 
 // specOf writes a table back as a spec: what ArrangementSpecByName returns
@@ -432,6 +510,7 @@ func ArrangementSpecByName(name string) (ArrangementSpec, bool) {
 }
 
 func (s ArrangementSpec) clone() ArrangementSpec {
+	s.Knobs = maps.Clone(s.Knobs)
 	for _, sl := range s.slots() {
 		if *sl.l != nil {
 			c := **sl.l
@@ -450,6 +529,34 @@ func (s ArrangementSpec) clone() ArrangementSpec {
 func (s ArrangementSpec) EDN() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "{:name :%s", s.Name)
+	if len(s.Knobs) > 0 {
+		// a knob a line, its terms in the order the curve adds them; a clamp
+		// appears where it is not the 0..1 a reader fills in
+		const open = "\n :knobs {"
+		for i, n := range slices.Sorted(maps.Keys(s.Knobs)) {
+			ks := s.Knobs[n]
+			if i == 0 {
+				b.WriteString(open)
+			} else {
+				b.WriteString("\n" + strings.Repeat(" ", len(open)-1))
+			}
+			fmt.Fprintf(&b, ":%s {:base %s", n, num(ks.Base))
+			if ks.Level != 0 {
+				fmt.Fprintf(&b, " :level %s", num(ks.Level))
+			}
+			if ks.Tension != 0 {
+				fmt.Fprintf(&b, " :tension %s", num(ks.Tension))
+			}
+			if ks.Lo != 0 {
+				fmt.Fprintf(&b, " :lo %s", num(ks.Lo))
+			}
+			if ks.Hi != 1 {
+				fmt.Fprintf(&b, " :hi %s", num(ks.Hi))
+			}
+			b.WriteString("}")
+		}
+		b.WriteString("}")
+	}
 	for _, sl := range s.slots() {
 		ls := *sl.l
 		if ls == nil {

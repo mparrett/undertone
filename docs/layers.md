@@ -345,7 +345,24 @@ the format may change.
   pad, air and pulse slots. A slot the arrangement leaves out plays the
   built-in layer.
 - `ArrangementSpecByName` reads a built-in one back as a starting point.
-- It names only the built-in knobs: there are no curves of its own.
+- It can have knobs of its own (`:knobs`), each a curve over where the game
+  stands: `{:base b :level l :tension t :lo lo :hi hi}`, terms 0 and clamp
+  0..1 unless given. A layer names one wherever it names a built-in knob, as a
+  level, a chance or a `:when`:
+
+  ```clojure
+  {:name :musicbox
+   :knobs {:box {:base 0.3 :tension 0.5}}
+   :air {:level :box
+         :steps [{:row 0 :pitch {:degree 0} :gate 2 :chance :box}]}}
+  ```
+
+  This differs from slice 3's design in one way: the curve is read as the
+  pattern is drawn, from the level and tension a derive hands on
+  (`Params.Level`, `Params.Tension`, the `level` and `tension` settings),
+  rather than resolved into a field a host can set. A host moves one only by
+  moving level or tension. Slice 4 settles which way moods take, and a second
+  axis (dread, say) would be one more term and one more field.
 - The lead can't be replaced.
 - The pad's strikes take only a row, a gate, a chance and a tone count, since
   voicing sets their patch and level.

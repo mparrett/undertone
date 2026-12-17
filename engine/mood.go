@@ -314,6 +314,8 @@ func (m *mood) derive(pal Palette, seed uint64, level int, tension float64) Para
 		LeadLift:    m.leadLift,
 		Palette:     pal,
 		Seed:        seed,
+		Level:       l,
+		Tension:     t,
 		DrumGain:    m.drums.at(l),
 		DrumBusy:    m.busy.at(l),
 		Swing:       m.swing,

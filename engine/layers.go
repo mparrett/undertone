@@ -111,26 +111,54 @@ func (s slot) of(pl *Palette) Patch {
 	return pl.Pulse
 }
 
-// value is a constant, or a knob when one is named.
+// curve is an arrangement's own knob: base + level×Level + tension×Tension,
+// clamped to lo..hi. The arrangement holds its curves for as long as it
+// lives, so a value points at one without copying it.
+type curve struct {
+	name                         string
+	base, level, tension, lo, hi float64
+}
+
+func (c *curve) of(p *Params) float64 {
+	// float64() rounds each product, so arm64 cannot fuse a multiply-add
+	// that amd64 does not: a curve sounds the same on both
+	return max(c.lo, min(c.hi, c.base+float64(c.level*p.Level)+float64(c.tension*p.Tension)))
+}
+
+// value is a constant, or a knob or a curve when one is named.
 type value struct {
 	c    float64
 	knob knob
+	cv   *curve
 }
 
 func (v value) at(p *Params) float64 {
-	if v.knob != noKnob {
+	switch {
+	case v.cv != nil:
+		return v.cv.of(p)
+	case v.knob != noKnob:
 		return v.knob.of(p)
 	}
 	return v.c
 }
 
-// guard passes when its knob is above its threshold, or always without one.
+// guard passes when its knob or curve is above its threshold, or always
+// without one.
 type guard struct {
 	knob  knob
 	above float64
+	cv    *curve
 }
 
-func (g guard) pass(p *Params) bool { return g.knob == noKnob || g.knob.of(p) > g.above }
+func (g guard) pass(p *Params) bool {
+	switch {
+	case g.cv != nil:
+		return g.cv.of(p) > g.above
+	case g.knob != noKnob:
+		return g.knob.of(p) > g.above
+	}
+	return true
+}
 
 type pitchKind uint8
 
@@ -197,7 +225,7 @@ type layer struct {
 
 // audible guards a layer on its gain: one at or below 0.01 is not worth a
 // voice (aurora has no drone).
-func audible(k knob) guard { return guard{k, 0.01} }
+func audible(k knob) guard { return guard{knob: k, above: 0.01} }
 
 func pulseStep(row int, chance value, draws bool, on guard, semis int, gain float64) step {
 	return step{row: row, on: on, draws: draws, chance: chance,
@@ -231,8 +259,8 @@ var builtinLayers = [...]layer{
 			pulseStep(8, value{}, false, guard{}, -24, 1),
 			pulseStep(4, value{knob: knobPulseGain}, true, guard{}, -24, 0.8),
 			pulseStep(12, value{knob: knobPulseGain}, true, guard{}, -24, 0.8),
-			pulseStep(6, value{knob: knobAccentChance}, true, guard{knobPulseGain, 0.7}, -12, 0.5),
-			pulseStep(14, value{knob: knobAccentChance}, true, guard{knobPulseGain, 0.7}, -12, 0.5),
+			pulseStep(6, value{knob: knobAccentChance}, true, guard{knob: knobPulseGain, above: 0.7}, -12, 0.5),
+			pulseStep(14, value{knob: knobAccentChance}, true, guard{knob: knobPulseGain, above: 0.7}, -12, 0.5),
 		}},
 }
 
@@ -241,6 +269,7 @@ var builtinLayers = [...]layer{
 type arrangement struct {
 	ls       [len(builtinLayers)]layer
 	replaced [len(builtinLayers)]bool
+	curves   []curve // its own knobs, which its layers' values point into
 }
 
 var builtinArrangement = arrangement{ls: builtinLayers}
@@ -359,7 +388,7 @@ func floodedRuins(more ...map[int]layer) map[int]layer {
 			steps: []step{
 				{row: 0, pitch: pitch{kind: pitchRoot, semis: -12}, gate: 7, gain: 0.7},
 				{row: 8, pitch: pitch{kind: pitchRoot, semis: -12}, gate: 7, gain: 0.6},
-				{row: 12, on: guard{knobPulseGain, 0.5}, pitch: pitch{kind: pitchRoot, semis: -12}, gate: 3, gain: 0.4},
+				{row: 12, on: guard{knob: knobPulseGain, above: 0.5}, pitch: pitch{kind: pitchRoot, semis: -12}, gate: 3, gain: 0.4},
 			}},
 		// one chord tone held through the pattern: a long breath under it
 		2: {track: 2, patch: slotPad,
@@ -378,7 +407,7 @@ func floodedRuins(more ...map[int]layer) map[int]layer {
 				pulseStep(3, value{knob: knobPulseGain}, true, guard{}, -24, 0.6),
 				pulseStep(8, value{knob: knobPulseGain}, true, guard{}, -24, 0.6),
 				pulseStep(14, value{knob: knobPulseGain}, true, guard{}, -24, 0.6),
-				pulseStep(13, value{knob: knobAccentChance}, true, guard{knobPulseGain, 0.7}, -12, 0.5),
+				pulseStep(13, value{knob: knobAccentChance}, true, guard{knob: knobPulseGain, above: 0.7}, -12, 0.5),
 			}},
 	}
 	for _, m := range more {

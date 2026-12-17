@@ -10,7 +10,8 @@ package engine
 //     every row. The pattern is drawn again at the new levels, as an AtOnce
 //     change draws it, so notes already sounding fade to them.
 //   - Chances and the tempo (the densities, drum busy, swing, feel, the
-//     room, BPM) move at each pattern boundary: a pattern is drawn whole from
+//     room, BPM, and the level and tension an arrangement's knobs read)
+//     move at each pattern boundary: a pattern is drawn whole from
 //     one set of them, and a tempo that moved mid-pattern would move the
 //     boundary a game may be counting to.
 //   - Everything else is one thing or another (the key and scale, the lead,
@@ -140,4 +141,8 @@ func blendChances(p, a, b *Params, f float64) {
 	p.Feel = lerp(a.Feel, b.Feel, f)
 	p.Room.Size = lerp(a.Room.Size, b.Room.Size, f)
 	p.Room.Damp = lerp(a.Room.Damp, b.Room.Damp, f)
+	// an arrangement's knobs read these for gains and chances alike, and a
+	// chance moves only where a pattern is drawn whole
+	p.Level = lerp(a.Level, b.Level, f)
+	p.Tension = lerp(a.Tension, b.Tension, f)
 }

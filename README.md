@@ -389,6 +389,11 @@ authored. They add to the game's: derive-spec hands them over as
 `:mood-lead-db` and `:mood-pad-db`, so a game's `:lead-db` holds across
 mood changes and each mood keeps its own correction.
 
+derive-spec also hands over the `:level` and `:tension` it derived from.
+The mood's levels and chances have already read them, so sending one alone
+moves nothing of the mood's: only an arrangement's own knobs follow them
+(experimental, `docs/layers.md`).
+
 ```clojure
 (undertone/set-parameters {:lead-db -3 :bass-db 2} :now)
 ```

@@ -192,6 +192,8 @@ var settingNumbers = []struct {
 	{"pad-db", func(p *engine.Params) *float64 { return &p.PadDB }},
 	{"bass-db", func(p *engine.Params) *float64 { return &p.BassDB }},
 	{"feel", func(p *engine.Params) *float64 { return &p.Feel }},
+	{"level", func(p *engine.Params) *float64 { return &p.Level }},
+	{"tension", func(p *engine.Params) *float64 { return &p.Tension }},
 	{"mood-lead-db", func(p *engine.Params) *float64 { return &p.MoodLeadDB }},
 	{"mood-pad-db", func(p *engine.Params) *float64 { return &p.MoodPadDB }},
 }
@@ -251,6 +253,10 @@ func Derived(p engine.Params, palette string, phrasing, memory any) Pairs {
 		// always present, so a mood with no trims clears the last mood's
 		{"mood-lead-db", p.MoodLeadDB},
 		{"mood-pad-db", p.MoodPadDB},
+		// where the game stands, for an arrangement's knobs; the mood's
+		// lines have read them already
+		{"level", p.Level},
+		{"tension", p.Tension},
 		{"mood-phrasing", phrasing},
 		{"mood-memory", memory},
 		{"palette", pal},

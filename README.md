@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="128" alt="undertone logo: a pixel-art dungeon tunnel with a speaker sending a sound wave toward a doorway"></p>
+
 # undertone
 
 A small generative-ambience engine for games, with a binding for

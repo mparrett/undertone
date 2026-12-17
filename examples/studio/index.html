@@ -413,11 +413,13 @@
   #guide .resetrow { display: flex; align-items: center; gap: 12px; margin: 10px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--mut); }
   #guide .resetrow button { flex: none; }
   @media (max-width: 600px) { #guide .resetrow { flex-direction: column; align-items: flex-start; gap: 6px; } }
-  #guide h3 { font-size: 12px; letter-spacing: .1em; color: var(--mut); margin: 14px 0 4px; }
+  #guide h3 { font-size: 12px; letter-spacing: .1em; color: var(--mut); margin: 24px 0 6px; }
   #guide p, #guide li { color: var(--fg); margin: 4px 0; }
   #guide ol, #guide ul { padding-left: 1.3em; margin: 4px 0; }
   #guide code, #guide pre { color: var(--src); }
   #guide pre { background: var(--bg); padding: 8px 10px; border-radius: 6px; overflow-x: auto; margin: 6px 0; }
+  /* the map of the pieces (pieces.d2, drawn with d2) */
+  #guide img.map { display: block; width: 100%; max-width: 640px; height: auto; margin: 8px 0 12px; }
   kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
   label.listen { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; letter-spacing: .12em; color: var(--mut); }
   label.listen input { flex: 1; min-width: 0; accent-color: var(--mut); }
@@ -594,8 +596,11 @@
         <b>library</b> to edit it; it plays as a lead of one gate row. Your copy goes under a new name, and
         every slot and lead that names it follows your edits.</li>
     </ul>
-    <p>A <b>mood</b> ties them together. It is the arrangement: scales and key, tempo, how loud each layer is and how busy the
-    drums are at each level, the room, and which palette and leads to play. The game moves the mood's
+    <h3>HOW THE PIECES FIT</h3>
+    <a href="pieces.svg" target="_blank" title="open the diagram full size"><img class="map" src="pieces.svg" alt="The game moves the mood with level, tension and seed, and fires shots on events. The mood picks its palette and, by seed, one of its leads; an arrangement, picked beside it for now, says what each layer plays and plays the palette's slots. A theme plays over the mood. Shots, leads and palettes are all made of patches."></a>
+    <p>A <b>mood</b> ties them together: scales and key, tempo, how loud each layer is and how busy the
+    drums are at each level, the room, and which palette and leads to play. An <b>arrangement</b>, picked beside the mood for
+    now, replaces what some of its layers play and keeps the rest. The game moves the mood's
     <b>level</b> (how deep it is) and <b>tension</b> (how dangerous); the <b>seed</b> picks among the mood's choices. So the music
     is a mood playing its palette and a lead, and the game's shots sound over it.</p>
     <p>The right column shows it as a tree. <b>this mood</b>: the mood picked at the top, its leads (▶ marks the one the

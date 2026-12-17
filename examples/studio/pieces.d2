@@ -1,0 +1,31 @@
+# How the studio's pieces relate, for HOW TO USE THE STUDIO. Colours are the
+# page's kinds (palette, lead, shot, patch). Regenerate after an edit:
+#   d2 --theme 200 --pad 8 examples/studio/pieces.d2 examples/studio/pieces.svg
+vars: { d2-config: { theme-id: 200 } }
+style: { fill: transparent }
+direction: down
+
+classes: {
+  box: { style: { font-color: "#111"; bold: true; font-size: 18; border-radius: 6; stroke-width: 0 } }
+  note: { style: { stroke-width: 2; font-size: 14 } }
+}
+
+game: "game" { class: box; style.fill: "#a39e8f" }
+mood: "mood\nkey · scale · tempo · room\nhow loud and busy each layer is" { class: box; style.fill: "#9cc46a" }
+arrangement: "arrangement\nwhat each layer plays, and when\n(experimental)" { class: box; style.fill: "#5fa8c9" }
+palette: "palette\na sound per slot:\ndrone fifth pad air pulse bass drums" { class: box; style.fill: "#a08fd0" }
+leads: "leads\nthe melody's sound" { class: box; style.fill: "#e0b84f" }
+theme: "theme\nwritten grids over the bed" { class: box; style.fill: "#f0962e" }
+shot: "shot\na sound effect" { class: box; style.fill: "#ec5a9d" }
+patches: "patches\nunits: env osc svf out …" { class: box; style.fill: "#58c4b3" }
+
+game -> mood: "level · tension · seed" { class: note }
+game -> shot: "events" { class: note }
+mood -> palette { class: note }
+mood -> leads: "seed picks one" { class: note }
+mood -> arrangement: "picked beside it, for now" { class: note; style.stroke-dash: 4 }
+arrangement -> palette: "plays its slots" { class: note }
+theme -> mood: "plays over" { class: note; style.stroke-dash: 4 }
+palette -> patches { class: note }
+leads -> patches { class: note }
+shot -> patches { class: note }

@@ -211,7 +211,7 @@ func TestMoodLayersSettings(t *testing.T) {
 	if err := Settings(&p, withLayers); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(p.MoodArrangement, "mood/") || p.Arrangement != "flooded-ruins" {
+	if !strings.HasPrefix(p.MoodArrangement, "mood-layers-") || p.Arrangement != "flooded-ruins" {
 		t.Errorf("after the mood: mood %q, host %q", p.MoodArrangement, p.Arrangement)
 	}
 	plain, _ := DeriveSpec("dungeon", 3, 2, 0)
@@ -221,7 +221,7 @@ func TestMoodLayersSettings(t *testing.T) {
 	if p.MoodArrangement != "" || p.Arrangement != "flooded-ruins" {
 		t.Errorf("after a mood without layers: mood %q, host %q", p.MoodArrangement, p.Arrangement)
 	}
-	if err := Settings(&p, Pairs{{"mood-arrangement", Keyword("mood/nothing")}}); err == nil {
+	if err := Settings(&p, Pairs{{"mood-arrangement", Keyword("arrangement/mood-layers-nothing")}}); err == nil {
 		t.Error("an unknown mood arrangement was taken")
 	}
 }

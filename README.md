@@ -185,7 +185,7 @@ start from:
    :kit [{:note 33 :patch :patch/slam} :default :default]})
 (undertone/register-lead {:name :glass :gate 1 :patch [[:env 0.001 1.2 0 0.6] [:osc 0 :sine 0 1]
                                                          [:mul] [:send 0.5] [:out 0.5 0.5]]})
-(undertone/set-parameters {:palette :ember :lead :glass})
+(undertone/set-parameters {:palette :palette/ember :lead :lead/glass})
 ```
 
 A palette's keys say which slot's sound they set (`:sound/drone`), and a
@@ -372,7 +372,7 @@ so it needs `:go/version` and no `:go/interop`:
 lg:
 
 ```clojure
-(undertone/set-parameters {:mood :dungeon :bpm 54.0 :root 38 :drone-gain 0.5})
+(undertone/set-parameters {:mood :mood/dungeon :bpm 54.0 :root 38 :drone-gain 0.5})
 (undertone/music-start)
 (undertone/trigger {:shot :footstep :gain 0.3 :pan 0.4})
 ```
@@ -380,10 +380,15 @@ lg:
 A map sets only the keys it names; the rest keep their values. To balance
 the mix, `:lead-db`, `:pad-db` and `:bass-db` (a theme's grid bass) trim
 those layers in dB, 0 being as authored, and `:mute` silences layers by
-name (`[:lead :drums]`; `[]` unmutes). With `:now`, notes
+name (`[:slot/lead :slot/drums]`; `[]` unmutes). With `:now`, notes
 already sounding fade to the new level.
 
-`:bass` names the lead instrument (`:reed`, `:bell`, any lead) a theme's bass
+A map's keys are bare, since each is a setting; a value that names something
+says what it names: `:mood/dungeon`, `:palette/ember`, `:lead/reed` (for
+`:lead` and `:bass`), `:groove/amble`, `:arrangement/flooded-ruins`, and
+`:slot/` in `:mute`. `:none` stays bare. The bare names still read for now.
+
+`:bass` names the lead instrument (`:lead/reed`, `:lead/bell`, any lead) a theme's bass
 lane plays. A built-in lead plays at a gain measured to match the string
 bass; a registered one at 3.4 times its `:out`, as a palette bass does. It belongs to the
 palette, so the next `:mood` or `:palette` brings that palette's bass back;

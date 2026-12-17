@@ -22,13 +22,31 @@ func Settings(p *engine.Params, v any) error {
 	if err := retiredKey(m, "bell-density", "bell-lift"); err != nil {
 		return err
 	}
+	// the names a settings map refers to, namespaced (:palette/dungeon,
+	// :lead/reed), read before p changes so a wrong one leaves nothing behind
 	var pal *engine.Palette
-	if s, ok := name(m["palette"]); ok {
+	if m["palette"] != nil {
+		s, err := ref(m["palette"], "palette")
+		if err != nil {
+			return fmt.Errorf(":palette: %w", err)
+		}
 		bank, ok := engine.PaletteByName(s)
 		if !ok {
-			return fmt.Errorf("unknown palette %q", s)
+			return fmt.Errorf("unknown palette :palette/%s", s)
 		}
 		pal = &bank
+	}
+	mood, setMood, err := refOrNone(m, "mood", "mood")
+	if err != nil {
+		return err
+	}
+	groove, setGroove, err := refOrNone(m, "groove", "groove")
+	if err != nil {
+		return err
+	}
+	lead, setLead, err := refOrNone(m, "lead", "lead")
+	if err != nil {
+		return err
 	}
 	bass, err := bassName(m)
 	if err != nil {
@@ -36,27 +54,21 @@ func Settings(p *engine.Params, v any) error {
 	}
 	// an arrangement other than the built-in six: experimental, and checked
 	// before p changes like :palette
-	arr, setArr := name(m["arrangement"])
-	if setArr {
-		if arr == "none" {
-			arr = ""
-		}
-		if arr != "" && !slices.Contains(engine.ArrangementNames(), arr) {
-			return fmt.Errorf("unknown arrangement %q", arr)
-		}
+	arr, setArr, err := refOrNone(m, "arrangement", "arrangement")
+	if err != nil {
+		return err
+	}
+	if arr != "" && !slices.Contains(engine.ArrangementNames(), arr) {
+		return fmt.Errorf("unknown arrangement :arrangement/%s", arr)
 	}
 	// the mood's own layers, as a derived map hands them on: a name a derive
 	// registered, or :none for a mood with none; absent keeps the current
-	moodArr, setMoodArr := name(m["mood-arrangement"])
-	if setMoodArr {
-		if moodArr == "none" {
-			moodArr = ""
-		}
-		if _, ok := engine.ArrangementSpecByName(moodArr); moodArr != "" && !ok {
-			return fmt.Errorf("unknown mood arrangement %q", moodArr)
-		}
-	} else if m["mood-arrangement"] != nil {
-		return fmt.Errorf(":mood-arrangement wants a name or :none, got %s", show(m["mood-arrangement"]))
+	moodArr, setMoodArr, err := refOrNone(m, "mood-arrangement", "arrangement")
+	if err != nil {
+		return err
+	}
+	if _, ok := engine.ArrangementSpecByName(moodArr); moodArr != "" && !ok {
+		return fmt.Errorf("unknown mood arrangement :arrangement/%s", moodArr)
 	}
 	// The mood's temperament, as a derived map hands it on: present and nil
 	// is a mood with none, absent keeps the current one. Read before p
@@ -97,8 +109,8 @@ func Settings(p *engine.Params, v any) error {
 	// :mood selects the patch palette, which is the one thing not expressible
 	// as a scalar in the map. Deriving a throwaway params for the mood is how
 	// the host gets that palette without exporting the patch tables.
-	if s, ok := name(m["mood"]); ok {
-		if d, ok := engine.DeriveMood(s, 1, 0, 0); ok {
+	if setMood && mood != "" {
+		if d, ok := engine.DeriveMood(mood, 1, 0, 0); ok {
 			// The palette's lead track holds the mood's seed-1 lead, so its name and
 			// gate come too; a :lead below still overrides all three.
 			p.Palette = d.Palette
@@ -139,11 +151,8 @@ func Settings(p *engine.Params, v any) error {
 			p.Scale = sc
 		}
 	}
-	if s, ok := name(m["groove"]); ok {
-		if s == "none" {
-			s = ""
-		}
-		p.Groove = s
+	if setGroove {
+		p.Groove = groove
 	}
 	if setMute {
 		p.Mute = mute
@@ -161,8 +170,8 @@ func Settings(p *engine.Params, v any) error {
 			*o.dst = !on
 		}
 	}
-	if s, ok := name(m["lead"]); ok {
-		if s == "none" {
+	if setLead {
+		if lead == "" {
 			// As a lead-less mood derives: no name, so the generator plays
 			// nothing, and the bell lead back on the lead track, where a
 			// grid's authored lead plays. Every bank, registered ones too, starts
@@ -173,7 +182,7 @@ func Settings(p *engine.Params, v any) error {
 			}
 			p.LeadName, p.LeadGate, p.Palette.Lead = "", 0, bank.Lead
 		} else {
-			engine.ApplyLead(p, s)
+			engine.ApplyLead(p, lead)
 		}
 	}
 	// After :mood and :palette, which bring their own bass: a :bass in the
@@ -236,15 +245,16 @@ func Derived(p engine.Params, palette string, phrasing, memory any) Pairs {
 	for i, d := range p.Scale {
 		scale[i] = int64(d)
 	}
-	or := func(s string) any {
+	// a name as a settings map refers to it, :lead/reed; "" is :none
+	or := func(ns, s string) any {
 		if s == "" {
 			return Keyword("none")
 		}
-		return Keyword(s)
+		return Keyword(ns + "/" + s)
 	}
 	var pal any
 	if palette != "" {
-		pal = Keyword(palette)
+		pal = Keyword("palette/" + palette)
 	}
 	return Pairs{
 		// a seed is 64 bits, and written as lg holds one, signed
@@ -264,8 +274,8 @@ func Derived(p engine.Params, palette string, phrasing, memory any) Pairs {
 		{"room-damp", p.Room.Damp},
 		{"fifth-offset", int64(p.FifthOffset)},
 		{"lead-lift", int64(p.LeadLift)},
-		{"lead", or(p.LeadName)},
-		{"groove", or(p.Groove)},
+		{"lead", or("lead", p.LeadName)},
+		{"groove", or("groove", p.Groove)},
 		{"drum-gain", p.DrumGain},
 		{"drum-busy", p.DrumBusy},
 		{"swing", p.Swing},
@@ -277,7 +287,7 @@ func Derived(p engine.Params, palette string, phrasing, memory any) Pairs {
 		{"level", p.Level},
 		{"tension", p.Tension},
 		// a mood's layers, or :none, which clears the last mood's
-		{"mood-arrangement", or(p.MoodArrangement)},
+		{"mood-arrangement", or("arrangement", p.MoodArrangement)},
 		{"mood-phrasing", phrasing},
 		{"mood-memory", memory},
 		{"palette", pal},
@@ -299,7 +309,7 @@ func DeriveSpec(mood any, seed uint64, level int, tension float64) (Pairs, error
 			return nil, err
 		}
 		entry, _ := asMap(MoodValue(s))
-		return append(Derived(p, "", entry["phrasing"], entry["memory"]), Pair{"mood", Keyword(n)}), nil
+		return append(Derived(p, "", entry["phrasing"], entry["memory"]), Pair{"mood", Keyword("mood/" + n)}), nil
 	}
 	s, err := Mood(mood)
 	if err != nil {
@@ -404,13 +414,16 @@ func bassName(m map[string]any) (string, error) {
 	if m["bass"] == nil {
 		return "", nil
 	}
-	s, ok := name(m["bass"])
-	if !ok {
+	if _, ok := name(m["bass"]); !ok {
 		// a patch map here is a palette's :bass, which register-palette takes
-		return "", fmt.Errorf(":bass names a lead instrument, as :reed, got %s", show(m["bass"]))
+		return "", fmt.Errorf(":bass names a lead instrument, as :lead/reed, got %s", show(m["bass"]))
+	}
+	s, err := ref(m["bass"], "lead")
+	if err != nil {
+		return "", fmt.Errorf(":bass: %w", err)
 	}
 	if !slices.Contains(engine.LeadNames(), s) {
-		return "", fmt.Errorf(":bass %q is not a lead instrument (%v)", s, engine.LeadNames())
+		return "", fmt.Errorf(":bass :lead/%s is not a lead instrument (%v)", s, engine.LeadNames())
 	}
 	return s, nil
 }
@@ -439,4 +452,25 @@ func integers(vec []any) ([]int, bool) {
 		out = append(out, n)
 	}
 	return out, true
+}
+
+// refOrNone reads m[k] as a name in namespace ns, or :none, which is "":
+// set reports whether k was given at all. :none is bare in every namespace,
+// since it names nothing.
+func refOrNone(m map[string]any, k, ns string) (n string, set bool, err error) {
+	v := m[k]
+	if v == nil {
+		return "", false, nil
+	}
+	if s, ok := name(v); ok && s == "none" {
+		return "", true, nil
+	}
+	if _, ok := name(v); !ok {
+		return "", false, fmt.Errorf(":%s wants a name or :none, got %s", k, show(v))
+	}
+	n, err = ref(v, ns)
+	if err != nil {
+		return "", false, fmt.Errorf(":%s: %w", k, err)
+	}
+	return n, true, nil
 }

@@ -496,8 +496,10 @@ func RegisterArrangement(s ArrangementSpec) error {
 	return nil
 }
 
-// moodLayersPrefix begins the names moods' layers are registered under.
-const moodLayersPrefix = "mood/"
+// moodLayersPrefix begins the names moods' layers are registered under. No
+// slash: a settings map names one :arrangement/mood-layers-…, and :mood/ is
+// a mood's namespace.
+const moodLayersPrefix = "mood-layers-"
 
 // registerMoodLayers registers a mood's layers under a name of their own
 // content, so a derive repeated every turn finds them registered already and

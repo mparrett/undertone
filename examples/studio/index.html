@@ -1847,7 +1847,7 @@ function renderNowPlaying(v, over) {
   // the mood and seed the bed was derived from: the controls may move on to one the bed refuses
   lastBed = { v, over, mood: moodNow(), seed: seedText };
   renderCrumb();  // the tree, and the header's toggle, which depends on what the mood plays
-  const m = JSON.parse(U().get("mood", moodNow()) || "null"), moodPal = m?.Palette || "", moodLead = v.lead || "";
+  const m = JSON.parse(U().get("mood", moodNow()) || "null"), moodPal = m?.Palette || "", moodLead = String(v.lead || "").replace(/^lead\//, "");
   bedNow.palette = over.palette || moodPal; bedNow.lead = over.lead || moodLead;
   bedNow.patch = bedNow.lead === AUD ? audFor : "";
   for (const row of $("names").children) for (const c of row.querySelectorAll(".chip")) c.classList.toggle("bed", bedNow[row.dataset.k] === c.textContent);

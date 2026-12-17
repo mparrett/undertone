@@ -455,21 +455,25 @@ func (s ArrangementSpec) EDN() string {
 		if ls == nil {
 			continue
 		}
-		head := fmt.Sprintf(" :%s {", sl.name)
+		// one key and its value a line, as Clojure lays out a map, under the
+		// first; a layer of steps alone stays on its slot's line
+		open := fmt.Sprintf(" :%s {", sl.name)
+		var pairs []string
 		if ls.Level != "" {
-			head += fmt.Sprintf(":level :%s ", ls.Level)
+			pairs = append(pairs, fmt.Sprintf(":level :%s", ls.Level))
 		}
 		if ls.Patch != "" {
-			head += fmt.Sprintf(":patch :%s ", ls.Patch)
+			pairs = append(pairs, fmt.Sprintf(":patch :%s", ls.Patch))
 		}
 		if ls.Every != 0 {
-			head += fmt.Sprintf(":every %d ", ls.Every)
+			pairs = append(pairs, fmt.Sprintf(":every %d", ls.Every))
 		}
-		head += ":steps ["
-		b.WriteString("\n" + head)
+		pairs = append(pairs, ":steps [")
+		b.WriteString("\n" + open + strings.Join(pairs, "\n"+strings.Repeat(" ", len(open))))
+		under := strings.Repeat(" ", len(open)+len(":steps ["))
 		for j, st := range ls.Steps {
 			if j > 0 {
-				b.WriteString("\n" + strings.Repeat(" ", len(head)))
+				b.WriteString("\n" + under)
 			}
 			b.WriteString(st.edn())
 		}

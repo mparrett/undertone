@@ -381,10 +381,10 @@ the format may change.
 A mood entry can carry the same map as `:layers`, without a name: the mood
 plays them with no arrangement picked. Also experimental.
 
-- A derive registers them under `mood/` and a name of their content, so a
+- A derive registers them under `mood-layers-` and a name of their content, so a
   derive repeated every turn finds them registered and the synth keeps its
   table and motif memory. They are not listed among the arrangements to pick,
-  and a host can't register a `mood/` name.
+  and a host can't register a `mood-layers-` name.
 - derive-spec hands them on as `:mood-arrangement`, beside `:mood-phrasing`
   and `:mood-memory`. A mood without layers sends `:none`, which clears the
   last mood's: the second gap slice 3 named.

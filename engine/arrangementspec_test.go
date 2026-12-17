@@ -85,6 +85,8 @@ func TestArrangementSpecRefused(t *testing.T) {
 		{ArrangementSpec{Name: "x", Drone: &LayerSpec{Level: "volume", Steps: []StepSpec{step}}}, ":level"},
 		{ArrangementSpec{Name: "x", Drone: &LayerSpec{Patch: "bass", Steps: []StepSpec{step}}}, ":sound"},
 		{ArrangementSpec{Name: "x", Pad: drone(step)}, "strike chord tones"},
+		{ArrangementSpec{Name: "boss/phase2", Drone: drone(step)}, "use letters, digits"},
+		{ArrangementSpec{Name: "x", Knobs: map[string]KnobSpec{"a/b": {Hi: 1}}, Drone: drone(step)}, "knob name \"a/b\""},
 		{ArrangementSpec{Name: "x", Pad: &LayerSpec{Patch: "drone", Steps: []StepSpec{strike}}}, "the pad takes no"},
 		{ArrangementSpec{Name: "x", Pad: &LayerSpec{Steps: []StepSpec{strike, strike}}}, "rows of their own"},
 		{ArrangementSpec{Name: "x", Pad: &LayerSpec{Steps: []StepSpec{strike, strike, strike}}}, "at most twice"},

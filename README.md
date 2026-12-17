@@ -158,7 +158,7 @@ From lg, a mood is a map in the shape of `ambience/moods`, with a `:palette`:
 
 ```clojure
 (def crypt (-> (get ambience/moods :dungeon)
-               (assoc :palette :dungeon :leads [:clang :clang])
+               (assoc :palette :palette/dungeon :leads [:lead/clang :lead/clang])
                (update-in [:bpm :base] - 10.0)))
 (ambience/score-spec! crypt seed level tension)
 ```

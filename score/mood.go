@@ -111,15 +111,15 @@ func Mood(v any) (engine.MoodSpec, error) {
 		s.Layers = &l
 	}
 	if m["palette"] != nil {
-		if s.Palette, ok = name(m["palette"]); !ok {
-			return s, fmt.Errorf(":palette must be a name")
+		if s.Palette, err = ref(m["palette"], "palette"); err != nil {
+			return s, fmt.Errorf(":palette: %w", err)
 		}
 	}
-	if s.Leads, err = names(m, "leads"); err != nil {
+	if s.Leads, err = refs(m, "leads", "lead"); err != nil {
 		return s, err
 	}
 	if m["grooves"] != nil {
-		if s.Grooves, err = names(m, "grooves"); err != nil {
+		if s.Grooves, err = refs(m, "grooves", "groove"); err != nil {
 			return s, err
 		}
 	}
@@ -294,18 +294,20 @@ func optional(m map[string]any, k string, dst *float64) bool {
 
 // names reads a vector of names. An empty one reads as nil, as MoodByName
 // exports a mood without leads.
-func names(m map[string]any, k string) ([]string, error) {
+// refs reads m[k] as a vector of names in namespace ns, as ref reads one.
+func refs(m map[string]any, k, ns string) ([]string, error) {
 	vec, ok := m[k].([]any)
 	if !ok {
-		return nil, fmt.Errorf(":%s must be a vector of names", k)
+		return nil, fmt.Errorf(":%s must be a vector of names, [:%s/…]", k, ns)
 	}
 	if len(vec) == 0 {
 		return nil, nil
 	}
 	out := make([]string, len(vec))
 	for i, e := range vec {
-		if out[i], ok = name(e); !ok {
-			return nil, fmt.Errorf(":%s must be a vector of names", k)
+		var err error
+		if out[i], err = ref(e, ns); err != nil {
+			return nil, fmt.Errorf(":%s: %w", k, err)
 		}
 	}
 	return out, nil

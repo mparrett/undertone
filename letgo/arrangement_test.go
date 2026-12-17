@@ -21,11 +21,11 @@ func TestRegisterArrangementFromLg(t *testing.T) {
 		if got, _ := engine.ArrangementSpecByName(want.Name); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: lg registered\n%+v\nwant\n%+v", name, got, want)
 		}
-		if _, err := c.Run(`(undertone/set-parameters {:arrangement :` + want.Name + `})`); err != nil {
+		if _, err := c.Run(`(undertone/set-parameters {:arrangement :arrangement/` + want.Name + `})`); err != nil {
 			t.Errorf("%s: the arrangement setting refuses it: %v", name, err)
 		}
 	}
-	_, err := c.Run(`(undertone/register-arrangement {:name :lg-bad :drone {:steps [{:row 99 :gate 1 :pitch {:root 0}}]}})`)
+	_, err := c.Run(`(undertone/register-arrangement {:name :lg-bad :slot/drone {:steps [{:row 99 :gate 1 :pitch {:root 0}}]}})`)
 	if err == nil || !strings.Contains(err.Error(), ":row 99") {
 		t.Errorf("a bad row: got %v", err)
 	}

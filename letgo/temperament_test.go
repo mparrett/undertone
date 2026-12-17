@@ -50,14 +50,14 @@ func TestTemperamentFromLg(t *testing.T) {
 	}
 	// :mood brings its temperament with its palette, which plays by default;
 	// an explicit :mood-memory in the same map wins
-	if _, err := c.Run("(undertone/set-parameters {:mood :forge})"); err != nil {
+	if _, err := c.Run("(undertone/set-parameters {:mood :mood/forge})"); err != nil {
 		t.Fatal(err)
 	}
 	ft, _ := engine.TemperamentFor("forge")
 	if p := m.params; p.MoodMemory == nil || *p.MoodMemory != ft.Memory || p.MoodPhrasing == nil || p.MoodPhrasing.BreakChance != ft.Phrasing.BreakChance {
-		t.Fatalf(":mood :forge kept another mood's temperament: %+v", p.MoodMemory)
+		t.Fatalf(":mood :mood/forge kept another mood's temperament: %+v", p.MoodMemory)
 	}
-	if _, err := c.Run("(undertone/set-parameters {:mood :forge :mood-memory {:restlessness 0.1}})"); err != nil {
+	if _, err := c.Run("(undertone/set-parameters {:mood :mood/forge :mood-memory {:restlessness 0.1}})"); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := m.params.MoodMemory, engine.NewMemory(0.1); got == nil || *got != want {

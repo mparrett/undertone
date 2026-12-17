@@ -8,9 +8,8 @@ import (
 	"github.com/mparrett/undertone/engine"
 )
 
-// A mood names its palette, leads and grooves by namespace, reads bare
-// names the same while they last, writes namespaced ones, and refuses a
-// name from another namespace.
+// A mood names its palette, leads and grooves by namespace, writes them so,
+// and refuses a bare name or one from another namespace.
 func TestMoodNamespaced(t *testing.T) {
 	base, _ := engine.MoodByName("village")
 	base.Palette = "dungeon"
@@ -34,11 +33,10 @@ func TestMoodNamespaced(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, base) {
 		t.Errorf("namespaced reads back %+v, %v", got, err)
 	}
-	bare := strings.NewReplacer(":palette/", ":", ":lead/", ":", ":groove/", ":").Replace(ns)
-	if got, err := read(bare); err != nil || !reflect.DeepEqual(got, base) {
-		t.Errorf("bare reads back %+v, %v\n%s", got, err, bare)
-	}
 	for _, c := range []struct{ from, to, want string }{
+		{":palette/dungeon", ":dungeon", "want :palette/dungeon, got :dungeon"},
+		{":leads     [:lead/", ":leads     [:", "want :lead/"},
+		{":grooves   [:groove/amble", ":grooves   [:amble", "want :groove/amble, got :amble"},
 		{":palette/dungeon", ":patch/dungeon", "want :palette/…, got :patch/dungeon, a patch"},
 		{":leads     [:lead/", ":leads     [:patch/", "want :lead/…"},
 		{":grooves   [:groove/amble", ":grooves   [:lead/amble", "want :groove/…, got :lead/amble, a lead"},

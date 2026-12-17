@@ -240,8 +240,8 @@ func nsRefs(v any) any {
 
 // bareRefs drops the namespace from the names an entry refers to (:palette
 // :palette/dungeon is "dungeon"), since the page matches them against
-// palettes(), leads() and grooves(), which list bare names; apply reads
-// bare names back as score.Mood does.
+// palettes(), leads() and grooves(), which list bare names; nsRefs puts
+// the namespaces back on what the page sends.
 func bareRefs(v any) any {
 	m, ok := v.(map[string]any)
 	if !ok {

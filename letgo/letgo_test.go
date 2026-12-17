@@ -112,7 +112,7 @@ func TestAtOnceReachesTheEngineAtOnce(t *testing.T) {
 	lead := make([]byte, 4*3000)
 	m.synth.Read(lead)
 	ref.Read(lead)
-	if _, err := c.Run(`(undertone/set-parameters {:mood :rust :bpm 80.0} :now)`); err != nil {
+	if _, err := c.Run(`(undertone/set-parameters {:mood :mood/rust :bpm 80.0} :now)`); err != nil {
 		t.Fatal(err)
 	}
 	if got := m.Params(); got.BPM != 80 || got.Root != base.Root {
@@ -141,7 +141,7 @@ func TestAtOnceDuringStartIsHeardAtOnce(t *testing.T) {
 	lead := make([]byte, 4*3000)
 	m.start(func(src io.Reader) (output, error) {
 		io.ReadFull(src, lead) // outputs can render before opening returns
-		if _, err := c.Run(`(undertone/set-parameters {:mood :rust :bpm 80.0} :now)`); err != nil {
+		if _, err := c.Run(`(undertone/set-parameters {:mood :mood/rust :bpm 80.0} :now)`); err != nil {
 			t.Fatal(err)
 		}
 		return gainTestOutput{}, nil

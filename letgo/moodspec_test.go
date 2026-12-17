@@ -113,7 +113,7 @@ func TestSpecPaletteMustExist(t *testing.T) {
 	c, m := lgRuntime(t)
 	m.params = engine.DeriveDungeon(1, 0, 0)
 	before := m.params.Palette
-	if _, err := c.Run("(undertone/set-parameters {:palette :auroa :bpm 61})"); err == nil {
+	if _, err := c.Run("(undertone/set-parameters {:palette :palette/auroa :bpm 61})"); err == nil {
 		t.Error("an unknown :palette was accepted")
 	}
 	if m.params.BPM == 61 || !reflect.DeepEqual(m.params.Palette, before) {
@@ -249,7 +249,7 @@ func TestRetiredBellKeys(t *testing.T) {
 		{"(undertone/set-parameters {:bpm 61.0 :bell-lift 12})", ":lead-lift"},
 		{"(ambience/derive-spec (-> (:village ambience/moods) (dissoc :lead-density) (assoc :bell {:base 0.2 :step 0.0})) 7 2 0.5)", ":lead-density"},
 		{"(ambience/derive-spec (-> (:village ambience/moods) (dissoc :lead-lift) (assoc :bell-lift 12)) 7 2 0.5)", ":lead-lift"},
-		{"(undertone/register-palette {:name :lg-retired :drone :drone :fifth :pad :pad :pad :air :air :pulse :pulse :bell :chime})", "register-lead"},
+		{"(undertone/register-palette {:name :lg-retired :sound/drone :patch/drone :sound/fifth :patch/pad :sound/pad :patch/pad :sound/air :patch/air :sound/pulse :patch/pulse :bell :patch/chime})", "register-lead"},
 	} {
 		_, err := c.Run(c2.expr)
 		if err == nil || !strings.Contains(err.Error(), c2.says) {

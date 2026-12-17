@@ -169,3 +169,69 @@ func TestArrangementKnobsRead(t *testing.T) {
 		t.Errorf("a derive's settings carry level %g tension %g; want 2 and 0.7", p.Level, p.Tension)
 	}
 }
+
+// A mood entry's :layers read, write back with the entry, and travel the
+// settings path a game uses: derive-spec hands them on, a host's
+// arrangement keeps playing over them, and the next mood's map clears them.
+func TestMoodLayersSettings(t *testing.T) {
+	base, _ := engine.MoodByName("dungeon")
+	text := "{" + base.EDN()[:len(base.EDN())-1] + `
+ :layers {:knobs {:box {:base 0.5 :tension 0.4}}
+          :air {:level :box :steps [{:row 0 :pitch {:degree 0 :octave 1} :gate 2}]}}}}`
+	v, err := Read(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, _ := asMap(v)
+	s, err := Mood(entry["dungeon"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Layers == nil || s.Layers.Air == nil || s.Layers.Knobs["box"].Tension != 0.4 {
+		t.Fatalf("layers read as %+v", s.Layers)
+	}
+	s.Name = "dungeon"
+	back := MoodValue(s)
+	again, err := Mood(back)
+	if err != nil || !reflect.DeepEqual(again.Layers, s.Layers) {
+		t.Errorf("the entry's EDN reads back with layers %+v, %v\n%s", again.Layers, err, s.EDN())
+	}
+	if _, err := Mood(mapWith(entry["dungeon"], "layers", map[string]any{"name": Keyword("x")})); err == nil {
+		t.Error("a mood's layers took a :name")
+	}
+
+	var p engine.Params
+	if err := Settings(&p, Pairs{{"arrangement", Keyword("flooded-ruins")}}); err != nil {
+		t.Fatal(err)
+	}
+	withLayers, err := DeriveSpec(entry["dungeon"], 3, 2, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Settings(&p, withLayers); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(p.MoodArrangement, "mood/") || p.Arrangement != "flooded-ruins" {
+		t.Errorf("after the mood: mood %q, host %q", p.MoodArrangement, p.Arrangement)
+	}
+	plain, _ := DeriveSpec("dungeon", 3, 2, 0)
+	if err := Settings(&p, plain); err != nil {
+		t.Fatal(err)
+	}
+	if p.MoodArrangement != "" || p.Arrangement != "flooded-ruins" {
+		t.Errorf("after a mood without layers: mood %q, host %q", p.MoodArrangement, p.Arrangement)
+	}
+	if err := Settings(&p, Pairs{{"mood-arrangement", Keyword("mood/nothing")}}); err == nil {
+		t.Error("an unknown mood arrangement was taken")
+	}
+}
+
+func mapWith(v any, k string, x any) map[string]any {
+	m, _ := asMap(v)
+	out := map[string]any{}
+	for a, b := range m {
+		out[a] = b
+	}
+	out[k] = x
+	return out
+}

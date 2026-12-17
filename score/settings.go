@@ -45,6 +45,19 @@ func Settings(p *engine.Params, v any) error {
 			return fmt.Errorf("unknown arrangement %q", arr)
 		}
 	}
+	// the mood's own layers, as a derived map hands them on: a name a derive
+	// registered, or :none for a mood with none; absent keeps the current
+	moodArr, setMoodArr := name(m["mood-arrangement"])
+	if setMoodArr {
+		if moodArr == "none" {
+			moodArr = ""
+		}
+		if _, ok := engine.ArrangementSpecByName(moodArr); moodArr != "" && !ok {
+			return fmt.Errorf("unknown mood arrangement %q", moodArr)
+		}
+	} else if m["mood-arrangement"] != nil {
+		return fmt.Errorf(":mood-arrangement wants a name or :none, got %s", show(m["mood-arrangement"]))
+	}
 	// The mood's temperament, as a derived map hands it on: present and nil
 	// is a mood with none, absent keeps the current one. Read before p
 	// changes, like :palette, so a bad entry leaves nothing behind.
@@ -99,6 +112,9 @@ func Settings(p *engine.Params, v any) error {
 			if !setMem {
 				mem = d.MoodMemory
 			}
+			if !setMoodArr {
+				moodArr, setMoodArr = d.MoodArrangement, true
+			}
 		}
 	}
 	// :palette names a bank directly, for a mood the host has no row for. The
@@ -134,6 +150,9 @@ func Settings(p *engine.Params, v any) error {
 	}
 	if setArr {
 		p.Arrangement = arr
+	}
+	if setMoodArr {
+		p.MoodArrangement = moodArr
 	}
 	p.MoodPhrasing, p.MoodMemory = phr, mem
 	// the game's switches for the mood's temperament; absent keeps them
@@ -257,6 +276,8 @@ func Derived(p engine.Params, palette string, phrasing, memory any) Pairs {
 		// lines have read them already
 		{"level", p.Level},
 		{"tension", p.Tension},
+		// a mood's layers, or :none, which clears the last mood's
+		{"mood-arrangement", or(p.MoodArrangement)},
 		{"mood-phrasing", phrasing},
 		{"mood-memory", memory},
 		{"palette", pal},

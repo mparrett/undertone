@@ -75,6 +75,11 @@ type Params struct {
 	// and keeps the rest. Experimental: the table is the engine's own, and
 	// which names exist may change.
 	Arrangement string
+	// MoodArrangement is the mood's own layers (MoodSpec.Layers), which a
+	// derive registers and sets; "" is a mood with none. It plays where
+	// Arrangement is "", so a host's pick plays over the mood's, and a mood
+	// without layers clears the last mood's. Experimental, as Arrangement is.
+	MoodArrangement string
 	// Level and Tension are where the game stands, as the derive that made
 	// these settings saw it. The mood's lines have already turned them into
 	// the levels and chances above, so setting one alone moves none of
@@ -455,7 +460,7 @@ func drawPattern(p Params, pat, chordIdx int) (out [nTracks][rows]trackRow, l li
 		k = chordIdx
 	}
 	l.chord = k
-	drawLayers(arrangementFor(p.Arrangement), &p, &r, pat, chordAt(p, k), &out, &l)
+	drawLayers(arrangementFor(p.arrangement()), &p, &r, pat, chordAt(p, k), &out, &l)
 	if drawTap != nil {
 		drawTap(r)
 	}

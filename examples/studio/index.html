@@ -440,7 +440,7 @@
   <!-- the mood at the top: what it plays, in a tree; the whole library is the other tab -->
   <div class="edgebar top righttabs"><span class="pick"><span class="lab">MOOD</span>
     <select id="mood" title="the mood the bed plays: its scale, tempo and layers, and the palette and leads it picks; moods are edited in the Designer, not here"></select></span>
-    <span class="pick"><span class="lab arr">ARRANGEMENT</span><select id="arrangement" title="experimental: an arrangement replaces some of the mood's layers (what they play, not their patches) and keeps the rest"><option value="none">built-in</option></select></span>
+    <span class="pick"><span class="lab arr">ARRANGEMENT</span><select id="arrangement" title="experimental: an arrangement replaces some of the mood's layers (what they play, not their patches) and keeps the rest"><option value="none">the mood's</option></select></span>
     <button class="edge on" id="r-mood" title="what the mood is made of: its leads, its palette and the patch in every slot">this mood</button>
     <button class="edge" id="r-lib" disabled title="every palette, lead, shot and patch, whatever the mood">library</button></div>
   <div id="moodtree">
@@ -1799,6 +1799,10 @@ function flushEdit() {
 // Until a mood is picked the page shows none, but the engine still needs one
 // to derive from; dungeon stands in, unheard, since play is off till then.
 const moodNow = () => $("mood").value || "dungeon";
+// a mood with layers of its own, from a link: the built-in mood's entry with
+// :layers, played while that mood is picked
+let moodLayers = null;  // {mood, edn}
+const moodDerived = () => moodLayers && moodLayers.mood === moodNow() ? moodLayers.edn : moodNow();
 // The first mood picked, by hand or by a link: the placeholder goes, and the page opens up.
 function moodPicked() {
   if (!document.body.classList.contains("nomood")) return;
@@ -1817,7 +1821,7 @@ function applyBed() {
   const muted = mutedNow = LAYERS.filter((l) => layerMuted.has(l) || ((solo || soloAlone) && kind !== "shot" && l !== layer && l !== lane));
   // The bed is a mood derived, with what was put in the bed laid over it:
   // the map a game hands undertone/set-parameters.
-  const d = U().deriveSpec(moodNow(), seedText, +$("level").value, +$("tension").value);
+  const d = U().deriveSpec(moodDerived(), seedText, +$("level").value, +$("tension").value);
   const known = (k, n) => n && (registered[k].has(n) || JSON.parse(U().names(k)).includes(n));
   const over = {
     ...(known("palette", inBed.palette) ? { palette: inBed.palette } : {}),
@@ -2912,6 +2916,13 @@ function openFromHash() {
     }
     if (name) { inBed.palette = name; renderCrumb(); applyBed(); }
   }
+  // a mood's own layers (slice 4): its :layers, played from the mood alone
+  const lay = h.get("layers");
+  if (lay) {
+    const r = JSON.parse(U().moodLayers(moodNow(), lay));
+    if (r.error) say(`layers: ${r.error}`, true);
+    else { moodLayers = { mood: moodNow(), edn: r.edn }; applyBed(); say(`${moodNow()} plays layers of its own, from the link: the arrangement picker can play over them`); }
+  }
   // an arrangement link: a built-in by name, or a map to register and play
   const arr = h.get("arr");
   if (arr && arrKnown(arr)) { playArrangement(arr); showArrangement(); }
@@ -2986,7 +2997,7 @@ window.undertoneStudioReady = () => {
     const h = new URLSearchParams(location.hash.slice(1));
     $("mood").value = [...$("mood").options].some(o => o.value && o.value === h.get("mood")) ? h.get("mood") : "dungeon";
     moodPicked(); applyBed();
-    if ([...h.keys()].some(k => !["mood", "arr", "pal", "plain"].includes(k))) document.body.classList.remove("nobench");
+    if ([...h.keys()].some(k => !["mood", "layers", "arr", "pal", "plain"].includes(k))) document.body.classList.remove("nobench");
     openFromHash();
   }
 };

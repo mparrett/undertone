@@ -1292,10 +1292,17 @@
   const pushGrid = () => {
     gridGen++;
     bedSent("bed", [!!st.bed, ...BED.filter((n) => st.generated.includes(n))], BED);
-    if (ready) undertoneGrid.setGrid(liveGrid());
+    if (ready) undertoneGrid.setGrid(wireGrid(liveGrid()));
     history.replaceState(null, "", encode());
     remember();
     pushChain(); // after remember: the picked slot is kept by then, should it have been empty
+  };
+  // The page keeps bare layer names; a grid it sends names them as slots,
+  // :slot/drums, as the engine's reader wants.
+  const wireGrid = (g) => {
+    const out = { ...g };
+    for (const k of Object.keys(SETS)) if (Array.isArray(g[k])) out[k] = g[k].map((n) => "slot/" + n);
+    return out;
   };
   const liveGrid = () => ({ lead: st.lead, bass: st.bass, pulse: st.pulse, drums: drumStrings(), bed: st.bed, ...extras(st) });
   const pushParams = () => {
@@ -2332,7 +2339,7 @@
   }
   function pushChain() {
     const { grids, from } = chainGrids();
-    if (ready && (grids.length || chainSlots.length)) undertoneGrid.setChain(grids.length ? grids : null, from);
+    if (ready && (grids.length || chainSlots.length)) undertoneGrid.setChain(grids.length ? grids.map(wireGrid) : null, from);
     chainSlots = from;
     showChainEDN(); paintChain(); paintGhost();
   }

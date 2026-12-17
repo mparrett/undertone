@@ -111,7 +111,7 @@ func main() {
 	// The page keeps a mood as lg does, an entry, and the reader a game's
 	// entry goes through reads it: what plays here is what the export plays.
 	mood := func(name, entry js.Value) (engine.MoodSpec, error) {
-		s, err := score.Mood(jsbind.Value(entry))
+		s, err := score.Mood(nsRefs(jsbind.Value(entry)))
 		s.Name = name.String()
 		return s, err
 	}
@@ -210,6 +210,32 @@ func main() {
 	js.Global().Set("undertoneDesigner", js.ValueOf(api))
 	js.Global().Call("undertoneDesignerReady")
 	select {}
+}
+
+// nsRefs is bareRefs undone: the page's bare palette, lead and groove
+// names, namespaced as a mood entry names them.
+func nsRefs(v any) any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return v
+	}
+	ns := func(kind string, x any) any {
+		if s, ok := x.(string); ok && s != "" && !strings.Contains(s, "/") {
+			return kind + "/" + s
+		}
+		return x
+	}
+	if m["palette"] != nil {
+		m["palette"] = ns("palette", m["palette"])
+	}
+	for k, kind := range map[string]string{"leads": "lead", "grooves": "groove"} {
+		if vec, ok := m[k].([]any); ok {
+			for i := range vec {
+				vec[i] = ns(kind, vec[i])
+			}
+		}
+	}
+	return m
 }
 
 // bareRefs drops the namespace from the names an entry refers to (:palette

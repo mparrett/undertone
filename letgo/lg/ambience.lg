@@ -84,7 +84,8 @@
   as the dungeon."
   [mood seed level tension]
   (let [mood (if (contains? moods mood) mood :dungeon)]
-    (assoc (derive-spec (get moods mood) seed level tension) :mood mood)))
+    ;; the table is keyed by bare names; a settings map names the mood :mood/dungeon
+    (assoc (derive-spec (get moods mood) seed level tension) :mood (keyword "mood" (name mood)))))
 
 (defn derive-dungeon [seed depth tension] (derive-mood :dungeon seed depth tension))
 (defn derive-overworld [seed elevation tension] (derive-mood :overworld seed elevation tension))

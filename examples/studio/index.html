@@ -1832,7 +1832,7 @@ function applyBed() {
     ...(known("lead", inBed.lead) ? { lead: inBed.lead } : {}), mute: muted, arrangement: $("arrangement").value,
     // the host's switches, sent every time: absent would keep the last one
     phrasing: !noPhrasing, memory: !noMemory };
-  const err = d.error || U().setParameters({ ...d.value, ...over }, "now").error;
+  const err = d.error || U().setParameters({ ...d.value, ...wireNames(over) }, "now").error;
   // a sound playing alone keeps its own gain through edits: a shot over the
   // silent bed, a soloed sound with its one layer up
   U().musicGain(shotAlone ? (soloAlone ? 1 : 0) : bedOn ? 1 : 0);
@@ -1845,6 +1845,16 @@ function applyBed() {
 // sound you hear is one click from the editor.
 // A derived settings map names things by namespace (:lead/reed); the page's
 // chips and lists hold bare names.
+// The page keeps bare names; a settings map it sends names them by
+// namespace (:palette/dungeon, :slot/air). :none stays bare.
+function wireNames(o) {
+  const ns = (kind, n) => (n && n !== "none" ? `${kind}/${n}` : n);
+  return { ...o,
+    ...(o.palette ? { palette: ns("palette", o.palette) } : {}),
+    ...(o.lead ? { lead: ns("lead", o.lead) } : {}),
+    ...(o.arrangement ? { arrangement: ns("arrangement", o.arrangement) } : {}),
+    ...(o.mute ? { mute: o.mute.map((l) => ns("slot", l)) } : {}) };
+}
 function bareName(n) { return String(n || "").replace(/^[a-z-]+\//, ""); }
 function renderNowPlaying(v, over) {
   // the mood and seed the bed was derived from: the controls may move on to one the bed refuses

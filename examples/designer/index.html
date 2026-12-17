@@ -142,7 +142,7 @@
   details.help { font-size: 12px; color: var(--mut); margin: 2px 0 6px; }
   details.help summary { cursor: pointer; color: var(--sec, var(--mut)); }
   details.help p { margin: 6px 0; line-height: 1.45; }
-  .card label.sl { grid-template-columns: 3em 1fr 6ch; }
+  .card label.sl { grid-template-columns: 5.8em 1fr 6ch; }
   .clamps { display: flex; gap: 10px; font-size: 12px; color: var(--mut); align-items: center; flex-wrap: wrap; }
   .clamps input[type=number] { width: 6.5em; padding: 3px 6px; }
   .sweep { display: flex; align-items: flex-end; gap: 2px; height: 30px; margin-top: 8px; }
@@ -244,12 +244,13 @@
       ]},
       { patches: true },
     ]},
-    { id: "layer", col: "L", title: "LAYERS", note: "floor to sky · each value is base + step × level, kept within min and max", items: [
-      { line: "drone", ...GAIN, note: "the floor: low drone gain" },
-      { line: "fifth", ...GAIN, note: "the second voice's gain" },
-      { line: "pad",   ...GAIN, note: "pad chords: how often they play" },
-      { line: "lead-density", label: "lead", layer: "lead", ...GAIN, note: "the lead: how often it plays" },
-      { line: "air",   ...GAIN, note: "the top: air or breeze gain" },
+    { id: "layer", col: "L", title: "LAYERS", note: "floor to sky · each value is base + (per level) × level, kept within min and max · tension moves it by the engine's rule, or by a term of the line's own", items: [
+      { line: "drone", knob: "the drone holds", ...GAIN, note: "the floor: low drone gain" },
+      { line: "fifth", knob: "+0.25 at full", ...GAIN, note: "the second voice's gain" },
+      { line: "pad",   knob: "thins by 60% at full", ...GAIN, note: "pad chords: how often they play" },
+      { line: "lead-density", label: "lead", layer: "lead", knob: "thins by 50% at full", ...GAIN, note: "the lead: how often it plays" },
+      { line: "air",   knob: "+0.1 at full", ...GAIN, note: "the top: air or breeze gain" },
+      { line: "pulse", knob: "adds tension itself", ...GAIN, note: "the pulse's gain, before tension: 0 leaves it to tension alone" },
       { line: "open",  min: -1, max: 1, step: 0.05, smin: -0.3, smax: 0.3, sstep: 0.01, note: "the resonant filters: level opens (+) or closes (−) them, up to two octaves" },
     ]},
     { id: "trim", title: "TRIMS", note: "dB, to balance the mix: how loud the lead and pad sound, which their densities do not set", col: "L", items: [
@@ -288,7 +289,12 @@
   // The layers apply() can silence, floor to sky.
   const LAYERS = ["drone", "fifth", "pad", "lead", "air", "pulse", "drums"];
   const muted = new Set();
-  const lineAt = (l, x) => Math.min(l.hi ?? Infinity, Math.max(l.lo ?? -Infinity, l.base + l.step * x));
+  // a line with a tension term of its own is clamped to 0..1 where it does
+  // not say, as the reader clamps it; drawn here at tension 0
+  const lineAt = (l, x) => {
+    const own = l.tension != null;
+    return Math.min(l.hi ?? (own ? 1 : Infinity), Math.max(l.lo ?? (own ? 0 : -Infinity), l.base + l.step * x));
+  };
   const fmt = (v) => Number.isInteger(v) ? String(v) : v.toFixed(2);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
   const syncers = [], sweeps = [];
@@ -305,7 +311,21 @@
     const k = c.line, card = el("div", "card", `<div class="hd"><b>${c.label || k}</b><span></span></div><div class="note">${c.note}</div>`);
     const ctl = el("div"), graph = el("div");
     ctl.append(slider("base", c.min, c.max, c.step, () => spec[k].base, (v) => spec[k].base = v),
-               slider("step", c.smin, c.smax, c.sstep, () => spec[k].step, (v) => spec[k].step = v));
+               slider("per level", c.smin, c.smax, c.sstep, () => spec[k].step, (v) => spec[k].step = v));
+    if (c.knob) {
+      // tension: the engine's rule for this knob, or a term of the line's own
+      // (base + per level × level + this × tension), which replaces the rule
+      const t = el("div", "clamps", `<label><input type="checkbox"> own tension</label><span class="rule"></span>`);
+      const box = t.querySelector("input"), rule = t.querySelector(".rule");
+      const ts = slider("tension", -1, 1, 0.05, () => spec[k].tension ?? 0, (v) => spec[k].tension = v);
+      box.onchange = () => { if (box.checked) spec[k].tension = 0; else delete spec[k].tension; sync(); changed(); };
+      syncers.push(() => {
+        const own = spec[k].tension != null;
+        box.checked = own; ts.style.display = own ? "" : "none";
+        rule.textContent = own ? "in place of the rule; 0..1 unless clamped" : `rule: ${c.knob}`;
+      });
+      ctl.append(t, ts);
+    }
     const cl = el("div", "clamps");
     for (const side of ["lo", "hi"]) {
       const lab = el("label", "", `<input type="checkbox"> ${side === "lo" ? "min" : "max"} <input type="number" step="${c.step}">`);
@@ -745,7 +765,7 @@
     // place, so each gets the value its absence means.
     spec.grooves ??= [];
     spec.leads ??= [];
-    for (const k of ["drums", "busy", "open"]) spec[k] ??= { base: 0, step: 0 };
+    for (const k of ["drums", "busy", "open", "pulse"]) spec[k] ??= { base: 0, step: 0 };
     stashedGrooves = null; grooveCopies = {};
     for (const b of document.querySelectorAll("#moods .chip")) b.classList.toggle("on", b.dataset.v === mood);
     if ($("buildup").querySelector("input").checked) {

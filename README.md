@@ -1,6 +1,5 @@
-<p align="center"><img src="docs/logo.png" width="128" alt="undertone logo: a pixel-art dungeon tunnel with a speaker sending a sound wave toward a doorway"></p>
-
-# undertone
+<p align="center"><img src="docs/logo.png" width="160" alt="undertone logo: a pixel-art dungeon tunnel with a speaker sending a sound wave toward a doorway"></p>
+<h1 align="center">undertone</h1>
 
 A small generative-ambience engine for games, with a binding for
 [let-go](https://github.com/nooga/let-go). It is a demo-sized homage to

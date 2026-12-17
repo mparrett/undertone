@@ -161,7 +161,7 @@ func TestThemeRefuses(t *testing.T) {
 		`{:grids [{:lead [1] :octave "up"}]}`:                    ":octave must be",
 		`{:grids [{:lead [1] :bed 1}]}`:                          ":bed must be",
 		`{:grids [{:lead [1] :arc [:slot/leed]}]}`:               ":arc: unknown layer :slot/leed",
-		`{:grids [{:lead [1] :arc :slot/lead}]}`:                      ":arc wants a vector",
+		`{:grids [{:lead [1] :arc :slot/lead}]}`:                 ":arc wants a vector",
 		`{:grids [{:lead [1] :laed [2] :bas []}]}`:               ":bas, :laed is not a key of a grid",
 		`{:grids [{}] :then :fade}`:                              ":then must be",
 		`{:grids [{}] :bass :lead/tuba}`:                         "is not a lead instrument",

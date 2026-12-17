@@ -189,7 +189,9 @@ start from:
 
 A palette's keys say which slot's sound they set (`:sound/drone`), and a
 patch named by reference is `:patch/smear`; a palette or lead's own `:name`
-stays a bare keyword. The bare forms (`:drone :smear`) still read for now.
+stays a bare keyword. The bare forms (`:drone :smear`) still read for now. A key a palette doesn't know
+is refused, since 2026-12-16, rather than dropped: a misspelt slot used to play the
+base's sound with no error. Move a note or comment out of the map.
 
 To change only some tracks, start from another palette with `:base`: every
 track the map leaves out, and the kit if it gives none, is the base's, read

@@ -315,6 +315,18 @@ func TestArrangementKnobFollowsTension(t *testing.T) {
 	}
 }
 
+// A level below 0 reaches a knob as it reaches the mood's lines.
+func TestArrangementKnobNegativeLevel(t *testing.T) {
+	p := DeriveOverworld(1, -3, 0).sanitized()
+	if p.Level != -3 {
+		t.Fatalf("a derive at elevation -3 plays level %g", p.Level)
+	}
+	c := curve{base: 0.5, level: -0.1, hi: 1}
+	if got := c.of(&p); got < 0.8-1e-12 || got > 0.8+1e-12 {
+		t.Errorf("knob {:base 0.5 :level -0.1} at level -3: %g, want 0.8", got)
+	}
+}
+
 func TestArrangementKnobRefused(t *testing.T) {
 	layer := &LayerSpec{Level: "swell", Steps: []StepSpec{{Row: 0, Gate: 4, Gain: 1, Pitch: PitchSpec{From: "root"}}}}
 	many := map[string]KnobSpec{}

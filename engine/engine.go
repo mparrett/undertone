@@ -1135,7 +1135,7 @@ func (p *Params) resolve() {
 	}
 }
 
-// maxLevel bounds Params.Level: deeper than any game goes, and small enough
+// maxLevel bounds Params.Level either side of 0: further than any game goes, and small enough
 // that a knob's level term stays a number a gain can be clamped from.
 const maxLevel = 100
 
@@ -1192,10 +1192,12 @@ func (p Params) sanitized() Params {
 	if math.IsNaN(p.Open) {
 		p.Open = 0
 	}
-	if !(p.Level >= 0) {
+	// a level may be below 0 (the overworld's is an elevation), and the
+	// mood's lines read it there, so a knob does too
+	if p.Level != p.Level {
 		p.Level = 0
 	}
-	p.Level = min(p.Level, maxLevel)
+	p.Level = max(-maxLevel, min(p.Level, maxLevel))
 	if !(p.Tension >= 0) {
 		p.Tension = 0
 	}

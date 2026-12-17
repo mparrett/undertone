@@ -250,10 +250,11 @@ func (s MoodSpec) EDN() string {
 		}
 		return out + "}"
 	}
-	kws := func(names []string) string {
+	// a mood names its leads and grooves as :lead/reed, :groove/march
+	kws := func(ns string, names []string) string {
 		parts := make([]string, len(names))
 		for i, n := range names {
-			parts[i] = ":" + n
+			parts[i] = ":" + ns + "/" + n
 		}
 		return "[" + strings.Join(parts, " ") + "]"
 	}
@@ -272,7 +273,7 @@ func (s MoodSpec) EDN() string {
 	}
 	fmt.Fprintf(&b, " :calm      %d\n :lead-lift %d\n", s.Calm, s.LeadLift)
 	if s.Palette != "" { // a bare ":" would not read back
-		fmt.Fprintf(&b, " :palette   :%s\n", s.Palette)
+		fmt.Fprintf(&b, " :palette   :palette/%s\n", s.Palette)
 	}
 	// the default is the zero line, unclamped; a clamp alone still moves it
 	if s.Open.Base != 0 || s.Open.Step != 0 || !math.IsInf(s.Open.Lo, -1) || !math.IsInf(s.Open.Hi, 1) {
@@ -295,10 +296,10 @@ func (s MoodSpec) EDN() string {
 		fmt.Fprintf(&b, " :memory    {:restlessness %s :leap %s :return-drift %s :cycle-churn %s}\n",
 			num(m.Restlessness), num(m.Leap), num(m.ReturnDrift), num(m.CycleChurn))
 	}
-	fmt.Fprintf(&b, " :leads     %s", kws(s.Leads))
+	fmt.Fprintf(&b, " :leads     %s", kws("lead", s.Leads))
 	if len(s.Grooves) > 0 {
 		fmt.Fprintf(&b, "\n :grooves   %s\n :drums     %s\n :busy      %s\n :swing     %s",
-			kws(s.Grooves), ln(s.Drums), ln(s.Busy), num(s.Swing))
+			kws("groove", s.Grooves), ln(s.Drums), ln(s.Busy), num(s.Swing))
 		if s.TenseDrums > 0 {
 			fmt.Fprintf(&b, "\n :tense-drums %s", num(s.TenseDrums))
 		}

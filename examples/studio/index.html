@@ -488,7 +488,9 @@
   <div class="bar">
     <button id="play" disabled>loading…</button>
     <span class="chip" id="solo" title="hear only the layer being edited">solo</span>
-    <span class="chip" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span></div>
+    <span class="chip" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span>
+    <span class="chip" id="nophr" title="turn off the mood's phrasing (its sections, breaks and builds), so every phrase plays alike: for A/B listening">no phrasing</span>
+    <span class="chip" id="nomem" title="turn off the mood's memory (lines that repeat and vary), so each pattern draws afresh: for A/B listening">no memory</span></div>
   <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>
   <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
   <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
@@ -1814,7 +1816,9 @@ function applyBed() {
   const known = (k, n) => n && (registered[k].has(n) || JSON.parse(U().names(k)).includes(n));
   const over = {
     ...(known("palette", inBed.palette) ? { palette: inBed.palette } : {}),
-    ...(known("lead", inBed.lead) ? { lead: inBed.lead } : {}), mute: muted, arrangement: $("arrangement").value };
+    ...(known("lead", inBed.lead) ? { lead: inBed.lead } : {}), mute: muted, arrangement: $("arrangement").value,
+    // the host's switches, sent every time: absent would keep the last one
+    phrasing: !noPhrasing, memory: !noMemory };
   const err = d.error || U().setParameters({ ...d.value, ...over }, "now").error;
   // a sound playing alone keeps its own gain through edits: a shot over the
   // silent bed, a soloed sound with its one layer up
@@ -2375,6 +2379,12 @@ setRight(/[#&](shot|lead|palette)=/.test(location.hash));
 $("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !== "shot" && !onBed() && !soloIn) { soloIn = lend(bedSlot()); renderCrumb(); } } bedChips(); };
 // No bed: every layer muted. The engine keeps running, so a shot's degree is
 // still read in the mood's scale; shots sit above the mute.
+// phrasing and memory off make every phrase alike, for A/B listening; plain=1
+// in a link turns both off, plain=phrasing or plain=memory one
+let noPhrasing = false, noMemory = false;
+function plainChips() { $("nophr").classList.toggle("on", noPhrasing); $("nomem").classList.toggle("on", noMemory); }
+$("nophr").onclick = () => { noPhrasing = !noPhrasing; plainChips(); applyBed(); };
+$("nomem").onclick = () => { noMemory = !noMemory; plainChips(); applyBed(); };
 $("silent").onclick = () => { bedOn = !bedOn; if (!bedOn) solo = false; bedChips(); };
 $("gainbox").append(scrubChip({ label: "gain", strict: true, lo: 0, hi: 2, get: () => shotGain, def: () => 1, put: (x) => { shotGain = x; showKeyTake(); } }));
 for (const id of ["level", "tension", "seed"]) {
@@ -2508,6 +2518,7 @@ $("arrlink").onclick = async () => {
   // the palette put in the music, if one is: a registered one as its map
   const pal = inBed.palette;
   if (pal) h.set("pal", registered.palette.has(pal) ? U().edn("palette", U().get("palette", pal)) : pal);
+  if (noPhrasing || noMemory) h.set("plain", noPhrasing && noMemory ? "1" : noPhrasing ? "phrasing" : "memory");
   const url = `${location.origin}${location.pathname}#${h.toString().replaceAll("+", "%20")}`;
   try { await navigator.clipboard.writeText(url); say("link copied"); } catch { prompt("copy this link", url); }
 };
@@ -2881,6 +2892,9 @@ function playLinked(again = false) {
 }
 function openFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
+  // plain=1 turns both off; plain=phrasing or plain=memory one
+  const plain = h.get("plain");
+  if (plain) { noPhrasing = plain === "1" || plain === "phrasing"; noMemory = plain === "1" || plain === "memory"; plainChips(); applyBed(); }
   // a palette for the music, as an arrangement's sound: a name, or a map
   // (register-palette's) to register
   const pal = h.get("pal");
@@ -2967,7 +2981,7 @@ window.undertoneStudioReady = () => {
     const h = new URLSearchParams(location.hash.slice(1));
     $("mood").value = [...$("mood").options].some(o => o.value && o.value === h.get("mood")) ? h.get("mood") : "dungeon";
     moodPicked(); applyBed();
-    if ([...h.keys()].some(k => !["mood", "arr", "pal"].includes(k))) document.body.classList.remove("nobench");
+    if ([...h.keys()].some(k => !["mood", "arr", "pal", "plain"].includes(k))) document.body.classList.remove("nobench");
     openFromHash();
   }
 };

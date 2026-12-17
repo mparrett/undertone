@@ -235,7 +235,56 @@ func nsRefs(v any) any {
 			}
 		}
 	}
+	// the page's lines, back into knob curves under :knobs and :level
+	knobs, _ := m["knobs"].(map[string]any)
+	if knobs == nil {
+		knobs = map[string]any{}
+	}
+	for _, kl := range knobLines {
+		if l, ok := m[kl.line].(map[string]any); ok {
+			knobs["knob/"+kl.knob] = stepToLevel(l)
+			delete(m, kl.line)
+		}
+	}
+	m["knobs"] = knobs
+	for _, k := range []string{"bpm", "drums", "busy", "open"} {
+		if l, ok := m[k].(map[string]any); ok {
+			m[k] = stepToLevel(l)
+		}
+	}
+	if ph, ok := m["phrasing"].(map[string]any); ok {
+		if drop, ok := ph["drop"].([]any); ok {
+			for i := range drop {
+				drop[i] = ns("slot", drop[i])
+			}
+		}
+	}
 	return m
+}
+
+// knobLines are the knobs a mood sets from a line, by the key the page
+// keeps each line under: the page edits a mood in the shape it had before
+// its lines became knob curves (2026-12-17), and bareRefs and nsRefs move
+// between the two.
+var knobLines = []struct{ line, knob string }{
+	{"drone", "drone-gain"}, {"fifth", "fifth-gain"}, {"pad", "pad-density"},
+	{"lead-density", "lead-density"}, {"air", "air-gain"}, {"pulse", "pulse-gain"},
+}
+
+func stepToLevel(l map[string]any) map[string]any {
+	if x, ok := l["step"]; ok {
+		l["level"] = x
+		delete(l, "step")
+	}
+	return l
+}
+
+func levelToStep(l map[string]any) map[string]any {
+	if x, ok := l["level"]; ok {
+		l["step"] = x
+		delete(l, "level")
+	}
+	return l
 }
 
 // bareRefs drops the namespace from the names an entry refers to (:palette
@@ -262,6 +311,30 @@ func bareRefs(v any) any {
 		if vec, ok := m[k].([]any); ok {
 			for i := range vec {
 				vec[i] = bare(vec[i])
+			}
+		}
+	}
+	// knob curves out to the page's lines; the mood's own knobs stay in :knobs
+	if knobs, ok := m["knobs"].(map[string]any); ok {
+		for _, kl := range knobLines {
+			if l, ok := knobs["knob/"+kl.knob].(map[string]any); ok {
+				m[kl.line] = levelToStep(l)
+				delete(knobs, "knob/"+kl.knob)
+			}
+		}
+		if len(knobs) == 0 {
+			delete(m, "knobs")
+		}
+	}
+	for _, k := range []string{"bpm", "drums", "busy", "open"} {
+		if l, ok := m[k].(map[string]any); ok {
+			m[k] = levelToStep(l)
+		}
+	}
+	if ph, ok := m["phrasing"].(map[string]any); ok {
+		if drop, ok := ph["drop"].([]any); ok {
+			for i := range drop {
+				drop[i] = bare(drop[i])
 			}
 		}
 	}

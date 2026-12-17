@@ -81,7 +81,7 @@ func TestTemperamentRejectsBadInput(t *testing.T) {
 	for _, bad := range []struct{ code, want string }{
 		{`(assoc (:rust ambience/moods) :memory {:restless 0.5})`, "unknown key"},
 		{`(assoc (:rust ambience/moods) :memory {:leap "lots"})`, ":leap must be a number"},
-		{`(assoc-in (:rust ambience/moods) [:phrasing :drop] [:leed])`, "unknown layer"},
+		{`(assoc-in (:rust ambience/moods) [:phrasing :drop] [:slot/leed])`, "unknown layer"},
 		{`(assoc-in (:rust ambience/moods) [:phrasing :shade :hlod] {:open 1})`, "unknown key"},
 		{`(assoc-in (:rust ambience/moods) [:phrasing :shade :hold :lift] 0.5)`, ":lift must be an integer"},
 		{`(update (:rust ambience/moods) :phrasing dissoc :phrase-max)`, ":phrase-max must be integers"},

@@ -7,10 +7,30 @@ import (
 
 // line is one parameter's response to level: base + step*level, clamped.
 // The clamps are ±Inf where a mood leaves a parameter unbounded, and
-// math.Max and math.Min pass a value through those exactly.
-type line struct{ base, step, lo, hi float64 }
+// math.Max and math.Min pass a value through those exactly. A knob's line
+// may carry a tension term of its own (tensed), which replaces the engine's
+// rule for that knob; see knob.
+type line struct {
+	base, step, lo, hi float64
+	tension            float64
+	tensed             bool
+}
 
-func lin(base, step float64) line { return line{base, step, math.Inf(-1), math.Inf(1)} }
+func lin(base, step float64) line {
+	return line{base: base, step: step, lo: math.Inf(-1), hi: math.Inf(1)}
+}
+
+// knob is the line's value at level x and tension t: with a tension term of
+// its own, base + step×x + tension×t clamped, as an arrangement's knob curve
+// is; without one, rule applied to the line at x, the engine's own rule for
+// that knob, which is what every built-in mood plays.
+func (l line) knob(x, t float64, rule func(float64) float64) float64 {
+	if l.tensed {
+		// float64() rounds each product, so arm64 cannot fuse what amd64 does not
+		return math.Min(l.hi, math.Max(l.lo, l.base+float64(l.step*x)+float64(l.tension*t)))
+	}
+	return rule(l.at(x))
+}
 
 func (l line) atLeast(lo float64) line { l.lo = lo; return l }
 func (l line) atMost(hi float64) line  { l.hi = hi; return l }
@@ -38,7 +58,8 @@ type mood struct {
 	pad         line
 	leadDensity line
 	air         line
-	calm        int // the second drone's interval from the chord at low tension; positive floats above it
+	pulse       line // pulse-gain: tension itself, unless a mood curves it
+	calm        int  // the second drone's interval from the chord at low tension; positive floats above it
 	leadLift    int
 	palette     string   // a name, looked up as the mood derives: a game's palette of that name is the one heard
 	leads       []string // the seed picks one; repeats are the weights; none leaves the lead silent
@@ -298,15 +319,17 @@ func (m *mood) derive(pal Palette, seed uint64, level int, tension float64) Para
 	t := math.Max(0, math.Min(1, tension))
 	// Field order matters: the BPM jitter is drawn before the root offset.
 	p := Params{
-		BPM:         m.bpm.at(l) + float64(r.n(5)) + float64(30*t),
-		Root:        m.rootBase + m.rootStep*level + []int{-2, 0, 0, 3}[r.n(4)],
-		Scale:       slices.Clone(m.scales[max(0, min(level/2, len(m.scales)-1))]), // the caller's to edit
-		DroneGain:   m.drone.at(l),
-		FifthGain:   m.fifth.at(l) + float64(0.25*t),
-		PadDensity:  m.pad.at(l) * (1 - float64(0.6*t)),
-		LeadDensity: m.leadDensity.at(l) * (1 - float64(0.5*t)),
-		AirGain:     m.air.at(l) + float64(0.1*t),
-		PulseGain:   t,
+		BPM:   m.bpm.at(l) + float64(r.n(5)) + float64(30*t),
+		Root:  m.rootBase + m.rootStep*level + []int{-2, 0, 0, 3}[r.n(4)],
+		Scale: slices.Clone(m.scales[max(0, min(level/2, len(m.scales)-1))]), // the caller's to edit
+		// the knobs' lines, each under the engine's own tension rule
+		// unless the mood gives it a tension term (line.knob)
+		DroneGain:   m.drone.knob(l, t, func(v float64) float64 { return v }),
+		FifthGain:   m.fifth.knob(l, t, func(v float64) float64 { return v + float64(0.25*t) }),
+		PadDensity:  m.pad.knob(l, t, func(v float64) float64 { return v * (1 - float64(0.6*t)) }),
+		LeadDensity: m.leadDensity.knob(l, t, func(v float64) float64 { return v * (1 - float64(0.5*t)) }),
+		AirGain:     m.air.knob(l, t, func(v float64) float64 { return v + float64(0.1*t) }),
+		PulseGain:   m.pulse.knob(l, t, func(v float64) float64 { return v + t }),
 		Grit:        t,
 		Open:        math.Max(-1, math.Min(1, m.open.at(l))),
 		Room:        m.room,

@@ -352,7 +352,7 @@ func TestTensionDrivesTheDrums(t *testing.T) {
 		}
 	}
 	quiet, _ := MoodByName("village")
-	quiet.Drums = Line{0, 0, math.Inf(-1), math.Inf(1)}
+	quiet.Drums = Line{Base: 0, Step: 0, Lo: math.Inf(-1), Hi: math.Inf(1)}
 	if p, _ := quiet.Derive(1, 3, 1); p.DrumGain != 0 {
 		t.Errorf("drums set to zero gain play at %v under tension", p.DrumGain)
 	}

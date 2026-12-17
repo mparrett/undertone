@@ -21,7 +21,19 @@ func Mood(v any) (engine.MoodSpec, error) {
 		return s, err
 	}
 	known := map[string]bool{"palette": true, "leads": true, "grooves": true, "scales": true, "room": true,
-		"phrasing": true, "memory": true, "layers": true}
+		"phrasing": true, "memory": true, "layers": true, "knobs": true}
+	// the lines that set a knob are written as that knob's curve since
+	// 2026-12-17; the old key says where its line went
+	for _, k := range []struct{ old, knob string }{{"drone", "drone-gain"}, {"fifth", "fifth-gain"},
+		{"pad", "pad-density"}, {"lead-density", "lead-density"}, {"air", "air-gain"}} {
+		if m[k.old] != nil {
+			return s, fmt.Errorf(":%s is now a knob's curve: :knobs {:knob/%s {:base … :level …}}", k.old, k.knob)
+		}
+	}
+	own, err := moodKnobs(&s, m["knobs"])
+	if err != nil {
+		return s, fmt.Errorf(":knobs: %w", err)
+	}
 	for _, f := range []struct {
 		k   string
 		dst *int
@@ -37,37 +49,14 @@ func Mood(v any) (engine.MoodSpec, error) {
 		k        string
 		dst      *engine.Line
 		required bool
-	}{
-		{"bpm", &s.BPM, true}, {"drone", &s.Drone, true}, {"fifth", &s.Fifth, true},
-		{"pad", &s.Pad, true}, {"lead-density", &s.LeadDensity, true}, {"air", &s.Air, true},
-		{"drums", &s.Drums, false}, {"busy", &s.Busy, false}, {"open", &s.Open, false},
-	} {
+	}{{"bpm", &s.BPM, true}, {"drums", &s.Drums, false}, {"busy", &s.Busy, false}, {"open", &s.Open, false}} {
 		known[f.k] = true
 		// An absent line is the zero line, unclamped, as MoodByName exports it.
 		*f.dst = engine.Line{Lo: math.Inf(-1), Hi: math.Inf(1)}
 		if m[f.k] == nil && !f.required {
 			continue
 		}
-		l, ok := asMap(m[f.k])
-		if !ok {
-			return s, fmt.Errorf(":%s must be a line, {:base b :step s}", f.k)
-		}
-		base, ok1 := number(l["base"])
-		step, ok2 := number(l["step"])
-		if !ok1 || !ok2 {
-			return s, fmt.Errorf(":%s needs a :base and a :step", f.k)
-		}
-		f.dst.Base, f.dst.Step = base, step
-		for k, dst := range map[string]*float64{"lo": &f.dst.Lo, "hi": &f.dst.Hi} {
-			if x, has := l[k]; has {
-				n, ok := number(x)
-				if !ok {
-					return s, fmt.Errorf(":%s's :%s must be a number", f.k, k)
-				}
-				*dst = n
-			}
-		}
-		if err := onlyKeys(l, "base", "step", "lo", "hi"); err != nil {
+		if err := moodLine(f.dst, m[f.k], false); err != nil {
 			return s, fmt.Errorf(":%s: %w", f.k, err)
 		}
 	}
@@ -96,7 +85,7 @@ func Mood(v any) (engine.MoodSpec, error) {
 			return s, fmt.Errorf(":room: %w", err)
 		}
 	}
-	var err error
+
 	if s.Phrasing, err = Phrasing(m["phrasing"]); err != nil {
 		return s, err
 	}
@@ -108,7 +97,12 @@ func Mood(v any) (engine.MoodSpec, error) {
 		if err != nil {
 			return s, fmt.Errorf(":layers: %w", err)
 		}
+		l.Knobs = own
 		s.Layers = &l
+	} else if len(own) > 0 {
+		for n := range own {
+			return s, fmt.Errorf(":knobs: :knob/%s is a knob of the mood's own, which only its :layers read, and it has none", n)
+		}
 	}
 	if m["palette"] != nil {
 		if s.Palette, err = ref(m["palette"], "palette"); err != nil {
@@ -180,10 +174,14 @@ func Phrasing(v any) (*engine.Phrasing, error) {
 			return nil, fmt.Errorf(":phrasing's :drop must be a vector of layer names")
 		}
 		for _, e := range vec {
-			n, _ := name(e)
+			// the layers it may take out are slots, :slot/pad
+			n, err := ref(e, "slot")
+			if err != nil {
+				return nil, fmt.Errorf(":phrasing's :drop: %w", err)
+			}
 			l, err := engine.LayersNamed(n)
 			if err != nil || n == "" {
-				return nil, fmt.Errorf(":phrasing's :drop: unknown layer %s (drone fifth pad lead air pulse drums)", show(e))
+				return nil, fmt.Errorf(":phrasing's :drop: unknown layer %s (:slot/drone :slot/fifth :slot/pad :slot/lead :slot/air :slot/pulse :slot/drums)", show(e))
 			}
 			t.Drop = append(t.Drop, l)
 		}
@@ -333,7 +331,7 @@ func onlyKeys(m map[string]any, known ...string) error {
 var retired = map[string]string{
 	"bell-density": "it is :lead-density",
 	"bell-lift":    "it is :lead-lift",
-	"bell":         "the line is :lead-density",
+	"bell":         "the line is :knob/lead-density, in :knobs",
 }
 
 // retiredKey reports the first of keys that m still uses.
@@ -344,4 +342,102 @@ func retiredKey(m map[string]any, keys ...string) error {
 		}
 	}
 	return nil
+}
+
+// moodLines are the knobs a mood sets from a line, in the order the
+// :knobs map lists them; the first five every mood has.
+var moodLines = []struct {
+	knob string
+	dst  func(*engine.MoodSpec) *engine.Line
+}{
+	{"drone-gain", func(s *engine.MoodSpec) *engine.Line { return &s.Drone }},
+	{"fifth-gain", func(s *engine.MoodSpec) *engine.Line { return &s.Fifth }},
+	{"pad-density", func(s *engine.MoodSpec) *engine.Line { return &s.Pad }},
+	{"lead-density", func(s *engine.MoodSpec) *engine.Line { return &s.LeadDensity }},
+	{"air-gain", func(s *engine.MoodSpec) *engine.Line { return &s.Air }},
+	{"pulse-gain", func(s *engine.MoodSpec) *engine.Line { return &s.Pulse }},
+}
+
+// moodKnobs reads a mood's :knobs into s's knob lines, and returns the
+// knobs of the mood's own, which its :layers read.
+func moodKnobs(s *engine.MoodSpec, v any) (map[string]engine.KnobSpec, error) {
+	m, ok := asMap(v)
+	if !ok {
+		return nil, fmt.Errorf("want a map of knob curves, {:knob/drone-gain {:base b :level l} …}, got %s", show(v))
+	}
+	byName := map[string]any{}
+	for k, kv := range m {
+		n, err := refKey(k, "knob")
+		if err != nil {
+			return nil, err
+		}
+		if _, dup := byName[n]; dup {
+			return nil, fmt.Errorf(":knob/%s is written twice", n)
+		}
+		byName[n] = kv
+	}
+	for i, ml := range moodLines {
+		l := ml.dst(s)
+		*l = engine.Line{Lo: math.Inf(-1), Hi: math.Inf(1)}
+		kv, has := byName[ml.knob]
+		if !has {
+			if i < 5 {
+				return nil, fmt.Errorf("a mood needs :knob/%s", ml.knob)
+			}
+			continue
+		}
+		delete(byName, ml.knob)
+		if err := moodLine(l, kv, true); err != nil {
+			return nil, fmt.Errorf(":knob/%s: %w", ml.knob, err)
+		}
+	}
+	own := map[string]engine.KnobSpec{}
+	for n, kv := range byName {
+		ks, err := knobCurve(n, kv)
+		if err != nil {
+			return nil, err
+		}
+		own[n] = ks
+	}
+	return own, nil
+}
+
+// moodLine reads {:base b :level l :lo lo :hi hi} into l, and a :tension
+// term where tensed allows one: a knob's line takes one, a mood's own
+// settings (bpm, drums, busy, open) do not.
+func moodLine(l *engine.Line, v any, tensed bool) error {
+	m, ok := asMap(v)
+	if !ok {
+		return fmt.Errorf("must be a line, {:base b :level l}")
+	}
+	if m["step"] != nil {
+		return fmt.Errorf(":step is now :level, as a knob's curve has it")
+	}
+	base, ok1 := number(m["base"])
+	level, ok2 := number(m["level"])
+	if !ok1 || !ok2 {
+		return fmt.Errorf("needs a :base and a :level")
+	}
+	l.Base, l.Step = base, level
+	for k, dst := range map[string]*float64{"lo": &l.Lo, "hi": &l.Hi} {
+		if x, has := m[k]; has {
+			n, ok := number(x)
+			if !ok {
+				return fmt.Errorf(":%s must be a number", k)
+			}
+			*dst = n
+		}
+	}
+	keys := []string{"base", "level", "lo", "hi"}
+	if tensed {
+		keys = append(keys, "tension")
+		if x, has := m["tension"]; has {
+			t, ok := number(x)
+			if !ok {
+				return fmt.Errorf(":tension must be a number")
+			}
+			l.Tension = &t
+		}
+	}
+	return onlyKeys(m, keys...)
 }

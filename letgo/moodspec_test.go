@@ -60,8 +60,8 @@ func TestDeriveSpecRejectsBadEntries(t *testing.T) {
 		`(assoc (:village ambience/moods) :leads [:kazoo])`,
 		`(assoc (:village ambience/moods) :scales [[0 2 4]])`,
 		`(assoc (:village ambience/moods) :palette :nope)`,
-		`(assoc (:village ambience/moods) :drums {:base 0.55 :step 0.05 :hie 0.8})`,
-		`(assoc (:village ambience/moods) :drums {:base 0.55 :step 0.05 :hi "0.8"})`,
+		`(assoc (:village ambience/moods) :drums {:base 0.55 :level 0.05 :hie 0.8})`,
+		`(assoc (:village ambience/moods) :drums {:base 0.55 :level 0.05 :hi "0.8"})`,
 		`(assoc (:village ambience/moods) :room 0.5)`,
 		`(assoc (:village ambience/moods) :room {:size 0.5 :dmap 0.1})`,
 		`(assoc (:village ambience/moods) :room {:size "big"})`,
@@ -247,7 +247,7 @@ func TestRetiredBellKeys(t *testing.T) {
 	for _, c2 := range []struct{ expr, says string }{
 		{"(undertone/set-parameters {:bell-density 0.4})", ":lead-density"},
 		{"(undertone/set-parameters {:bpm 61.0 :bell-lift 12})", ":lead-lift"},
-		{"(ambience/derive-spec (-> (:village ambience/moods) (dissoc :lead-density) (assoc :bell {:base 0.2 :step 0.0})) 7 2 0.5)", ":lead-density"},
+		{"(ambience/derive-spec (-> (:village ambience/moods) (update :knobs dissoc :knob/lead-density) (assoc :bell {:base 0.2 :level 0.0})) 7 2 0.5)", ":knob/lead-density"},
 		{"(ambience/derive-spec (-> (:village ambience/moods) (dissoc :lead-lift) (assoc :bell-lift 12)) 7 2 0.5)", ":lead-lift"},
 		{"(undertone/register-palette {:name :lg-retired :sound/drone :patch/drone :sound/fifth :patch/pad :sound/pad :patch/pad :sound/air :patch/air :sound/pulse :patch/pulse :bell :patch/chime})", "register-lead"},
 	} {

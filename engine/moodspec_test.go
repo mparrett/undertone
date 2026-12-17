@@ -89,7 +89,7 @@ func TestEveryBankHasTheBell(t *testing.T) {
 func TestMoodSpecEDN(t *testing.T) {
 	s, _ := MoodByName("village")
 	e := s.EDN()
-	for _, want := range []string{":village\n", ":bpm       {:base 100.0 :step 2.0 :hi 112.0}", ":grooves   [:groove/amble :groove/amble :groove/skip :groove/stomp]", ":swing     0.1}"} {
+	for _, want := range []string{":village\n", ":bpm       {:base 100.0 :level 2.0 :hi 112.0}", ":knobs     {:knob/drone-gain {:base ", "\n             :knob/air-gain {:base ", ":grooves   [:groove/amble :groove/amble :groove/skip :groove/stomp]", ":swing     0.1}"} {
 		if !strings.Contains(e, want) {
 			t.Errorf("EDN lacks %q:\n%s", want, e)
 		}

@@ -312,7 +312,7 @@ func drawLayer(ly *layer, p *Params, r *rng, pat, chord int, out *[nTracks][rows
 		}
 		switch st.pitch.kind {
 		case pitchStrike:
-			l.pad.row[strike], l.pad.gate[strike] = int8(st.row), int8(st.gate)
+			l.pad.row[strike], l.pad.gate[strike], l.pad.tones[strike] = int8(st.row), int8(st.gate), int8(st.pitch.tones)
 			if !st.draws || r.f() < st.chance.at(p) {
 				l.pad.on[strike], l.pad.voice[strike] = true, int8(r.n(st.pitch.tones))
 			}

@@ -80,6 +80,8 @@ func TestArrangementSpecRefused(t *testing.T) {
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Drawn, s.ChanceKnob = true, "danger" })}, "not a knob"},
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Pitch.From = "moon" })}, "want a pitch"},
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Pitch = PitchSpec{From: "note", Note: 200} })}, ":note 200"},
+		// a row's note of 0 is a row with none: a step of note 0 would play nothing
+		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Pitch = PitchSpec{From: "note"} })}, ":note 0 is out of 1..127"},
 		{ArrangementSpec{Name: "x", Drone: with(func(s *StepSpec) { s.Pitch.Semis = 60 })}, "60 semitones"},
 		{ArrangementSpec{Name: "x", Drone: drone(strike)}, "only the pad strikes"},
 		{ArrangementSpec{Name: "x", Drone: &LayerSpec{Level: "volume", Steps: []StepSpec{step}}}, ":level"},
@@ -463,5 +465,23 @@ func TestMoodLayersRegistry(t *testing.T) {
 	}
 	if n > maxMoodLayers {
 		t.Errorf("%d mood layers registered, want %d at most", n, maxMoodLayers)
+	}
+}
+
+// A mood's layers are registered under a hash of their EDN, which leaves out
+// a :gain of 1 and so writes a Go spec's invalid 0 the same: the second must
+// be refused, not find the first registered.
+func TestMoodLayersValidatedOnAHit(t *testing.T) {
+	gain := func(g float64) ArrangementSpec {
+		return ArrangementSpec{Air: &LayerSpec{Steps: []StepSpec{{Row: 5, Gate: 3, Gain: g, Pitch: PitchSpec{From: "root"}}}}}
+	}
+	if gain(1).EDN() != gain(0).EDN() {
+		t.Skip("the EDN tells a gain of 0 from 1 now; the hit this guards cannot happen")
+	}
+	if _, err := registerMoodLayers(gain(1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registerMoodLayers(gain(0)); err == nil || !strings.Contains(err.Error(), ":gain 0") {
+		t.Errorf("a :gain 0 after a :gain 1 of the same layers: %v, want refused", err)
 	}
 }

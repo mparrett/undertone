@@ -2955,6 +2955,9 @@ function openFromHash() {
   if (h.get("theme") && openTheme(h.get("theme"))) $("themesec").scrollIntoView({ block: "start" });
   if (h.get("take")) {
     try { take = JSON.parse(h.get("take")); } catch { return say("take: not JSON", true); }
+    // a link written before shots were namespaced names them bare; a link
+    // is out of its writer's hands, so it is read as it meant
+    for (const t of [].concat(take)) if (t && typeof t.shot === "string" && !t.shot.includes("/")) t.shot = "shot/" + t.shot;
     const n = Array.isArray(take) ? take.length : 1;
     $("takebox").hidden = false; $("playtake").textContent = `▶ play take (${n} shot${n === 1 ? "" : "s"})`;
     $("takehint").textContent = "from the link: each shot with its own note or degree, gain, pan, delay and seed";
@@ -2963,7 +2966,8 @@ function openFromHash() {
 $("playtake").onclick = () => {
   keepOn();
   hearShotAlone(SHOT_TAIL + Math.max(0, ...[].concat(take).map((t) => t?.["delay-ms"] ?? 0)));
-  U().trigger(JSON.stringify(take));
+  const r = JSON.parse(U().trigger(JSON.stringify(take)) || "{}");
+  if (r && r.error) say(`take: ${r.error}`, true);
 };
 $("playtheme").onclick = () => playLinked();
 $("themealone").onclick = () => { themeAlone = !themeAlone; showTheme(true); };

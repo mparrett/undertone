@@ -2538,6 +2538,8 @@ $("arrstart").onclick = () => {
   const text = U().arrangementEDN(base).replace(/^\{:name :\S+/, `{:name :${name}`);
   if (arrRegister(text)) { $("arredn").value = text; arrSay(`${name}, a copy of ${base}, plays now: edit it here and it applies after a pause`); }
 };
+// the registered patches EDN names (:patch/felt), each once
+const registeredPatchesIn = (edn) => [...new Set([...edn.matchAll(/:patch\/([^\s,{}\[\]()]+)/g)].map((m) => m[1]))].filter((n) => registered.patch.has(n));
 // a link to the mood and arrangement playing: a built-in by name, yours as
 // its registered EDN, so the link carries it to a fresh page
 $("arrlink").onclick = async () => {
@@ -2549,6 +2551,9 @@ $("arrlink").onclick = async () => {
   // the palette put in the music, if one is: a registered one as its map
   const pal = inBed.palette;
   if (pal) h.set("pal", registered.palette.has(pal) ? U().edn("palette", U().get("palette", pal)) : pal);
+  // a registered patch the palette or arrangement names goes with them, as
+  // its map: the page the link opens has only the built-ins
+  for (const n of registeredPatchesIn(`${h.get("pal") ?? ""} ${h.get("arr") ?? ""}`)) h.append("patch", U().edn("patch", U().get("patch", n)));
   if (noPhrasing || noMemory) h.set("plain", noPhrasing && noMemory ? "1" : noPhrasing ? "phrasing" : "memory");
   const url = `${location.origin}${location.pathname}#${h.toString().replaceAll("+", "%20")}`;
   try { await navigator.clipboard.writeText(url); say("link copied"); } catch { prompt("copy this link", url); }
@@ -2926,6 +2931,14 @@ function openFromHash() {
   // plain=1 turns both off; plain=phrasing or plain=memory one
   const plain = h.get("plain");
   if (plain) { noPhrasing = plain === "1" || plain === "phrasing"; noMemory = plain === "1" || plain === "memory"; plainChips(); applyBed(); }
+  // patches the link's palette or sounds name, registered first, as maps
+  // (register-patch's), so the things that name them read
+  for (const text of h.getAll("patch")) {
+    const r = JSON.parse(U().readSound(text));
+    const err = r.error || (r.k !== "patch" ? "patch: not a patch's map" : U().register("patch", JSON.stringify(r.s)));
+    if (err) say(`patch: ${err}`, true); else registered.patch.add(r.name);
+  }
+  if (h.getAll("patch").length) readPatchUnits();
   // a palette for the music, as an arrangement's sound: a name, or a map
   // (register-palette's) to register
   const pal = h.get("pal");
@@ -3023,7 +3036,7 @@ window.undertoneStudioReady = () => {
     const h = new URLSearchParams(location.hash.slice(1));
     $("mood").value = [...$("mood").options].some(o => o.value && o.value === h.get("mood")) ? h.get("mood") : "dungeon";
     moodPicked(); applyBed();
-    if ([...h.keys()].some(k => !["mood", "layers", "arr", "pal", "plain"].includes(k))) document.body.classList.remove("nobench");
+    if ([...h.keys()].some(k => !["mood", "layers", "arr", "pal", "plain", "patch"].includes(k))) document.body.classList.remove("nobench");
     openFromHash();
   }
 };

@@ -68,6 +68,23 @@ jobs:
       - run: uvx playwright@1.65.2 install --with-deps chromium
       - run: uv run examples/grid/page_test.py
 
+  # The studio and the designer under TinyGo, the toolchain games embedding
+  # undertone in the browser use. Nothing else here builds with it, so a change
+  # that only TinyGo rejects would otherwise first show up in a game.
+  tinygo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: acifani/setup-tinygo@v2
+        with:
+          tinygo-version: "0.45.0"
+      - run: tinygo build -target wasm -opt=2 -no-debug -o studio.wasm ./examples/studio
+      - run: tinygo build -target wasm -opt=2 -no-debug -o designer.wasm ./examples/designer
+      - run: ls -lh studio.wasm designer.wasm
+
   build:
     runs-on: ubuntu-latest
     strategy:

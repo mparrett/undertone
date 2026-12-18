@@ -3036,7 +3036,7 @@ window.undertoneStudioReady = () => {
     const h = new URLSearchParams(location.hash.slice(1));
     $("mood").value = [...$("mood").options].some(o => o.value && o.value === h.get("mood")) ? h.get("mood") : "dungeon";
     moodPicked(); applyBed();
-    if ([...h.keys()].some(k => !["mood", "layers", "arr", "pal", "plain"].includes(k))) document.body.classList.remove("nobench");
+    if ([...h.keys()].some(k => !["mood", "layers", "arr", "pal", "plain", "patch"].includes(k))) document.body.classList.remove("nobench");
     openFromHash();
   }
 };

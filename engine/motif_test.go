@@ -558,3 +558,27 @@ func TestPresets(t *testing.T) {
 		}
 	}
 }
+
+// A strike voices only the chord tones its step allows: two {:strike 1}
+// steps are the root each time, whatever the section's colour or memory
+// does to the line.
+func TestPadStrikeKeepsItsTones(t *testing.T) {
+	root := padLine{n: 2, tones: [2]int8{1, 1}, on: [2]bool{true, false}}
+	shaded := root
+	padShade(&shaded, Shade{Pad: 1})
+	if !shaded.on[1] || shaded.voice[1] != 0 {
+		t.Errorf("both strikes: %+v, want the second struck on the root", shaded)
+	}
+	p := Params{PadDensity: 0.75}
+	for seed := range uint64(200) {
+		m := motifState{me: Memory{Leap: 0}}
+		m.pads[m.slot] = root
+		r := rng{s: seed + 1}
+		for range 8 {
+			m.decidePad(&p, &root, &r, 1)
+			if v := m.pads[m.slot].voice; v != [2]int8{} {
+				t.Fatalf("seed %d: memory voiced %v on {:strike 1} strikes, want the root", seed, v)
+			}
+		}
+	}
+}

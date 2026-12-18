@@ -782,13 +782,14 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 }
 
 // padShade is the section's pad colour on a pad's line: the second strike
-// out, or sounded a stacked tone above the first.
+// out, or sounded a stacked tone above the first, within the tones its step
+// allows (a {:strike 1} strike is the root again).
 func padShade(pad *padLine, sh Shade) {
 	switch {
 	case sh.Pad < 0:
 		pad.on[1] = false
 	case sh.Pad > 0 && !pad.on[1] && pad.n > 1:
-		pad.on[1], pad.voice[1] = true, (pad.voice[0]+1)%3
+		pad.on[1], pad.voice[1] = true, int8((int(pad.voice[0])+1)%pad.toneCount(1))
 	}
 }
 
@@ -1022,13 +1023,13 @@ func (m *motifState) decidePad(p *Params, drawn *padLine, r *rng, rate float64) 
 		}
 		switch {
 		case float64(count) < want-0.5 && !pad.on[k]:
-			pad.on[k], pad.voice[k] = true, int8(r.n(3))
+			pad.on[k], pad.voice[k] = true, int8(r.n(pad.toneCount(k)))
 			return "add"
 		case float64(count) > want+0.5 && pad.on[k]:
 			pad.on[k] = false
 			return "drop"
 		case pad.on[k]:
-			pad.voice[k] = int8((int(pad.voice[k]) + 1 + r.n(2)) % 3)
+			pad.voice[k] = int8((int(pad.voice[k]) + 1 + r.n(2)) % pad.toneCount(k))
 			return "revoice"
 		}
 	}

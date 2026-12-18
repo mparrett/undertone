@@ -407,7 +407,17 @@ type padLine struct {
 	voice [2]int8
 	row   [2]int8
 	gate  [2]int8
+	tones [2]int8 // the chord tones each strike may voice: its {:strike n}
 	n     int8
+}
+
+// toneCount is how many chord tones strike k may voice: its step's
+// {:strike n}, 3 for a line drawn before strikes carried it.
+func (pl *padLine) toneCount(k int) int {
+	if t := pl.tones[k]; t > 0 {
+		return int(t)
+	}
+	return 3
 }
 
 // lines is a pattern's melody before it is voiced: the chord it stands on,

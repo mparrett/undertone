@@ -171,7 +171,8 @@ tension rule for that knob (the fifth rises, the pad and lead thin, the air
 rises, the pulse follows tension, the drone holds), which is how every built-in
 mood plays. One with `:tension t` is `base + level × l + t × tension`, clamped
 to its `:lo`..`:hi` (0..1 unless written, as an arrangement's knob is), in place
-of the rule. A knob of the mood's own, which its `:layers` read, sits in
+of the rule. A `pulse-gain` curve moves the pulse alone: phrasing and the
+drums' fills follow the game's tension, the `:tension` setting. A knob of the mood's own, which its `:layers` read, sits in
 the same map. `:bpm`, `:drums`, `:busy` and `:open` are lines of the mood's own,
 `{:base b :level l}`. Phrasing's `:drop` names slots, `[:slot/pad :slot/lead]`.
 This shape dates from 2026-12-17; the old `:drone {:base … :step …}` is refused

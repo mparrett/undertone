@@ -203,6 +203,59 @@ func TestMotifTension(t *testing.T) {
 	}
 }
 
+// Phrasing and the drums' fills follow the game's tension, not the pulse's
+// level: a mood may curve pulse-gain of its own (MoodSpec.Pulse), and the
+// same tension then plays the same arc and the same drums at any pulse.
+func TestPulseLevelLeavesTheArc(t *testing.T) {
+	tm, _ := TemperamentFor("rust")
+	run := func(pulse float64) (secs []section, drums [][nDrums][rows]drumHit) {
+		p, _ := DeriveMood("rust", 3, 2, 0)
+		p.Phrasing, p.Memory = &tm.Phrasing, &tm.Memory
+		p.PulseGain = pulse
+		p = p.sanitized()
+		var m motifState
+		for pat := range 200 {
+			_, d := motifPattern(&m, &p, pat)
+			secs, drums = append(secs, m.sec), append(drums, d)
+		}
+		return secs, drums
+	}
+	quiet, quietDrums := run(0)
+	loud, loudDrums := run(1)
+	if !slices.Contains(quiet, secBreak) {
+		t.Fatal("no break at tension 0: the check proves nothing")
+	}
+	for pat := range quiet {
+		if quiet[pat] != loud[pat] {
+			t.Fatalf("pattern %d: %s at pulse 0, %s at pulse 1, the same tension", pat, quiet[pat], loud[pat])
+		}
+		if quietDrums[pat] != loudDrums[pat] {
+			t.Fatalf("pattern %d: the drums differ between pulse 0 and 1 at the same tension", pat)
+		}
+	}
+}
+
+// The drums' fills, rolls and flams the same: tension's, at any pulse.
+func TestPulseLevelLeavesTheDrums(t *testing.T) {
+	differ := false
+	for _, mood := range MoodNames() {
+		p, _ := DeriveMood(mood, 7, 3, 0.2)
+		q := p
+		p.PulseGain, q.PulseGain = 0, 1
+		for pat := range 64 {
+			if buildDrums(p.sanitized(), pat) != buildDrums(q.sanitized(), pat) {
+				t.Fatalf("%s pattern %d: the drums differ between pulse 0 and 1 at the same tension", mood, pat)
+			}
+			p.Tension = 0.9
+			differ = differ || buildDrums(p.sanitized(), pat) != buildDrums(q.sanitized(), pat)
+			p.Tension = 0.2
+		}
+	}
+	if !differ {
+		t.Error("tension moves no drum in any mood: the check proves nothing")
+	}
+}
+
 func TestMotifDoesNotAllocate(t *testing.T) {
 	old := runtime.MemProfileRate
 	runtime.MemProfileRate = 1

@@ -355,8 +355,9 @@ func SectionNames() []string { return sectionNames[:] }
 // is the mood's ReturnDrift: by default it comes home unchanged.
 var change = [nSections]float64{0.3, 1, 1.6, 0, 0}
 
-// Tension coupling. Tension is read from Params.PulseGain, which a mood
-// derives as the tension itself.
+// Tension coupling. Tension is read from Params.Tension, the game's. It was
+// read from PulseGain, which a mood derives as the tension itself unless it
+// curves pulse-gain of its own: then the pulse's level would move phrasing.
 //   - A phrase is planned shorter as tension rises: by up to 40% at 1, and
 //     never under 6 patterns, so the hold still outlasts the return.
 //   - Restlessness rises with it: R × (1 + tension), at most 1.
@@ -565,7 +566,7 @@ func clamp(x, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, x)) }
 // to begin before it gives way to the next, so the arc turns where the
 // written music does.
 func (m *motifState) advance(p *Params, pat int, w writing) {
-	T := clamp(p.PulseGain, 0, 1)
+	T := clamp(p.Tension, 0, 1)
 	secWas := m.sec
 	started, wasPhr, wasMem := m.started, m.phr, m.mem
 	phr, mem := m.take(p)

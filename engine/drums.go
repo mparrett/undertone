@@ -209,20 +209,20 @@ func stepHit(c byte, p Params, r *rng) (float64, int, bool) {
 			return 0.45, 1, false
 		}
 	case 'f':
-		if r.f() < 0.15+0.6*p.PulseGain {
+		if r.f() < 0.15+0.6*p.Tension {
 			return 0.6, 1, false
 		}
 	case 'r':
 		return 0.7, 3, false
 	case 'R':
-		if r.f() < p.PulseGain {
+		if r.f() < p.Tension {
 			return 0.7, 3, false
 		}
 		return 0.7, 1, false
 	case 'g':
 		return 0.7, 1, true
 	case 'G':
-		return 0.7, 1, r.f() < p.PulseGain
+		return 0.7, 1, r.f() < p.Tension
 	}
 	return drumLevel(c), 1, false
 }

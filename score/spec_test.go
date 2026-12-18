@@ -2,6 +2,7 @@ package score
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/mparrett/undertone/engine"
@@ -45,9 +46,9 @@ func TestBuiltInSoundsReadBack(t *testing.T) {
 }
 
 func TestTriggerAndCut(t *testing.T) {
-	v, _ := Read(`[{:shot :tink :degree 2 :octave 1 :gain 0.5 :send 0 :group :ui :seed "18446744073709551615"}
+	v, _ := Read(`[{:shot :shot/tink :degree 2 :octave 1 :gain 0.5 :send 0 :group :ui :seed "18446744073709551615"}
 	               {:gain 1}
-	               {:shot "tock" :note 60 :degree 3}]`)
+	               {:shot "shot/tock" :note 60 :degree 3}]`)
 	got, err := Trigger(v)
 	if err != nil {
 		t.Fatal(err)
@@ -59,16 +60,27 @@ func TestTriggerAndCut(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
-	if one, _ := Trigger(map[string]any{"shot": "tink"}); len(one) != 1 {
+	if one, _ := Trigger(map[string]any{"shot": "shot/tink"}); len(one) != 1 {
 		t.Errorf("one trigger map read as %d shots", len(one))
 	}
+	// a shot is named :shot/tink: a bare name, or another kind's, refuses
+	// the whole call, with no shots, rather than playing the rest
+	for src, want := range map[string]string{
+		`[{:shot :shot/tock} {:shot :tink}]`: "want :shot/tink, got :tink",
+		`{:shot :lead/reed}`:                 "want :shot/…, got :lead/reed, a lead",
+	} {
+		v, _ := Read(src)
+		if sh, err := Trigger(v); err == nil || !strings.Contains(err.Error(), want) || sh != nil {
+			t.Errorf("%s: %v shots, %v; want no shots and %q", src, sh, err, want)
+		}
+	}
 	// a seed written unsigned, bare, is its 64 bits; one that cannot be read is said
-	big, _ := Read(`{:shot :tink :seed 18446744073709551615}`)
+	big, _ := Read(`{:shot :shot/tink :seed 18446744073709551615}`)
 	if sh, err := Trigger(big); err != nil || sh[0].Seed != 1<<64-1 {
 		t.Errorf("an unsigned seed: %+v, %v", sh, err)
 	}
 	for _, bad := range []any{"abc", float64(1 << 60), 1.5} {
-		if sh, err := Trigger(map[string]any{"shot": "tink", "seed": bad}); err == nil || len(sh) != 1 {
+		if sh, err := Trigger(map[string]any{"shot": "shot/tink", "seed": bad}); err == nil || len(sh) != 1 {
 			t.Errorf("a seed of %v: %d shots, %v", bad, len(sh), err)
 		}
 	}

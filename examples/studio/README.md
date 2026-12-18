@@ -41,7 +41,7 @@ In a game:
 
 ```clojure
 (undertone/register-shot (read-string (slurp "sfx/zap.edn")))
-(undertone/trigger {:shot :zap :degree 2})
+(undertone/trigger {:shot :shot/zap :degree 2})
 ```
 
 A click on a layer's name under the meters mutes that layer, and another

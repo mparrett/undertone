@@ -220,7 +220,8 @@ func units(v any) ([]engine.UnitSpec, error) {
 }
 
 // Trigger reads what undertone/trigger takes: one trigger map or a vector of
-// them. A map without :shot is passed over. A seed that is there and cannot
+// them, each naming its shot :shot/hit. A map without :shot is passed over;
+// a :shot that is not a shot's name is an error, with no shots. A seed that is there and cannot
 // be read is an error, with the shots as they read without it: the shot
 // would play, on another seed than the one written.
 func Trigger(v any) ([]engine.Shot, error) {
@@ -235,9 +236,15 @@ func Trigger(v any) ([]engine.Shot, error) {
 		if !ok {
 			continue
 		}
-		n, ok := name(m["shot"])
-		if !ok {
+		if m["shot"] == nil {
 			continue
+		}
+		// a shot is named :shot/hit; a bare or misnamed one refuses the
+		// whole call, since it is a spelling in the caller's code, which
+		// playing the rest would hide
+		n, nerr := ref(m["shot"], "shot")
+		if nerr != nil {
+			return nil, fmt.Errorf(":shot: %w", nerr)
 		}
 		sh := engine.Shot{Name: n, Gain: 1, Pan: 0.5}
 		optional(m, "gain", &sh.Gain)

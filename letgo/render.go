@@ -172,8 +172,11 @@ func parseScript(v vm.Value, p engine.Params, seconds float64) ([]step, error) {
 			}
 			apply = func(s *engine.Synth) { s.EndTheme(e.n, e.u) }
 		case "trigger":
-			shs := shots(arg)
-			if err := checkShots(arg, shs); err != nil {
+			shs, err := shots(arg)
+			if err == nil {
+				err = checkShots(arg, shs)
+			}
+			if err != nil {
 				return nil, fmt.Errorf("step %d: %w", i, err)
 			}
 			apply = func(s *engine.Synth) {

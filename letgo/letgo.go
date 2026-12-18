@@ -145,16 +145,20 @@ func (m *Music) setParameters(v, when vm.Value) (vm.Value, error) {
 // contract: with no synth running (music not started, or a -dry demo) the
 // triggers drop silently, because the write-only rule means nothing upstream
 // may ever learn whether a sound played.
-func (m *Music) trigger(v vm.Value) vm.Value {
+func (m *Music) trigger(v vm.Value) (vm.Value, error) {
+	shs, err := shots(v)
+	if err != nil {
+		return vm.NIL, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.synth == nil {
-		return vm.NIL
+		return vm.NIL, nil
 	}
-	for _, sh := range shots(v) {
+	for _, sh := range shs {
 		m.synth.TriggerShot(sh)
 	}
-	return vm.NIL
+	return vm.NIL, nil
 }
 
 // cut stops a group of shots; see engine.Synth.Cut. Like trigger it is
@@ -182,10 +186,15 @@ func cutArgs(v vm.Value) (string, float64, error) {
 }
 
 // shots reads one trigger map or a vector of them, as score reads them. A
-// seed it cannot read plays as none, since a trigger answers nothing.
-func shots(v vm.Value) []engine.Shot {
-	out, _ := score.Trigger(plain(v))
-	return out
+// seed it cannot read plays as none, since a trigger answers nothing; a
+// :shot that does not read (a bare :hit for :shot/hit) is an error, as a
+// misspelt call is, and plays nothing. score.Trigger gives no shots then.
+func shots(v vm.Value) ([]engine.Shot, error) {
+	out, err := score.Trigger(plain(v))
+	if out == nil && err != nil {
+		return nil, fmt.Errorf("undertone/trigger: %w", err)
+	}
+	return out, nil
 }
 
 // Start opens the audio device and begins streaming. Exported because the
@@ -646,7 +655,7 @@ func installNS() {
 		return current.Load().noteEvents(a[0])
 	}))
 	ns.Def("trigger", native("trigger", 1, func(a []vm.Value) (vm.Value, error) {
-		return current.Load().trigger(a[0]), nil
+		return current.Load().trigger(a[0])
 	}))
 	ns.Def("cut", native("cut", 1, func(a []vm.Value) (vm.Value, error) {
 		return current.Load().cut(a[0])

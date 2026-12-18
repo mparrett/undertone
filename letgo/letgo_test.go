@@ -3,6 +3,7 @@ package letgo
 import (
 	"bytes"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/nooga/let-go/pkg/api"
@@ -72,16 +73,21 @@ func TestAudioTriggerReachesTheEngine(t *testing.T) {
 
 	// Write-only contract: with no synth (music not started), triggers drop
 	// without error.
-	if _, err := c.Run(`(undertone/trigger {:shot :hit :gain 1.0})`); err != nil {
+	if _, err := c.Run(`(undertone/trigger {:shot :shot/hit :gain 1.0})`); err != nil {
 		t.Fatalf("trigger with no synth errored: %v", err)
+	}
+	// but a shot named bare is a spelling in the caller's code, said even
+	// before the music starts, where a silent drop would hide it
+	if _, err := c.Run(`(undertone/trigger {:shot :hit})`); err == nil || !strings.Contains(err.Error(), "want :shot/hit, got :hit") {
+		t.Errorf("a bare shot: %v, want :shot/hit asked for", err)
 	}
 
 	silent := engine.Params{BPM: 120, Seed: 1, Scale: []int{0, 2, 3, 5, 7, 9, 10}}
 	m.mu.Lock()
 	m.synth = engine.NewSynth(silent)
 	m.mu.Unlock()
-	if _, err := c.Run(`(undertone/trigger [{:shot :hit :gain 1.0 :pan 0.3}
-	                                    {:shot :pluck :degree 2 :octave 1 :seed "42"}])`); err != nil {
+	if _, err := c.Run(`(undertone/trigger [{:shot :shot/hit :gain 1.0 :pan 0.3}
+	                                    {:shot :shot/pluck :degree 2 :octave 1 :seed "42"}])`); err != nil {
 		t.Fatal(err)
 	}
 	buf := make([]byte, engine.SampleRate*4)

@@ -73,3 +73,27 @@ studio-build:
 designer-build:
     GOOS=js GOARCH=wasm go build -o examples/designer/main.wasm ./examples/designer
     cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" examples/designer/
+
+# The studio and the designer built with TinyGo: about 2.5 MB of wasm where Go
+# makes 6 (1.0 against 1.7 MB gzipped), rendering the same samples. Each
+# overwrites the page's main.wasm and wasm_exec.js, so the Go recipes above
+# switch back.
+
+# build the sound studio with TinyGo and serve it on localhost:{{port}}
+studio-tinygo port="8374": studio-build-tinygo
+    python3 examples/serve.py {{port}} studio
+
+# build the mood designer with TinyGo and serve it on localhost:{{port}}
+designer-tinygo port="8373": designer-build-tinygo
+    python3 examples/serve.py {{port}} designer
+
+studio-build-tinygo: (_tinygo-page "studio")
+
+designer-build-tinygo: (_tinygo-page "designer")
+
+# -opt=2 trades some size for speed over TinyGo's default -opt=z. -no-debug
+# drops the DWARF sections, without which TinyGo's wasm is larger than Go's.
+# A page's wasm_exec.js must come from the toolchain that built its wasm.
+_tinygo-page page:
+    tinygo build -target wasm -opt=2 -no-debug -o examples/{{page}}/main.wasm ./examples/{{page}}
+    cp "$(tinygo env TINYGOROOT)/targets/wasm_exec.js" examples/{{page}}/

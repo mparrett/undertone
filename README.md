@@ -662,6 +662,11 @@ a larger goroutine stack than TinyGo's default: build it with
 `-stack-size=1MB`. Without it, TinyGo 0.43 reports a stack overflow once the
 program goes idle, or hangs the page with no message at all.
 
+The studio and the designer build with TinyGo too: `just studio-tinygo` and
+`just designer-tinygo`. Their wasm is about 2.5 MB rather than 6, and they
+render the same samples as the Go build (every built-in shot, and a take over
+the bed, hash the same, TinyGo 0.45, 2026-12-18). CI builds both with TinyGo.
+
 ## History
 
 Extracted on 2026-10-09 from a private workspace, where it began as

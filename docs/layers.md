@@ -65,7 +65,7 @@ a layer runs its steps in the order they are written:
 - `:pitch`: where the note comes from:
   - `{:from :chord :interval i :octave o}`: a fixed distance from the chord;
   - `{:from :chord :tones [0 2 4]}`: one of the chord's stacked tones, drawn;
-  - `{:note 45}`: a fixed MIDI note that ignores the harmony;
+  - `{:note 45}`: a fixed MIDI note, 1..127, that ignores the harmony;
   - `{:from :previous :move [-2 2] :range [lo hi]}`: a walk in scale steps
     from the layer's last note (the lead's rule).
 - `:gate`: how many rows the note rings.

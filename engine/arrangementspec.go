@@ -381,8 +381,9 @@ func (ss StepSpec) build(pad bool, k knobSet) (step, error) {
 	case "root":
 		st.pitch = pitch{kind: pitchRoot, semis: p.Semis}
 	case "note":
-		if p.Note < 0 || p.Note > 127 {
-			return st, fmt.Errorf(":note %d is out of 0..127", p.Note)
+		// 0 is not a note here: a row's note of 0 is a row with none
+		if p.Note < 1 || p.Note > 127 {
+			return st, fmt.Errorf(":note %d is out of 1..127", p.Note)
 		}
 		st.pitch = pitch{kind: pitchNote, note: p.Note}
 	case "degree":
@@ -517,16 +518,18 @@ func registerMoodLayers(s ArrangementSpec) (string, error) {
 	s.Name = moodLayersPrefix
 	h := fnv.New64a()
 	h.Write([]byte(s.EDN()))
-	s.Name = fmt.Sprintf("%s%016x", moodLayersPrefix, h.Sum64())
-	if _, ok := registeredArrangement(s.Name); ok {
-		return s.Name, nil
-	}
-	// build refuses the prefix to everyone else
-	name := s.Name
+	name := fmt.Sprintf("%s%016x", moodLayersPrefix, h.Sum64())
+	// built before the look: the EDN leaves out what it writes as a default
+	// (a :gain of 1, and so a Go spec's 0), so two specs, one of them
+	// invalid, can share a name, and the invalid one must not find the
+	// other registered. build refuses the prefix to everyone else.
 	s.Name = "layers"
 	a, err := s.build()
 	if err != nil {
 		return "", err
+	}
+	if _, ok := registeredArrangement(name); ok {
+		return name, nil
 	}
 	s.Name = name
 	arrMu.Lock()

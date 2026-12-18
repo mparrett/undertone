@@ -61,7 +61,7 @@ func TestRenderWAVReturnsTheHashOfWhatItWrote(t *testing.T) {
 func TestRenderWAVScriptLandsOnItsFrames(t *testing.T) {
 	c := renderLg(t, "renderscript")
 	const script = `[[0.5 :play-theme {:grids [{:lead [1 0 3 0 5] :drums ["X...x..."]}] :then :silence}]
-	                 [1.25 :trigger [{:shot :hit :gain 0.8 :pan 0.3}]]
+	                 [1.25 :trigger [{:shot :shot/hit :gain 0.8 :pan 0.3}]]
 	                 [2.0 :set-parameters [{:mood :mood/rust} :now]]]`
 	got, err := c.Run(`(undertone/render-wav nil 3.0 ` + script + `)`)
 	if err != nil {
@@ -104,7 +104,7 @@ func TestRenderWAVScriptLandsOnItsFrames(t *testing.T) {
 // can render its shots dry.
 func TestRenderWAVHonorsTheMusicGain(t *testing.T) {
 	c := renderLg(t, "rendergain")
-	const shot = `[[0.5 :trigger {:shot :hit}]]`
+	const shot = `[[0.5 :trigger {:shot :shot/hit}]]`
 	full, err := c.Run(`(undertone/render-wav nil 2.0 ` + shot + `)`)
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +137,7 @@ func TestRenderWAVHonorsTheSfxGain(t *testing.T) {
 	if _, err := c.Run(`(undertone/set-sfx-gain 0.0)`); err != nil {
 		t.Fatal(err)
 	}
-	muted, err := c.Run(`(undertone/render-wav nil 2.0 [[0.5 :trigger {:shot :hit}]])`)
+	muted, err := c.Run(`(undertone/render-wav nil 2.0 [[0.5 :trigger {:shot :shot/hit}]])`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,19 +168,19 @@ func TestGlideGainRejectsNegativeSeconds(t *testing.T) {
 // a keyword names the same group as one from a string.
 func TestRenderWAVCutStopsItsGroup(t *testing.T) {
 	c := renderLg(t, "rendercut")
-	run := `[[0.5 :trigger [{:shot :hit :gain 0.8}
-	                     {:shot :footstep :note 43 :delay-ms 400 :group :run}
-	                     {:shot :footstep :note 43 :delay-ms 600 :group "run"}]]
+	run := `[[0.5 :trigger [{:shot :shot/hit :gain 0.8}
+	                     {:shot :shot/footstep :note 43 :delay-ms 400 :group :run}
+	                     {:shot :shot/footstep :note 43 :delay-ms 600 :group "run"}]]
 	         [0.6 :cut {:group :run :fade-ms 20}]]`
 	got, err := c.Run(`(undertone/render-wav nil 2.0 ` + run + `)`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, _ := c.Run(`(undertone/render-wav nil 2.0 [[0.5 :trigger [{:shot :hit :gain 0.8}]]])`)
+	want, _ := c.Run(`(undertone/render-wav nil 2.0 [[0.5 :trigger [{:shot :shot/hit :gain 0.8}]]])`)
 	if got != want {
 		t.Errorf("cut render %v, want the render without the run %v", got, want)
 	}
-	uncut, _ := c.Run(`(undertone/render-wav nil 2.0 [[0.5 :trigger [{:shot :hit :gain 0.8} {:shot :footstep :note 43 :delay-ms 400 :group :run}]]])`)
+	uncut, _ := c.Run(`(undertone/render-wav nil 2.0 [[0.5 :trigger [{:shot :shot/hit :gain 0.8} {:shot :shot/footstep :note 43 :delay-ms 400 :group :run}]]])`)
 	if uncut == want {
 		t.Error("the run's footstep changed nothing: the test proves nothing")
 	}
@@ -205,8 +205,8 @@ func TestRenderWAVRejectsBadScripts(t *testing.T) {
 	for _, bad := range []string{
 		`(undertone/render-wav nil 2.0 {:at 0})`,
 		`(undertone/render-wav nil 2.0 [[0.0 :play-theme]])`,
-		`(undertone/render-wav nil 2.0 [[1.0 :trigger {:shot :hit}] [0.5 :trigger {:shot :hit}]])`,
-		`(undertone/render-wav nil 2.0 [[3.0 :trigger {:shot :hit}]])`,
+		`(undertone/render-wav nil 2.0 [[1.0 :trigger {:shot :shot/hit}] [0.5 :trigger {:shot :shot/hit}]])`,
+		`(undertone/render-wav nil 2.0 [[3.0 :trigger {:shot :shot/hit}]])`,
 		`(undertone/render-wav nil 2.0 [[0.0 :music-start nil]])`,
 		`(undertone/render-wav nil 2.0 [[0.0 :play-theme {:grids [{:lead [9]}]}]])`,
 		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters {:palette :palette/nope}]])`,
@@ -220,8 +220,8 @@ func TestRenderWAVRejectsBadScripts(t *testing.T) {
 		`(undertone/render-wav nil 2.0 [[0.0 :set-parameters-now {:mood :mood/rust}]])`,
 		`(undertone/render-wav nil 2.0 [[1.0 :trigger {:shto :hit}]])`,
 		`(undertone/render-wav nil 2.0 [[1.0 :trigger :hit]])`,
-		`(undertone/render-wav nil 2.0 [[1.0 :trigger [{:shot :hit} {:gain 1}]]])`,
-		`(undertone/render-wav nil 2.0 [[1.0 :trigger {:shot :hti}]])`,
+		`(undertone/render-wav nil 2.0 [[1.0 :trigger [{:shot :shot/hit} {:gain 1}]]])`,
+		`(undertone/render-wav nil 2.0 [[1.0 :trigger {:shot :shot/hti}]])`,
 	} {
 		if _, err := c.Run(bad); err == nil {
 			t.Errorf("%s: want an error", bad)
@@ -265,7 +265,7 @@ func TestRenderWAVUntilSilent(t *testing.T) {
 	if _, err := c.Run(`(undertone/set-music-gain 0.0)`); err != nil {
 		t.Fatal(err)
 	}
-	const script = `[[2.5 :trigger [{:shot :footstep :gain 0.8}]]]`
+	const script = `[[2.5 :trigger [{:shot :shot/footstep :gain 0.8}]]]`
 	dir := t.TempDir()
 	until, fixed := filepath.Join(dir, "until.wav"), filepath.Join(dir, "fixed.wav")
 	if _, err := c.Run(`(undertone/render-wav "` + until + `" :until-silent ` + script + `)`); err != nil {

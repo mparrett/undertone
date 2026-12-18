@@ -663,7 +663,7 @@
     <h3>TAKING IT TO A GAME</h3>
     <p>The SHOT, LEAD or BED PALETTE EDN box is exactly what the lg binding takes (TAKE EDN holds trigger maps, to audition). Load it at boot, then use the name:</p>
 <pre>(undertone/register-shot   (read-string (slurp "sfx/zap.edn")))
-(undertone/trigger {:shot :zap :degree 2})
+(undertone/trigger {:shot :shot/zap :degree 2})
 
 (undertone/register-lead    (read-string (slurp "music/glass.edn")))
 (undertone/register-palette (read-string (slurp "music/cavern.edn")))
@@ -2047,13 +2047,15 @@ function showKeyTake() {
   takeState();
   if (spec && takeDirty && followShot && followShot !== spec.Name) {
     const esc = followShot.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
-    const re = new RegExp("(:shot\\s+):" + esc + "(?![\\w*+!?'<>=/.-])", "g");
-    $("takeedn").value = $("takeedn").value.replace(re, `$1:${spec.Name}`);
+    const re = new RegExp("(:shot\\s+):shot/" + esc + "(?![\\w*+!?'<>=/.-])", "g");
+    $("takeedn").value = $("takeedn").value.replace(re, `$1:shot/${spec.Name}`);
     installTake(); return;
   }
   if (!spec || takeDirty) return;
-  $("takeedn").value = `[{:shot :${spec.Name} :degree 0 :gain ${shotGain}}]`;
+  $("takeedn").value = `[{:shot :shot/${spec.Name} :degree 0 :gain ${shotGain}}]`;
 }
+// a trigger names its shot :shot/tink, which the reader gives as "shot/tink"
+const shotName = (s) => String(s ?? "").replace(/^shot\//, "");
 function parseTake(text) {
   // the binding's reader: names come without their colon, and a seed past 2^53 as a string
   const read = U().readEDN("[" + text + "\n]");
@@ -2069,7 +2071,10 @@ function parseTake(text) {
       registered.shot.add(n); names.push(n);
     } else if (f && typeof f === "object" && "shot" in f) tk = [f];
   }
-  if (!tk || !tk.length) throw new Error("no take: paste a vector of trigger maps, [{:shot :tink :degree 0} …]");
+  if (!tk || !tk.length) throw new Error("no take: paste a vector of trigger maps, [{:shot :shot/tink :degree 0} …]");
+  // said here, as the box takes it, rather than at the first key
+  const bare = tk.find((t) => t && t.shot != null && !String(t.shot).startsWith("shot/"));
+  if (bare) throw new Error(`:shot: want :shot/${bare.shot}, got :${bare.shot}`);
   return { trs: tk, names };
 }
 // Cut the text after each top-level vector, skipping strings and comments;
@@ -2098,10 +2103,10 @@ function installTake(fromEdit) {
       const lab = (/^\s*;+\s*(\S.*)$/m.exec(ch) || [])[1];
       // name the shot that plays; a map the block registers may not be it
       // (a board block of a built-in registers :x-copy but triggers :x)
-      got.push({ name: r.trs[0].shot, label: lab || "", trs: r.trs }); names.push(...r.names);
+      got.push({ name: shotName(r.trs[0].shot), label: lab || "", trs: r.trs }); names.push(...r.names);
     });
     takes = got; if (selRow < 0 || selRow >= takes.length) selRow = 0;
-    followShot = spec && takes.length === 1 && takes[0].trs.every((t) => t.shot === spec.Name) ? spec.Name : null;
+    followShot = spec && takes.length === 1 && takes[0].trs.every((t) => shotName(t.shot) === spec.Name) ? spec.Name : null;
     h.textContent = `✓ ${takes.length} take${takes.length === 1 ? "" : "s"} installed` +
       (names.length ? `; registered ${names.join(", ")}` : "") +
       ". Pads 1–8 put the take's first degree on that degree; t plays it as pasted; a :note stays put.";
@@ -2272,7 +2277,7 @@ $("forktake").onclick = () => {
   const was = $("takeedn").value, known = lastMeasure && lastMeasure.text === was;
   takeOrig = takeDirty ? { text: was, row: known ? lastMeasure.row : 0, m: known ? lastMeasure.m : null } : null;
   setTake(`;; a fork of :${spec.Name}: edit any number, it applies after a pause\n` +
-    U().edn("shot", JSON.stringify(copy)) + `\n[{:shot :${name} :degree 0 :gain ${shotGain}}]\n`);
+    U().edn("shot", JSON.stringify(copy)) + `\n[{:shot :shot/${name} :degree 0 :gain ${shotGain}}]\n`);
   buildNames();
 };
 $("copytake").onclick = async () => { try { await navigator.clipboard.writeText($("takeedn").value); say("take copied"); } catch { $("takeedn").select(); say("select the take to copy it"); } };
@@ -2643,7 +2648,7 @@ function bedMark(type, label) { if (playing) marks.push({ t: now(), kind: "bed",
 // A fired shot's loudness envelope, from the same render measure() uses but
 // with the music silent, cached by the take's hash: an edit changes the hash.
 const shapes = new Map();
-function shotShape(name, d, gain) { takeShape(JSON.stringify([{ shot: name, degree: d, gain }])); }
+function shotShape(name, d, gain) { takeShape(JSON.stringify([{ shot: "shot/" + name, degree: d, gain }])); }
 // The render takes 2.5 s of audio on the main thread, and every slider step is
 // a new hash, so a miss waits until the edits pause and draws only the last
 // take, at the time it fired.

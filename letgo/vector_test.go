@@ -10,19 +10,20 @@ import (
 // trigger list or render script of 33 used to be turned away whole.
 func TestVectorsPast32ElementsAreRead(t *testing.T) {
 	c := renderLg(t, "longvectors")
-	v, err := c.Run(`(mapv (fn [i] {:shot :pluck :note (+ 40 (mod i 24)) :delay-ms (* 20 i)}) (range 40))`)
+	v, err := c.Run(`(mapv (fn [i] {:shot :shot/pluck :note (+ 40 (mod i 24)) :delay-ms (* 20 i)}) (range 40))`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := asVec(v); !ok {
 		t.Fatalf("%T not read as a vector", v)
 	}
-	if n := len(shots(v)); n != 40 {
+	if sh, err := shots(v); err != nil || len(sh) != 40 {
+		n := len(sh)
 		t.Errorf("a 40-trigger list read as %d shots, want 40", n)
 	}
 	path := filepath.Join(t.TempDir(), "long.wav")
 	if _, err := c.Run(`(undertone/render-wav "` + path + `" 2.0
-	                      (mapv (fn [i] [(* 0.04 i) :trigger {:shot :pluck :note (+ 40 (mod i 24))}]) (range 40)))`); err != nil {
+	                      (mapv (fn [i] [(* 0.04 i) :trigger {:shot :shot/pluck :note (+ 40 (mod i 24))}]) (range 40)))`); err != nil {
 		t.Errorf("a 40-step render script was refused: %v", err)
 	}
 }
@@ -49,11 +50,14 @@ func TestStringsAndSeqsAreNotVectors(t *testing.T) {
 // cuts, so a map without them plays as it always has.
 func TestSendAndVerbKeysAreRead(t *testing.T) {
 	c := renderLg(t, "sendkeys")
-	v, err := c.Run(`[{:shot :pluck :note 60} {:shot :pluck :note 60 :send 0 :verb 0.25}]`)
+	v, err := c.Run(`[{:shot :shot/pluck :note 60} {:shot :shot/pluck :note 60 :send 0 :verb 0.25}]`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sh := shots(v)
+	sh, err := shots(v)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if sh[0].Dry != 0 || sh[0].DryVerb != 0 {
 		t.Errorf("no keys: Dry %v DryVerb %v, want 0 0", sh[0].Dry, sh[0].DryVerb)
 	}

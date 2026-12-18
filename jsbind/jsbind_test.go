@@ -214,7 +214,7 @@ func TestSpecsAndTriggersFromJavaScript(t *testing.T) {
 			t.Errorf("%s took %s", verb, bad)
 		}
 	}
-	if got := u.Call("trigger", eval(`[{shot: "jsbind-tick", degree: 2, gain: 0.5, seed: "18446744073709551615"}, {gain: 1}]`)).String(); got != "" {
+	if got := u.Call("trigger", eval(`[{shot: "shot/jsbind-tick", degree: 2, gain: 0.5, seed: "18446744073709551615"}, {gain: 1}]`)).String(); got != "" {
 		t.Error(got)
 	}
 	if got := u.Call("cut", eval(`{group: "ui", "fade-ms": 10}`)).String(); got != "" {

@@ -46,10 +46,13 @@
   /* VOL takes what the row leaves, its slider shrinking first, so the scope's switch never wraps */
   .bedtab label.listen.vol { margin: 0 0 4px 8px; flex: 1 1 0; min-width: 0; max-width: 300px; margin-left: auto; }
   .bedtab label.listen.vol input { min-width: 30px; }
-  /* A phone's row has no room for the volume beside MUSIC and the scope tab
-     (its track was about 37px), so it takes a line of its own above them; the
-     scope tab stays on the second line, against the card. */
-  @media (max-width: 560px) {
+  /* A narrow column has no room for the volume beside MUSIC and the scope tab
+     (its track was about 37px on a phone, 30px in the two-column layout just
+     past 900px), so it takes a line of its own above them; the scope tab stays
+     on the second line, against the card. The column's width decides, not the
+     window's: from 900px the right column is narrower than a phone. */
+  .rightcol { container-type: inline-size; }
+  @container (max-width: 560px) {
     .bedtab { flex-wrap: wrap; }
     .bedtab label.listen.vol { order: -1; flex: 1 1 100%; max-width: none; margin: 0 0 2px; }
     .bedtab #musicstate { margin-right: auto; }

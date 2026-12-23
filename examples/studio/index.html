@@ -2987,20 +2987,36 @@ function openFromHash() {
   // shot= may repeat: a take of several shots (an sfx board card uses up to
   // six) brings them all. Each registers as a link's patches do, without
   // asking about the name, since the link names them; the first opens.
+  // The room the sound was made in (an sfx board renders every card in one):
+  // level, tension and seed, checked as a theme's bed is, before the sound
+  // registers, so it is first heard where it was made. Mood is read above.
+  const bad = [];
+  for (const id of ["level", "tension"]) {
+    const v = h.get(id);
+    if (v == null) continue;
+    if (v.trim() === "" || !(+v >= +$(id).min && +v <= +$(id).max)) bad.push(`${id} ${v} is not ${$(id).min} to ${$(id).max}`);
+    else { $(id).value = +v; $(id).oninput(); }
+  }
+  const seed = h.get("seed");
+  if (seed != null) {
+    if (!/^-?\d{1,20}$/.test(seed) || BigInt(seed) < -(2n ** 63n) || BigInt(seed) >= 2n ** 64n) bad.push(`seed ${seed} is not a 64-bit integer`);
+    else { const n = document.querySelector(".num[data-for=seed]"); n.value = seed; n.oninput(); n.onchange(); }
+  }
+  if (h.has("level") || h.has("tension") || seed != null) applyBed();
   // A built-in's name comes in as a copy, as an edit of one does in the box.
-  const shots = h.getAll("shot"), bad = [];
+  const shots = h.getAll("shot");
   let first = "";
   for (const text of shots) {
     const r = JSON.parse(U().readSound(text));
     if (!r.error && r.k === "shot" && !registered.shot.has(r.name) && JSON.parse(U().names("shot")).includes(r.name))
       r.s.Name = r.name = freeName(r.name);
     const err = r.error || (r.k !== "shot" ? "not a shot's map" : U().register("shot", JSON.stringify(r.s)));
-    if (err) bad.push(err); else { registered.shot.add(r.name); first = first || r.name; }
+    if (err) bad.push(`shot: ${err}`); else { registered.shot.add(r.name); first = first || r.name; }
   }
   // a link to a sound is there to show how it's made: its units start open
   if (first) { kind = "shot"; open(first); setEdit(true, false); }
   // said after open, which clears the line, so a take missing a shot says so
-  if (bad.length) say(`shot: ${bad.join("; ")}`, true);
+  if (bad.length) say(bad.join("; "), true);
   for (const k of ["lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); setEdit(true, false); }
   // in one column the workbench sits below the mood and library, a screen
   // or more down, so a link to a sound scrolls to it
@@ -3078,7 +3094,7 @@ window.undertoneStudioReady = () => {
     const h = new URLSearchParams(location.hash.slice(1));
     $("mood").value = [...$("mood").options].some(o => o.value && o.value === h.get("mood")) ? h.get("mood") : "dungeon";
     moodPicked(); applyBed();
-    if ([...h.keys()].some(k => !["mood", "layers", "arr", "pal", "plain", "patch"].includes(k))) document.body.classList.remove("nobench");
+    if ([...h.keys()].some(k => !["mood", "layers", "arr", "pal", "plain", "patch", "level", "tension", "seed"].includes(k))) document.body.classList.remove("nobench");
     openFromHash();
   }
 };

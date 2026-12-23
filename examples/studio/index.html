@@ -2978,7 +2978,23 @@ function openFromHash() {
   if (arr && arrKnown(arr)) { playArrangement(arr); showArrangement(); }
   else if (arr) { $("arredn").value = arr; if (arrRegister(arr)) arrSay(`${$("arrangement").value}, from the link, plays: edit it here and it applies after a pause`); }
   if (arr) $("arrsec").scrollIntoView({ block: "start" });
-  for (const k of ["shot", "lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); }
+  // shot= may repeat: a take of several shots (an sfx board card uses up to
+  // six) brings them all. Each registers as a link's patches do, without
+  // asking about the name, since the link names them; the first opens.
+  // A built-in's name comes in as a copy, as an edit of one does in the box.
+  const shots = h.getAll("shot"), bad = [];
+  let first = "";
+  for (const text of shots) {
+    const r = JSON.parse(U().readSound(text));
+    if (!r.error && r.k === "shot" && !registered.shot.has(r.name) && JSON.parse(U().names("shot")).includes(r.name))
+      r.s.Name = r.name = freeName(r.name);
+    const err = r.error || (r.k !== "shot" ? "not a shot's map" : U().register("shot", JSON.stringify(r.s)));
+    if (err) bad.push(err); else { registered.shot.add(r.name); first = first || r.name; }
+  }
+  if (first) { kind = "shot"; open(first); }
+  // said after open, which clears the line, so a take missing a shot says so
+  if (bad.length) say(`shot: ${bad.join("; ")}`, true);
+  for (const k of ["lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); }
   // a theme link is about the THEME section, which sits below the units
   if (h.get("theme") && openTheme(h.get("theme"))) $("themesec").scrollIntoView({ block: "start" });
   if (h.get("take")) {

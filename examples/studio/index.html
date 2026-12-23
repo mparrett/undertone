@@ -3015,9 +3015,10 @@ function openFromHash() {
   }
   // a link to a sound is there to show how it's made: its units start open
   if (first) { kind = "shot"; open(first); setEdit(true, false); }
-  // said after open, which clears the line, so a take missing a shot says so
-  if (bad.length) say(bad.join("; "), true);
   for (const k of ["lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); setEdit(true, false); }
+  // said last: open and importEDN each set the line, and would hide a take
+  // missing a shot, or a room that wasn't set
+  if (bad.length) say(bad.join("; "), true);
   // in one column the workbench sits below the mood and library, a screen
   // or more down, so a link to a sound scrolls to it
   if ((first || h.get("lead") || h.get("palette")) && matchMedia("(max-width: 899px)").matches)

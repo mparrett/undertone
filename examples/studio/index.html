@@ -106,6 +106,11 @@
     .unitstop { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
     .unitstop #pads { display: grid; grid-template-columns: repeat(3, 3.4em); justify-content: start; }
     .unitstop #pads button { min-width: 0; } .unitstop #pads .padstop { grid-column: 1 / -1; }
+    /* a linked take's line wraps under its button at the keys' width: the
+       column is sized to its content, and the line at full length squeezed
+       the sound's name and notes into a word a line */
+    .unitstop #takebox { flex-wrap: wrap; }
+    .unitstop #takehint { flex: 1 0 100%; width: 0; min-width: 100%; }
   }
   .unitstop > * { min-width: 0; }
   .unitshead .head { margin-bottom: 8px; }
@@ -2409,9 +2414,10 @@ const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null;
 foldable($("trackbox"), "slots", $("trackbox").querySelector(".lab"));
 // The units fold away under "edit": the workbench opens on the sound and its
 // pads, a quiet first look; unfolded, it stays so on this browser.
-const setEdit = (on) => { $("bench").classList.toggle("folded", !on); $("editfold").textContent = on ? "edit ▴" : "edit ▾";
+// keep=false: shown for now, the fold remembered as the user left it
+const setEdit = (on, keep = true) => { $("bench").classList.toggle("folded", !on); $("editfold").textContent = on ? "edit ▴" : "edit ▾";
   $("editfold").title = on ? "fold the units away" : "the units that make the sound: change them to change it";
-  try { localStorage.setItem("studio-edit", on ? "1" : ""); } catch {} };
+  if (keep) try { localStorage.setItem("studio-edit", on ? "1" : ""); } catch {} };
 $("editfold").onclick = () => setEdit($("bench").classList.contains("folded"));
 try { setEdit(localStorage.getItem("studio-edit") === "1"); } catch { setEdit(false); }
 // The right column shows the mood's tree, or the whole library. The tree is
@@ -2981,20 +2987,42 @@ function openFromHash() {
   // shot= may repeat: a take of several shots (an sfx board card uses up to
   // six) brings them all. Each registers as a link's patches do, without
   // asking about the name, since the link names them; the first opens.
+  // The room the sound was made in (an sfx board renders every card in one):
+  // level, tension and seed, checked as a theme's bed is, before the sound
+  // registers, so it is first heard where it was made. Mood is read above.
+  const bad = [];
+  for (const id of ["level", "tension"]) {
+    const v = h.get(id);
+    if (v == null) continue;
+    if (v.trim() === "" || !(+v >= +$(id).min && +v <= +$(id).max)) bad.push(`${id} ${v} is not ${$(id).min} to ${$(id).max}`);
+    else { $(id).value = +v; $(id).oninput(); }
+  }
+  const seed = h.get("seed");
+  if (seed != null) {
+    if (!/^-?\d{1,20}$/.test(seed) || BigInt(seed) < -(2n ** 63n) || BigInt(seed) >= 2n ** 64n) bad.push(`seed ${seed} is not a 64-bit integer`);
+    else { const n = document.querySelector(".num[data-for=seed]"); n.value = seed; n.oninput(); n.onchange(); }
+  }
+  if (h.has("level") || h.has("tension") || seed != null) applyBed();
   // A built-in's name comes in as a copy, as an edit of one does in the box.
-  const shots = h.getAll("shot"), bad = [];
+  const shots = h.getAll("shot");
   let first = "";
   for (const text of shots) {
     const r = JSON.parse(U().readSound(text));
     if (!r.error && r.k === "shot" && !registered.shot.has(r.name) && JSON.parse(U().names("shot")).includes(r.name))
       r.s.Name = r.name = freeName(r.name);
     const err = r.error || (r.k !== "shot" ? "not a shot's map" : U().register("shot", JSON.stringify(r.s)));
-    if (err) bad.push(err); else { registered.shot.add(r.name); first = first || r.name; }
+    if (err) bad.push(`shot: ${err}`); else { registered.shot.add(r.name); first = first || r.name; }
   }
-  if (first) { kind = "shot"; open(first); }
-  // said after open, which clears the line, so a take missing a shot says so
-  if (bad.length) say(`shot: ${bad.join("; ")}`, true);
-  for (const k of ["lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); }
+  // a link to a sound is there to show how it's made: its units start open
+  if (first) { kind = "shot"; open(first); setEdit(true, false); }
+  for (const k of ["lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); setEdit(true, false); }
+  // said last: open and importEDN each set the line, and would hide a take
+  // missing a shot, or a room that wasn't set
+  if (bad.length) say(bad.join("; "), true);
+  // in one column the workbench sits below the mood and library, a screen
+  // or more down, so a link to a sound scrolls to it
+  if ((first || h.get("lead") || h.get("palette")) && matchMedia("(max-width: 899px)").matches)
+    document.querySelector(".benchtab").scrollIntoView({ block: "start" });
   // a theme link is about the THEME section, which sits below the units
   if (h.get("theme") && openTheme(h.get("theme"))) $("themesec").scrollIntoView({ block: "start" });
   if (h.get("take")) {
@@ -3067,7 +3095,7 @@ window.undertoneStudioReady = () => {
     const h = new URLSearchParams(location.hash.slice(1));
     $("mood").value = [...$("mood").options].some(o => o.value && o.value === h.get("mood")) ? h.get("mood") : "dungeon";
     moodPicked(); applyBed();
-    if ([...h.keys()].some(k => !["mood", "layers", "arr", "pal", "plain", "patch"].includes(k))) document.body.classList.remove("nobench");
+    if ([...h.keys()].some(k => !["mood", "layers", "arr", "pal", "plain", "patch", "level", "tension", "seed"].includes(k))) document.body.classList.remove("nobench");
     openFromHash();
   }
 };

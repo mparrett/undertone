@@ -106,6 +106,11 @@
     .unitstop { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
     .unitstop #pads { display: grid; grid-template-columns: repeat(3, 3.4em); justify-content: start; }
     .unitstop #pads button { min-width: 0; } .unitstop #pads .padstop { grid-column: 1 / -1; }
+    /* a linked take's line wraps under its button at the keys' width: the
+       column is sized to its content, and the line at full length squeezed
+       the sound's name and notes into a word a line */
+    .unitstop #takebox { flex-wrap: wrap; }
+    .unitstop #takehint { flex: 1 0 100%; width: 0; min-width: 100%; }
   }
   .unitstop > * { min-width: 0; }
   .unitshead .head { margin-bottom: 8px; }
@@ -2409,9 +2414,10 @@ const bedChips = () => { if (!solo && soloIn) { giveBack(soloIn); soloIn = null;
 foldable($("trackbox"), "slots", $("trackbox").querySelector(".lab"));
 // The units fold away under "edit": the workbench opens on the sound and its
 // pads, a quiet first look; unfolded, it stays so on this browser.
-const setEdit = (on) => { $("bench").classList.toggle("folded", !on); $("editfold").textContent = on ? "edit ▴" : "edit ▾";
+// keep=false: shown for now, the fold remembered as the user left it
+const setEdit = (on, keep = true) => { $("bench").classList.toggle("folded", !on); $("editfold").textContent = on ? "edit ▴" : "edit ▾";
   $("editfold").title = on ? "fold the units away" : "the units that make the sound: change them to change it";
-  try { localStorage.setItem("studio-edit", on ? "1" : ""); } catch {} };
+  if (keep) try { localStorage.setItem("studio-edit", on ? "1" : ""); } catch {} };
 $("editfold").onclick = () => setEdit($("bench").classList.contains("folded"));
 try { setEdit(localStorage.getItem("studio-edit") === "1"); } catch { setEdit(false); }
 // The right column shows the mood's tree, or the whole library. The tree is
@@ -2991,10 +2997,15 @@ function openFromHash() {
     const err = r.error || (r.k !== "shot" ? "not a shot's map" : U().register("shot", JSON.stringify(r.s)));
     if (err) bad.push(err); else { registered.shot.add(r.name); first = first || r.name; }
   }
-  if (first) { kind = "shot"; open(first); }
+  // a link to a sound is there to show how it's made: its units start open
+  if (first) { kind = "shot"; open(first); setEdit(true, false); }
   // said after open, which clears the line, so a take missing a shot says so
   if (bad.length) say(`shot: ${bad.join("; ")}`, true);
-  for (const k of ["lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); }
+  for (const k of ["lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); setEdit(true, false); }
+  // in one column the workbench sits below the mood and library, a screen
+  // or more down, so a link to a sound scrolls to it
+  if ((first || h.get("lead") || h.get("palette")) && matchMedia("(max-width: 899px)").matches)
+    document.querySelector(".benchtab").scrollIntoView({ block: "start" });
   // a theme link is about the THEME section, which sits below the units
   if (h.get("theme") && openTheme(h.get("theme"))) $("themesec").scrollIntoView({ block: "start" });
   if (h.get("take")) {

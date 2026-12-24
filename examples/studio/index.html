@@ -3030,9 +3030,12 @@ function openFromHash() {
     // a link written before shots were namespaced names them bare; a link
     // is out of its writer's hands, so it is read as it meant
     for (const t of [].concat(take)) if (t && typeof t.shot === "string" && !t.shot.includes("/")) t.shot = "shot/" + t.shot;
-    const n = Array.isArray(take) ? take.length : 1;
-    $("takebox").hidden = false; $("playtake").textContent = `▶ play take (${n} shot${n === 1 ? "" : "s"})`;
-    $("takehint").textContent = "from the link: each shot with its own note or degree, gain, pan, delay and seed";
+    // A take fires shots; a count of its maps is of triggers, and a shot
+    // fired 42 times is still one shot, so both counts are given.
+    const trs = [].concat(take), n = trs.length, k = new Set(trs.map((t) => t?.shot)).size;
+    const plural = (c, w) => `${c} ${w}${c === 1 ? "" : "s"}`;
+    $("takebox").hidden = false; $("playtake").textContent = `▶ play take (${plural(n, "trigger")}, ${plural(k, "shot")})`;
+    $("takehint").textContent = "from the link: each trigger with its own note or degree, gain, pan, delay and seed";
   }
 }
 $("playtake").onclick = () => {

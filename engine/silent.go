@@ -78,11 +78,7 @@ func ReadUntilSilent(s *Synth, src io.Reader, capSeconds, floorDB float64, more 
 // sounds (see ReadUntilSilent) instead of for Seconds, which becomes the cap;
 // a Seconds of 0 caps it at MaxTakeSeconds.
 func (t Take) RenderUntilSilent(floorDB float64) []int16 {
-	s := NewSynth(t.Params)
-	s.SetMusicGain(t.MusicGain)
-	for _, sh := range t.Shots {
-		s.TriggerShot(sh)
-	}
+	s := t.synth()
 	capSeconds := t.Seconds
 	if capSeconds <= 0 {
 		capSeconds = MaxTakeSeconds

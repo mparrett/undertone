@@ -24,10 +24,13 @@
 //	setParameters(map, when) the bed under the sound, and deriveSpec for a mood's map: jsbind's
 //	musicGain(g)             the bed's gain: 0 silences it while shots still feed its delay
 //	                         and room
+//	panLaw(name)             the pan law for shots that name none, on the synth and every take
+//	                         after: "linear" or "equal-power" (engine.PanLaw); "" when set,
+//	                         else why not
 //	shot(name, degree, gain) trigger a shot on a degree of the bed's scale
 //	trigger(take)            a take: one shot map or a vector of them, as undertone/trigger
 //	                         reads them: {shot, note | degree (+ octave), gain, pan,
-//	                         delay-ms, seed, group}; returns which were staged, as JSON
+//	                         pan-law, delay-ms, seed, group}; returns which were staged, as JSON
 //	cut(group, fadeMs)       stop a group's shots, as undertone/cut; how many waiting were dropped
 //	render(json, secs)       the same take rendered offline over the bed's params and music
 //	                         gain, from a fresh synth (engine.Take): interleaved stereo
@@ -112,6 +115,7 @@ func main() {
 	var noteCursor uint64
 	noteBuf := make([]engine.NoteEvent, 0, 256)
 	gain := 1.0
+	panLaw := engine.PanLinear
 	// the bed's settings as they stand, for a take's fresh synth: the
 	// binding's, set as the page's verbs are added below
 	var binding *jsbind.Binding
@@ -139,7 +143,7 @@ func main() {
 		// a game plays only once. A shot is measured against the mood.
 		bed := binding.Params
 		bed.NoPhrasing, bed.NoMemory = true, true
-		return engine.Take{Params: bed, MusicGain: g, Shots: shots, Seconds: secs}, true
+		return engine.Take{Params: bed, MusicGain: g, PanLaw: panLaw, Shots: shots, Seconds: secs}, true
 	}
 	pcm := func(t engine.Take) []int16 {
 		if t.Seconds != 0 {
@@ -367,6 +371,15 @@ func main() {
 				return marshal(map[string]string{"error": err.Error()})
 			}
 			return marshal(engine.StackTrace(units))
+		}),
+		"panLaw": js.FuncOf(func(_ js.Value, a []js.Value) any {
+			law, err := score.PanLaw(a[0].String())
+			if err != nil {
+				return err.Error()
+			}
+			panLaw = law
+			syn.SetDefaultPanLaw(law)
+			return ""
 		}),
 		"musicGain": js.FuncOf(func(_ js.Value, a []js.Value) any {
 			gain = a[0].Float()

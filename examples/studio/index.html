@@ -512,7 +512,8 @@
     <span class="chip" id="solo" title="hear only the layer being edited">solo</span>
     <span class="chip" id="silent" title="(m) mute the whole bed: a shot alone, still pitched in the mood's scale">mute</span>
     <span class="chip" id="nophr" title="turn off the mood's phrasing (its sections, breaks and builds), so every phrase plays alike: for A/B listening">no phrasing</span>
-    <span class="chip" id="nomem" title="turn off the mood's memory (lines that repeat and vary), so each pattern draws afresh: for A/B listening">no memory</span></div>
+    <span class="chip" id="nomem" title="turn off the mood's memory (lines that repeat and vary), so each pattern draws afresh: for A/B listening">no memory</span>
+    <span class="chip" id="eqpan" title="pan shots at equal power: the same loudness wherever a shot is panned. Off is linear, the default, where a shot at either edge is 3 dB louder than at centre; a centred shot sounds the same either way. A trigger's own :pan-law wins over this">equal-power pan</span></div>
   <label class="sl">level <input type="range" id="level" min="0" max="10" step="1" value="1"><output></output><input type="number" class="num" data-for="level" aria-label="level"></label>
   <label class="sl">tension <input type="range" id="tension" min="0" max="1" step="0.0625" value="0"><output></output><input type="number" class="num" data-for="tension" aria-label="tension"></label>
   <label class="sl">seed <input type="range" id="seed" min="1" max="64" step="1" value="1"><output></output><input type="number" class="num" data-for="seed" aria-label="seed"></label>
@@ -2436,6 +2437,16 @@ $("solo").onclick = () => { solo = !solo; if (solo) { bedOn = true; if (kind !==
 let noPhrasing = false, noMemory = false;
 function plainChips() { $("nophr").classList.toggle("on", noPhrasing); $("nomem").classList.toggle("on", noMemory); }
 $("nophr").onclick = () => { noPhrasing = !noPhrasing; plainChips(); applyBed(); };
+// The pan law is the synth's, under the bed and every take, so it is set in
+// Go and the chip only shows it; a link's pan-law= sets it too.
+let eqPan = false;
+function setPanLaw(on) {
+  const err = U().panLaw(on ? "equal-power" : "linear");
+  if (err) return err;
+  eqPan = on; $("eqpan").classList.toggle("on", on);
+  return "";
+}
+$("eqpan").onclick = () => setPanLaw(!eqPan);
 $("nomem").onclick = () => { noMemory = !noMemory; plainChips(); applyBed(); };
 $("silent").onclick = () => { bedOn = !bedOn; if (!bedOn) solo = false; bedChips(); };
 $("gainbox").append(scrubChip({ label: "gain", strict: true, lo: 0, hi: 2, get: () => shotGain, def: () => 1, put: (x) => { shotGain = x; showKeyTake(); } }));
@@ -2996,6 +3007,11 @@ function openFromHash() {
     if (v == null) continue;
     if (v.trim() === "" || !(+v >= +$(id).min && +v <= +$(id).max)) bad.push(`${id} ${v} is not ${$(id).min} to ${$(id).max}`);
     else { $(id).value = +v; $(id).oninput(); }
+  }
+  const law = h.get("pan-law");
+  if (law != null) {
+    if (law !== "linear" && law !== "equal-power") bad.push(`pan-law ${law} is not linear or equal-power`);
+    else setPanLaw(law === "equal-power");
   }
   const seed = h.get("seed");
   if (seed != null) {

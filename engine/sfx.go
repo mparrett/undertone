@@ -6,9 +6,9 @@
 // and TestGainZeroShotLeavesMusicByteIdentical pins it.
 //
 // Panning is per voice, applied outside the patch: the voice renders through
-// its patch (authored center), the stereo pair is mono-summed, and the same
-// linear law opOut uses splits it. That keeps pan out of the per-sample unit
-// VM entirely.
+// its patch (authored center), the stereo pair is mono-summed, and a pan law
+// splits it: by default the same linear law opOut uses, or equal power (see
+// PanLaw). That keeps pan out of the per-sample unit VM entirely.
 package engine
 
 import (
@@ -303,13 +303,15 @@ type shotReq struct {
 	patch Patch
 	note  int
 	gain  float64
-	pan   float64
-	delay int
-	due   int64
-	dated bool // due is set
-	gate  int
-	seed  uint64
-	group string
+	// panL and panR are what each channel takes of the voice: its pan under
+	// its law, worked out when it was triggered
+	panL, panR float64
+	delay      int
+	due        int64
+	dated      bool // due is set
+	gate       int
+	seed       uint64
+	group      string
 }
 
 const nShots = 8
@@ -370,7 +372,8 @@ type sfx struct {
 	fresh   atomic.Bool // a trigger not yet dated by runShots
 	next    int64       // the earliest due frame pending; audio thread only
 	shots   [nShots]Voice
-	pan     [nShots]float64
+	panL    [nShots]float64
+	panR    [nShots]float64
 	pos     int
 	recent  [nRecent]recentShot
 	rpos    int
@@ -436,6 +439,10 @@ type Shot struct {
 	// as the scale, so a Shot that never sets them plays exactly as before.
 	Dry, DryVerb float64
 
+	// PanLaw is how Pan splits the voice between the channels; PanDefault,
+	// the zero value, is the synth's (SetDefaultPanLaw).
+	PanLaw PanLaw
+
 	// Group names the shot for Cut: a game tags the notes of a phrase (a run
 	// that should end when a floor finishes loading, say) so it can stop
 	// them together. Empty is no group, and Cut never touches it.
@@ -452,7 +459,7 @@ func (s *Synth) TriggerShot(sh Shot) bool {
 	case sh.HasDegree:
 		note = s.resolveDegree(sh.Degree, sh.Octave)
 	}
-	return s.trigger(sh.Name, note, sh.Gain, sh.Pan, sh.DelayMS, sh.Seed, sh.Dry, sh.DryVerb, sh.Group)
+	return s.trigger(sh.Name, note, sh.Gain, sh.Pan, sh.PanLaw, sh.DelayMS, sh.Seed, sh.Dry, sh.DryVerb, sh.Group)
 }
 
 // Cut stops every shot of group: those still waiting on their delay are
@@ -521,10 +528,10 @@ func (s *Synth) resolveDegree(degree, octave int) int {
 // by up to maxDelayMS. It reports whether the shot was staged: false for an
 // unknown name or a delay out of range.
 func (s *kernel) Trigger(name string, note int, gain, pan, delayMS float64, seed uint64) bool {
-	return s.trigger(name, note, gain, pan, delayMS, seed, 0, 0, "")
+	return s.trigger(name, note, gain, pan, PanDefault, delayMS, seed, 0, 0, "")
 }
 
-func (s *kernel) trigger(name string, note int, gain, pan, delayMS float64, seed uint64, dry, dryVerb float64, group string) bool {
+func (s *kernel) trigger(name string, note int, gain, pan float64, law PanLaw, delayMS float64, seed uint64, dry, dryVerb float64, group string) bool {
 	d, ok := lookupShot(name)
 	if !ok {
 		return false
@@ -544,6 +551,12 @@ func (s *kernel) trigger(name string, note int, gain, pan, delayMS float64, seed
 		pan = 0
 	}
 	pan = min(pan, 1)
+	// The law is resolved now, on the caller's goroutine, so a shot waiting
+	// on its delay keeps the law it was triggered under.
+	if law == PanDefault || law >= numPanLaws {
+		law = s.DefaultPanLaw()
+	}
+	panL, panR := law.gains(pan)
 	// A delay past a minute, or one that is not a number, is a mistake:
 	// dropped like an unknown name, since held to a minute a batch of them
 	// would all sound at once then, and each would keep a place in the
@@ -560,7 +573,8 @@ func (s *kernel) trigger(name string, note int, gain, pan, delayMS float64, seed
 		patch: patch,
 		note:  note,
 		gain:  gain,
-		pan:   pan,
+		panL:  panL,
+		panR:  panR,
 		delay: int(delayMS * SampleRate / 1000),
 		gate:  int(d.gateMS * SampleRate / 1000),
 		seed:  seed,
@@ -683,7 +697,7 @@ func (s *kernel) runShots(l, r *float64, bus *sends) {
 			}
 			fx.shots[i].trigger(q.patch, q.note, 0, q.gain, q.seed)
 			fx.shots[i].gateSamples = q.gate
-			fx.pan[i] = q.pan
+			fx.panL[i], fx.panR[i] = q.panL, q.panR
 			fx.group[i], fx.fade[i], fx.fadeStep[i] = q.group, 1, 0
 		}
 		fx.pending = keep
@@ -718,8 +732,8 @@ func (s *kernel) runShots(l, r *float64, bus *sends) {
 			v.run(&sl, &sr, bus)
 		}
 		mono := sl + sr
-		*l += mono * (1 - fx.pan[i])
-		*r += mono * fx.pan[i]
+		*l += mono * fx.panL[i]
+		*r += mono * fx.panR[i]
 	}
 }
 

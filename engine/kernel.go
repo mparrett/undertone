@@ -56,6 +56,11 @@ type kernel struct {
 	// the one-shots sit against each other.
 	musicLevel, sfxLevel level
 
+	// panLaw is the default PanLaw for shots that name none; 0, PanDefault,
+	// reads as PanLinear. Atomic because a host sets it from its own
+	// goroutine, and triggers read it on theirs.
+	panLaw atomic.Uint32
+
 	clock renderClock // times each Read (stats.go)
 
 	// the frame a Read ended inside: its last partN bytes are still unread
@@ -524,6 +529,27 @@ func (s *kernel) SetSfxGain(g float64) { s.sfxLevel.set(g) }
 
 // GlideSfxGain is SetSfxGain over the given seconds.
 func (s *kernel) GlideSfxGain(g, seconds float64) { s.sfxLevel.glide(g, seconds) }
+
+// SetDefaultPanLaw sets the law that splits a shot's voice between the
+// channels when the shot names none (see PanLaw). It applies to shots
+// triggered after the call; those already sounding or waiting on their
+// delay keep theirs. PanDefault, or a law out of range, sets PanLinear,
+// which is also what a synth starts with, so PanLinear renders
+// byte-identically to no call at all. Safe to call from any goroutine.
+func (s *kernel) SetDefaultPanLaw(law PanLaw) {
+	if law == PanDefault || law >= numPanLaws {
+		law = PanLinear
+	}
+	s.panLaw.Store(uint32(law))
+}
+
+// DefaultPanLaw is the law SetDefaultPanLaw set: PanLinear or PanEqualPower.
+func (s *kernel) DefaultPanLaw() PanLaw {
+	if law := PanLaw(s.panLaw.Load()); law != PanDefault {
+		return law
+	}
+	return PanLinear
+}
 
 // fitDelay keeps the delay three rows long as the tempo changes; set once,
 // it fell off the grid as soon as tension raised the tempo. The ring is first

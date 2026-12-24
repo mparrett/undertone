@@ -249,6 +249,15 @@ func Trigger(v any) ([]engine.Shot, error) {
 		sh := engine.Shot{Name: n, Gain: 1, Pan: 0.5}
 		optional(m, "gain", &sh.Gain)
 		optional(m, "pan", &sh.Pan)
+		// :pan-law is a spelling too, so one that does not read refuses the
+		// call as a bad :shot does, rather than playing under another law
+		if m["pan-law"] != nil {
+			law, lerr := PanLaw(m["pan-law"])
+			if lerr != nil {
+				return nil, fmt.Errorf("%s: %w", n, lerr)
+			}
+			sh.PanLaw = law
+		}
 		optional(m, "delay-ms", &sh.DelayMS)
 		// :send and :verb scale the patch's send to the delay and the room
 		// (1 as authored, 0 none); the engine takes them as cuts.
@@ -274,6 +283,18 @@ func Trigger(v any) ([]engine.Shot, error) {
 		out = append(out, sh)
 	}
 	return out, err
+}
+
+// PanLaw reads a pan law, as a trigger's :pan-law and
+// undertone/set-default-pan-law take it: :linear or :equal-power (a string
+// from JavaScript).
+func PanLaw(v any) (engine.PanLaw, error) {
+	if n, ok := name(v); ok && n != "default" {
+		if law, ok := engine.ParsePanLaw(n); ok {
+			return law, nil
+		}
+	}
+	return engine.PanDefault, fmt.Errorf(":pan-law %s is not :linear or :equal-power", show(v))
 }
 
 // Cut reads what undertone/cut takes, {:group g :fade-ms ms}; :fade-ms

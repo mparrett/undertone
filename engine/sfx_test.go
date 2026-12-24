@@ -357,8 +357,8 @@ func TestLouderRepeatInTheSameFrameWins(t *testing.T) {
 	for i := range s.fx.shots {
 		if v := &s.fx.shots[i]; v.active {
 			n++
-			if v.gain != 1 || s.fx.pan[i] != 1 {
-				t.Errorf("the hit that played has gain %v pan %v, want the loudest: 1, 1", v.gain, s.fx.pan[i])
+			if v.gain != 1 || s.fx.panL[i] != 0 || s.fx.panR[i] != 1 {
+				t.Errorf("the hit that played has gain %v, channels %v/%v, want the loudest's: 1, 0/1", v.gain, s.fx.panL[i], s.fx.panR[i])
 			}
 		}
 	}

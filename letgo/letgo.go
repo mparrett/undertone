@@ -7,7 +7,7 @@
 // undertone/set-parameters,
 // undertone/music-start, undertone/music-stop,
 // undertone/set-music-gain, undertone/glide-music-gain, undertone/set-sfx-gain,
-// undertone/glide-sfx-gain, undertone/set-queue,
+// undertone/glide-sfx-gain, undertone/set-default-pan-law, undertone/set-queue,
 // undertone/trigger, undertone/register-shot, undertone/register-palette,
 // undertone/register-lead, undertone/register-patch,
 // undertone/register-arrangement and undertone/render-wav
@@ -63,6 +63,9 @@ type Music struct {
 	// gains are the last set-/glide-music-gain and -sfx-gain, carried into a
 	// synth that starts later.
 	gains [nBuses]busGain
+	// panLaw is the last set-default-pan-law, carried into a synth that
+	// starts later; PanDefault until one is set.
+	panLaw engine.PanLaw
 	// opening is the synth start built while its output opens (a browser
 	// waiting for the unlock gesture): gain requests go straight to it, in
 	// the order the game made them, as they do to a playing synth.
@@ -397,10 +400,25 @@ func (m *Music) glideGain(b bus, g, seconds float64) {
 	}
 }
 
-// applyGains carries the levels set so far into syn. Called with m.mu held.
+// applyGains carries the levels set so far, and the pan law, into syn.
+// Called with m.mu held.
 func (m *Music) applyGains(syn *engine.Synth) {
 	for b, bg := range m.gains {
 		bg.apply(bus(b), syn)
+	}
+	syn.SetDefaultPanLaw(m.panLaw)
+}
+
+// setPanLaw sets the default pan law, on the synth playing or opening if
+// there is one and for every synth after.
+func (m *Music) setPanLaw(law engine.PanLaw) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.panLaw = law
+	for _, syn := range []*engine.Synth{m.synth, m.opening} {
+		if syn != nil {
+			syn.SetDefaultPanLaw(law)
+		}
 	}
 }
 
@@ -515,6 +533,17 @@ func installNS() {
 	}))
 	ns.Def("music-stop", native("music-stop", 0, func([]vm.Value) (vm.Value, error) {
 		return current.Load().Stop(), nil
+	}))
+	// set-default-pan-law is how a shot's pan splits it between the
+	// channels when its trigger names no :pan-law: :linear (as a synth
+	// starts) or :equal-power. See engine.PanLaw.
+	ns.Def("set-default-pan-law", native("set-default-pan-law", 1, func(a []vm.Value) (vm.Value, error) {
+		law, err := score.PanLaw(plain(a[0]))
+		if err != nil {
+			return vm.NIL, fmt.Errorf("undertone/set-default-pan-law: %w", err)
+		}
+		current.Load().setPanLaw(law)
+		return vm.NIL, nil
 	}))
 	// set-music-gain is the bed's level under the one-shots, set-sfx-gain the
 	// one-shots' over the bed: a game's music and effects volumes. The glide

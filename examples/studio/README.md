@@ -93,7 +93,7 @@ link with a bad value changes nothing. A theme link scrolls to the section.
 
 Other pages can link a sound in: `#shot=<EDN>` (or `lead=`, `palette=`)
 imports it; `shot=` may repeat, for a take of several shots, and the first
-opens, `mood=`, `level=`, `tension=` and `seed=` set the room it was made in, and `&take=<JSON>` adds a button that plays a take, a vector of
+opens, `mood=`, `level=`, `tension=` and `seed=` set the room it was made in, `pan-law=` (`linear` or `equal-power`) the law it was panned under, and `&take=<JSON>` adds a button that plays a take, a vector of
 `undertone/trigger` maps (`shot`, `note` or `degree` and `octave`, `gain`,
 `pan`, `delay-ms`, `send`, `verb`, `seed`, `group`; a seed may be a decimal string, as a full 64-bit one must be). The same take goes to `undertoneStudio.trigger`,
 and `undertoneStudio.render(take, secs)` renders it offline over the bed as

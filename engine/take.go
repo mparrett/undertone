@@ -29,22 +29,39 @@ const MaxTakeSeconds = 60
 type Take struct {
 	Params    Params  // the bed; a silent one leaves the shots alone, though they still feed its delay and room
 	MusicGain float64 // as SetMusicGain
+	PanLaw    PanLaw  // as SetDefaultPanLaw: the law for shots that name none
 	Shots     []Shot  // all triggered at the start; each one's DelayMS places it
 	Seconds   float64 // clamped to 0..MaxTakeSeconds
+}
+
+// panLaw is the default the take renders under: PanLinear for PanDefault,
+// as SetDefaultPanLaw reads it.
+func (t Take) panLaw() PanLaw {
+	if t.PanLaw == PanDefault || t.PanLaw >= numPanLaws {
+		return PanLinear
+	}
+	return t.PanLaw
 }
 
 func (t Take) frames() int {
 	return int(min(max(t.Seconds, 0), MaxTakeSeconds) * SampleRate)
 }
 
-// Render renders the take as interleaved stereo 16-bit samples, from a fresh
-// synth, so it never disturbs one that is playing.
-func (t Take) Render() []int16 {
+// synth is a fresh synth with the take's settings and its shots triggered.
+func (t Take) synth() *Synth {
 	s := NewSynth(t.Params)
 	s.SetMusicGain(t.MusicGain)
+	s.SetDefaultPanLaw(t.PanLaw)
 	for _, sh := range t.Shots {
 		s.TriggerShot(sh)
 	}
+	return s
+}
+
+// Render renders the take as interleaved stereo 16-bit samples, from a fresh
+// synth, so it never disturbs one that is playing.
+func (t Take) Render() []int16 {
+	s := t.synth()
 	// In chunks through one small buffer: a minute's take is 10 MB of
 	// samples, and a whole-take byte buffer beside it would double that.
 	out := make([]int16, 2*t.frames())
@@ -61,7 +78,8 @@ func (t Take) Render() []int16 {
 
 // Hash is a stable digest of what decides the take's samples, so a page can
 // cache a take's Measurement and re-measure only when it changes: the
-// RenderVersion, the bed's params, the music gain, the length, each shot and
+// RenderVersion, the bed's params, the music gain, the pan law, the length,
+// each shot and
 // the patch its name resolves to now. The resolved patch rather than the
 // name: a registered shot re-registered with new units keeps its name but not
 // its sound.
@@ -82,6 +100,11 @@ func (t Take) hash(extra string) string {
 	p := t.Params
 	p.Phrasing, p.Memory, p.MoodPhrasing, p.MoodMemory = nil, nil, nil, nil
 	fmt.Fprintf(h, "frames %d\ngain %v\nparams %#v\n", t.frames(), math.Float64bits(t.MusicGain), p)
+	// Written only when it is not linear, so a take that sets PanLinear
+	// hashes as one that sets nothing, since the two render alike.
+	if law := t.panLaw(); law != PanLinear {
+		fmt.Fprintf(h, "pan law %v\n", law)
+	}
 	for _, ph := range []*Phrasing{t.Params.Phrasing, t.Params.MoodPhrasing} {
 		if ph != nil {
 			fmt.Fprintf(h, "phrasing %#v\n", *ph)

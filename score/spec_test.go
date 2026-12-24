@@ -60,6 +60,17 @@ func TestTriggerAndCut(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
+	// :pan-law names the law for that shot; a misspelt one refuses the call
+	v, _ = Read(`[{:shot :shot/tink :pan 0.2 :pan-law :equal-power} {:shot :shot/tock :pan-law "linear"}]`)
+	if got, err := Trigger(v); err != nil || got[0].PanLaw != engine.PanEqualPower || got[1].PanLaw != engine.PanLinear {
+		t.Errorf(":pan-law read as %+v, %v", got, err)
+	}
+	for _, bad := range []string{`{:shot :shot/tink :pan-law :equal}`, `{:shot :shot/tink :pan-law :default}`, `{:shot :shot/tink :pan-law 1}`} {
+		v, _ = Read(bad)
+		if got, err := Trigger(v); err == nil || got != nil {
+			t.Errorf("%s: read as %+v, %v; want an error and no shots", bad, got, err)
+		}
+	}
 	if one, _ := Trigger(map[string]any{"shot": "shot/tink"}); len(one) != 1 {
 		t.Errorf("one trigger map read as %d shots", len(one))
 	}

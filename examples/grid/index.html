@@ -1688,10 +1688,12 @@
   function studioURL() {
     const { mood, level } = JSON.parse(undertoneGrid.moodLevel());
     const mute = [...(st.voice === NONE ? ["lead"] : []), ...(st.bassVoice === NONE ? ["bass"] : [])];
+    // The studio reads the link with the engine's reader, which names a
+    // layer as slot/drone; the page keeps them bare, so they are named here.
     const theme = {
       name: `grid: ${st.mood}, seed ${st.seed}`,
       grids: (chainSlots.length ? chainGrids().grids : [liveGrid()]).map((g) => ({ lead: g.lead.join(""), bass: g.bass.join(""), pulse: g.pulse.map((p) => (p ? "1" : "0")).join(""), drums: g.drums, bed: g.bed, ...(g.octave ? { octave: g.octave } : {}),
-                                                                                    ...Object.fromEntries(Object.keys(SETS).filter((k) => g[k]?.length).map((k) => [k, g[k]])) })),
+                                                                                    ...Object.fromEntries(Object.keys(SETS).filter((k) => g[k]?.length).map((k) => [k, g[k].map((n) => "slot/" + n)])) })),
       mood, level, tension: st.tension, seed: st.seed, mute,
     };
     // a chain loops here and its EDN says :then :loop; without this the

@@ -2286,10 +2286,14 @@ function setTake(text) {
   installTake(true);
 }
 $("resettake").onclick = () => {
+  // Discarding a link's take drops only that: the edit this browser keeps
+  // was never replaced, so it comes back, as it would on a reload.
+  const wasLink = linkTake;
   takeDirty = false; linkTake = false; takes = []; selRow = -1; followShot = null; takeOrig = null; clearTimeout(takeTimer); renderTakeRows();
-  try { localStorage.removeItem(TAKE_KEY); } catch {}
+  if (!wasLink) try { localStorage.removeItem(TAKE_KEY); } catch {}
   $("takeednhint").textContent = ""; $("takeednhint").classList.remove("err"); $("takemeasure").textContent = "";
   showKeyTake();
+  if (wasLink) restoreTake();
 };
 $("reverttake").onclick = () => { if (takeOrig) setTake(takeOrig.text); };
 // A fork: the open shot copied under a free name (a built-in's copy, or a

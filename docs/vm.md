@@ -3,7 +3,7 @@
 How undertone makes a sample, what it cannot do yet, and what it would take to
 reach darker, rougher ambience: industrial scores in the vein of *The Downward
 Spiral* ("Hurt", "Closer") and *Ghosts I–IV*. This describes the engine as of
-2026-10-17; `engine/engine.go` is the source of truth.
+2026-10-17; `engine/voice.go` (the opcodes and the VM) and `engine/patches.go` (the patch tables) are the source of truth.
 
 ## How a sample is made
 
@@ -16,12 +16,16 @@ floats, in the style of sointu and 4klang.
 | `env` | attack s, decay s, sustain, release s | push the envelope |
 | `osc` | transpose, shape (sine, saw, pulse, noise), sweep semis, sweep decay s | push a sample |
 | `pluck` | transpose, feedback | push a Karplus-Strong string |
+| `pluckraw` | transpose, feedback | `pluck` without its tuning allpass: the original Karplus–Strong on a line of whole samples, sharp by up to most of a tone in the top octave; the string of v0.2.0 and before |
+| `dust` | rate Hz, bipolar 0 or 1, depth | push random single-sample impulses, about rate a second; depth lets grit make them up to three times as busy |
 | `mul` | | pop two, push the product |
 | `lpf`, `hpf` | cutoff Hz | one-pole filter on the top |
 | `svf` | cutoff Hz, resonance, mode (0 low, 1 band, 2 high), depth octaves | filter the top; a nonzero depth first pops a modulation value |
 | `lfo` | rate Hz, shape (0 sine, 1 triangle, 2 sample-and-hold) | push -1..1 |
 | `drive` | drive, bias -1..1 | overdrive the top: `tanh(drive·x + bias) − tanh(bias)` |
 | `crush` | hold Hz, bits | sample-hold the top and round it to the bit depth |
+| `comb` | transpose, feedback −0.99..0.99, damp | resonate the top at the voice's note: a feedback comb with a lowpass in its loop; negative feedback rings hollow, an octave down |
+| `room` | freq Hz 16..4000, feedback, damp | `comb` at a fixed frequency, for a place rather than a key |
 | `send` | amount | add the top to the delay bus |
 | `verb` | amount | add the top to the reverb bus |
 | `scale` | gain, offset | top = top·gain + offset: an `lfo` made into a range; an offset only on an env or lfo, never on signal (it would be DC) |
@@ -36,7 +40,7 @@ so a patch with two such chains is two detuned layers (`drone`, `pad`).
 
 A frame runs, in order:
 
-1. the six sequencer tracks (drone, fifth, pad, lead, air, pulse), one voice each;
+1. the seven sequencer tracks (drone, fifth, pad, lead, air, pulse, and a grid's bass), one voice each;
 2. the three drum lanes;
 3. the music gain, then the one-shot pool of `nShots` voices, which sits above it;
 4. a cross-fed stereo delay, three rows long, fed by every `send`;

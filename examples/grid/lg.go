@@ -3,7 +3,6 @@
 package main
 
 import (
-	"encoding/json"
 	"sync/atomic"
 	"syscall/js"
 
@@ -29,16 +28,16 @@ func init() {
 			if mu == nil {
 				return nil // still booting
 			}
-			var j gridJSON
-			if json.Unmarshal([]byte(a[0].String()), &j) != nil {
+			g, ok := gridOf(a[0])
+			if !ok {
 				return nil
 			}
-			out, err := mu.Mutate(j.grid(), a[1].Int())
+			out, err := mu.Mutate(g, a[1].Int())
 			if err != nil {
 				println("grid: mutate:", err.Error())
 				return nil
 			}
-			return toJSON(out)
+			return gridJS(out)
 		})
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/mparrett/undertone/engine"
 	"github.com/mparrett/undertone/letgo"
+	"github.com/mparrett/undertone/score"
 )
 
 var dorian = scales["dorian"]
@@ -282,6 +284,35 @@ func TestEDNPlaysFromLg(t *testing.T) {
 	}
 	if want := hex.EncodeToString(sum.Sum(nil)); string(got) != want {
 		t.Errorf("lg render of the EDN = %s, Go render of the grids = %s", got, want)
+	}
+}
+
+// score reads a theme for every host, so the EDN must come back from it as
+// the grids that were converted, the bed on or off.
+func TestEDNReadsBack(t *testing.T) {
+	for _, bed := range []bool{true, false} {
+		edn, code, stderr := exportFixture(t, fmt.Sprintf("-bed=%t", bed), "-then", "loop")
+		if code != 0 {
+			t.Fatalf("exit %d: %s", code, stderr)
+		}
+		v, err := score.Read(edn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := score.Theme(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := fixtureTheme(t)
+		want.Then = engine.ThenLoop
+		if !bed {
+			for i := range want.Grids {
+				want.Grids[i].Generated = 0
+			}
+		}
+		if !reflect.DeepEqual(*got, want) {
+			t.Errorf("-bed=%t reads back as %+v, want %+v", bed, *got, want)
+		}
 	}
 }
 

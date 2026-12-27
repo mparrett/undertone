@@ -357,8 +357,8 @@ func TestLouderRepeatInTheSameFrameWins(t *testing.T) {
 	for i := range s.fx.shots {
 		if v := &s.fx.shots[i]; v.active {
 			n++
-			if v.gain != 1 || s.fx.pan[i] != 1 {
-				t.Errorf("the hit that played has gain %v pan %v, want the loudest: 1, 1", v.gain, s.fx.pan[i])
+			if v.gain != 1 || s.fx.panL[i] != 0 || s.fx.panR[i] != 1 {
+				t.Errorf("the hit that played has gain %v, channels %v/%v, want the loudest's: 1, 0/1", v.gain, s.fx.panL[i], s.fx.panR[i])
 			}
 		}
 	}
@@ -407,7 +407,7 @@ func TestRetriggerOverAnInaudibleAttackStartsAtOnce(t *testing.T) {
 	if v.level() >= 1e-3 {
 		t.Fatalf("level %v: the attack is not yet inaudible; the test needs a quieter start", v.level())
 	}
-	v.retrigger(trackRow{45, 0.6, 16, drone}, 16, 2)
+	v.retrigger(drone, 45, 16, 0.6, 2)
 	if !samePatch(v.patch, drone) || v.pend.note != 0 {
 		t.Error("a new note over an inaudible attack waited for a fade")
 	}

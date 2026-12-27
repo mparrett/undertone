@@ -74,14 +74,14 @@
 
 (defn- footstep-shots [world ev seed]
   (let [g (* 0.32 (attenuate (or (:dist ev) 0)))]
-    [{:shot :footstep
+    [{:shot :shot/footstep
       :note (+ 43 (jitter seed 2))
       :gain g
       :pan  (pan-of (:dir ev))
       :seed seed}]))
 
 (defn- combat-hit-shots [world ev seed]
-  [{:shot :hit
+  [{:shot :shot/hit
     :note (+ 45 (jitter seed 3))
     :gain (* 0.9 (attenuate (or (:dist ev) 0)))
     :pan  (pan-of (:dir ev))
@@ -96,8 +96,8 @@
   (let [p    (music/params-for world 0.0)
         root (+ (:root p) 24)
         n2   (+ root (nth (:scale p) 4))]
-    [{:shot :pluck :note root :gain 0.65 :pan 0.45 :seed seed}
-     {:shot :pluck :note n2 :gain 0.55 :pan 0.55 :delay-ms 70
+    [{:shot :shot/pluck :note root :gain 0.65 :pan 0.45 :seed seed}
+     {:shot :shot/pluck :note n2 :gain 0.55 :pan 0.55 :delay-ms 70
       :seed (ambience/xorshift seed)}]))
 
 (defn for-event

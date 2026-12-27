@@ -8,6 +8,11 @@
 ;; data, and the seeded rng that sound-effect code draws from.
 ;;
 ;; The same seed and level give the same ambience byte for byte.
+;;
+;; A mood entry may carry a temperament, :phrasing (how its phrases arc) and
+;; :memory (how its lines develop). The derived map hands them on and they
+;; play; a game turns either off, and the choice outlasts mood changes:
+;;   (undertone/set-parameters {:phrasing false :memory false})
 
 (ns undertone.ambience
   ;; `derive` is the public name for the derivation; core's (hierarchies) is
@@ -78,8 +83,11 @@
   signed-depth sugar below cannot reach every state. An unknown mood derives
   as the dungeon."
   [mood seed level tension]
-  (let [mood (if (contains? moods mood) mood :dungeon)]
-    (assoc (derive-spec (get moods mood) seed level tension) :mood mood)))
+  ;; the table is keyed by bare names; a settings map names the mood
+  ;; :mood/dungeon, and a mood this returned may come back in that spelling
+  (let [mood (if (and (keyword? mood) (= "mood" (namespace mood))) (keyword (name mood)) mood)
+        mood (if (contains? moods mood) mood :dungeon)]
+    (assoc (derive-spec (get moods mood) seed level tension) :mood (keyword "mood" (name mood)))))
 
 (defn derive-dungeon [seed depth tension] (derive-mood :dungeon seed depth tension))
 (defn derive-overworld [seed elevation tension] (derive-mood :overworld seed elevation tension))

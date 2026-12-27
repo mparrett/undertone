@@ -9,7 +9,7 @@ import (
 // source, not muted.
 func droneOnly() Params {
 	p := DeriveDungeon(1, 2, 0)
-	p.FifthGain, p.PadDensity, p.BellDensity, p.AirGain, p.PulseGain = 0, 0, 0, 0, 0
+	p.FifthGain, p.PadDensity, p.LeadDensity, p.AirGain, p.PulseGain = 0, 0, 0, 0, 0
 	p.LeadName, p.Groove = "", ""
 	return p
 }
@@ -60,7 +60,7 @@ func TestLayerLevelsSeeTheDrums(t *testing.T) {
 
 // meterFrames runs n silent frames through m from frame f, folding as the
 // synth's frame loop does, and returns the frame reached.
-func meterFrames(m *layerMeter, f, n int) int {
+func meterFrames(m *chanMeter, f, n int) int {
 	for range n {
 		if f++; f%layerFold == 0 {
 			m.fold(layerFoldDecay)
@@ -69,11 +69,11 @@ func meterFrames(m *layerMeter, f, n int) int {
 	return f
 }
 
-func published(m *layerMeter, i int) float64 { return math.Float64frombits(m.out[i].Load()) }
+func published(m *chanMeter, i int) float64 { return math.Float64frombits(m.out[i].Load()) }
 
 // The envelope takes a peak at once and lets go over about 400 ms.
 func TestLayerMeterDecays(t *testing.T) {
-	var m layerMeter
+	var m chanMeter
 	m.see(2, -0.8)
 	f := meterFrames(&m, 0, 1)
 	m.publish(f % layerFold)
@@ -96,7 +96,7 @@ func TestLayerMeterDecays(t *testing.T) {
 // a block does not decay it twice.
 func TestLayerMeterDecaysWithinALongRead(t *testing.T) {
 	for _, reads := range [][]int{{4096}, {100, 1000, 2996}} {
-		var m layerMeter
+		var m chanMeter
 		m.see(0, 1)
 		f := 0
 		for _, n := range reads {
@@ -108,5 +108,26 @@ func TestLayerMeterDecaysWithinALongRead(t *testing.T) {
 		if got < exact*(1-1e-12) || got > exact/layerFoldDecay*(1+1e-12) {
 			t.Errorf("reads %v: a peak 4096 frames back reads %g, want %g to %g", reads, got, exact, exact/layerFoldDecay)
 		}
+	}
+}
+
+// One lead note on the grid's first step, nothing else: the echo's level
+// stays dark until the delay returns the note, three rows on, and then lights.
+func TestEchoLevelLightsWhenTheDelayReturns(t *testing.T) {
+	p, _ := DeriveMood("overworld", 1, 2, 0)
+	s := NewSynth(p)
+	var g Grid
+	g.Lead[0] = 5
+	s.SetGrid(&g)
+	render(s, s.samplesPerRow/2)
+	if lead := s.LayerLevels()[3]; lead < 1e-3 {
+		t.Fatalf("lead level %g: the note did not play", lead)
+	}
+	render(s, s.samplesPerRow*2) // half a row short of the echo
+	before := s.EchoLevel()
+	render(s, s.samplesPerRow) // past the third row
+	after := s.EchoLevel()
+	if before > 1e-4 || after < 1e-3 {
+		t.Errorf("echo level %g before the delay's period, %g after; want dark, then lit", before, after)
 	}
 }

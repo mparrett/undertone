@@ -81,6 +81,62 @@ var grooveLib = map[string]groove{
 		"....X..o....X..R....X..o....X.rR",
 		"x?o?x?R?x?o?x?r?x?o?x?R?x?o?x?R?",
 	},
+	// drift: momentum without a beat, for ambient moods. One soft hit on
+	// the one, a chance hit in the middle of the second bar, and a ghost on
+	// the and of four that pulls into the next phrase. No backbeat, no top,
+	// no fills.
+	"drift": {
+		"X.......................?.....o.",
+		"................................",
+		"................................",
+	},
+	// drift-poly: drift under a top lane of dotted eighths, three 16ths
+	// against the pattern's 32, so its accent lands somewhere else each
+	// time the pulse comes round. Every other tick is a chance, so it
+	// thins out when the mood is less busy.
+	"drift-poly": {
+		"X.......................?.....o.",
+		"................................",
+		"o..?..|",
+	},
+	// patter: dotted eighths on the backbeat lane, three 16ths apart, the
+	// figure resetting each bar (3+3+3+3+4) so it cascades and then lands;
+	// a light kick under it, no top
+	"patter": {
+		"X...............o...............",
+		"x..o..x..o..x...x..o..x..o..x.f.",
+		"................................",
+	},
+	// cross3: three against four. A quarter-note kick with ghosts on two
+	// and four, and a top lane looping every three 16ths, so its accents
+	// walk across the beat and meet the kick again every three beats
+	"cross3": {
+		"X...o...x...o...X...o...x...o...",
+		"................................",
+		"x..|",
+	},
+	// cross5: cross3's kick under a five-16th top, which comes round to the
+	// kick only every five beats: slower to resolve, more unsettled
+	"cross5": {
+		"X...o...x...o...X...o...x...o...",
+		"................................",
+		"x.?o.|",
+	},
+	// limp: a faked 7/8, every lane looping at fourteen 16ths grouped
+	// 2+2+3 (4+4+6), so the bar comes round early against the melody's
+	// 4/4 and the long group gives each cycle its stumble
+	"limp": {
+		"X...x...x.....|",
+		"...........o..|",
+		"x.o.x.o.x.o.o.|",
+	},
+	// trudge: a sparse half-time, the backbeat on three rather than two
+	// and four, a second kick pushing into it, the top only ticking
+	"trudge": {
+		"X.........x.....X...............",
+		"........X...............X.......",
+		"o...?...o...?...o...?...o...?.f.",
+	},
 }
 
 // drumHit is a lane's two 16ths within one row: on the row, and the off 16th
@@ -153,20 +209,20 @@ func stepHit(c byte, p Params, r *rng) (float64, int, bool) {
 			return 0.45, 1, false
 		}
 	case 'f':
-		if r.f() < 0.15+0.6*p.PulseGain {
+		if r.f() < 0.15+0.6*p.Tension {
 			return 0.6, 1, false
 		}
 	case 'r':
 		return 0.7, 3, false
 	case 'R':
-		if r.f() < p.PulseGain {
+		if r.f() < p.Tension {
 			return 0.7, 3, false
 		}
 		return 0.7, 1, false
 	case 'g':
 		return 0.7, 1, true
 	case 'G':
-		return 0.7, 1, r.f() < p.PulseGain
+		return 0.7, 1, r.f() < p.Tension
 	}
 	return drumLevel(c), 1, false
 }
@@ -201,8 +257,8 @@ func (s *Synth) stepDrums() {
 				span = max(1, half-s.flamLead()) // done before the off 16th's grace
 			}
 			s.rat[d].arm(h.onN, span, h.on, s.drumSeed(d)+2<<32)
-		} else if v.active && v.gate {
-			v.gate = false
+		} else {
+			v.release()
 		}
 		s.offLeft[d] = 0
 		if h.off > 0 {
@@ -243,14 +299,13 @@ func (s *Synth) flamsAhead(strike bool) bool {
 // flam, with its gain and the sound it will play.
 func (s *Synth) flamAhead(d int) (float64, drumSound, bool) {
 	p := &s.params
-	if n := s.next.Load(); n != nil && s.row == 0 {
-		q := n.sanitized() // step applies it before this row
-		p = &q
+	if n := s.next.Load(); n != nil && s.row == 0 && s.landsAtBoundary(n) {
+		p = &n.p // step applies it before this row
 	}
 	var h drumHit
 	switch g, _, from := s.nextOwner(); {
-	case g != nil:
-		h = gridHit(g.Drums[d], s.row, s.pat*rows+s.row-from)
+	case g != nil && g.writes(LayerDrums): // else the drums are the generator's
+		h = gridHit(g.Drums[d], d, s.row, s.pat*rows+s.row-from, p)
 	case s.row != 0:
 		h = s.drums[d][s.row]
 	default: // the generator's next pattern, not drawn yet
@@ -266,6 +321,32 @@ func (s *Synth) flamAhead(d int) (float64, drumSound, bool) {
 // drumSeed seeds lane d's hit on the current row.
 func (s *Synth) drumSeed(d int) uint64 {
 	return s.params.Seed + uint64(s.pat*rows+s.row)*nDrums + uint64(d)
+}
+
+// rescaleDrums moves the hits armed within the current row (off 16ths,
+// their graces, ratchets) onto a row length changed from old frames by
+// applyNow, as rowLeft was. Left alone, a faster tempo stepped the row
+// before a pending off 16th, and the step cleared it unplayed. Each stays at
+// or inside rowLeft, which is where it still fires before the step; a swing
+// or groove change shapes the hits armed from the next row on. A pending
+// grace is not scaled but kept flamLead ahead of its off 16th, or the flam
+// would smear into two hits or collapse into one.
+func (s *Synth) rescaleDrums(old int) {
+	scale := func(n int) int {
+		if n <= 0 {
+			return n
+		}
+		return max(1, min(n*s.samplesPerRow/old, s.rowLeft))
+	}
+	for d := range s.dvoices {
+		s.offLeft[d] = scale(s.offLeft[d])
+		if s.graceLeft[d] > 0 {
+			s.graceLeft[d] = max(1, s.offLeft[d]-s.flamLead())
+		}
+		if rt := &s.rat[d]; rt.left > 0 {
+			rt.left, rt.gap = scale(rt.left), max(1, rt.gap*s.samplesPerRow/old)
+		}
+	}
 }
 
 // ratchet re-strikes a lane's hit within its 16th: left frames until the
@@ -284,36 +365,27 @@ func (r *ratchet) arm(n, span int, gain float64, seed uint64) {
 	}
 	gap := max(1, span/n)
 	// left counts one more than gap: every arm happens in a frame whose
-	// runDrums then ticks it, and a re-strike in the hit's own frame would
+	// tickDrums then ticks it, and a re-strike in the hit's own frame would
 	// cut the hit off
 	*r = ratchet{left: gap + 1, gap: gap, n: n - 1, gain: gain * 0.75, seed: seed}
 }
 
-// strike hits a drum lane afresh. trigger's legato path suits drones but not
-// drums: a lane that hits every 16th is still active at its next hit, and
-// carrying its envelope and phase over would soften every transient and
-// start the clap's re-hits mid-burst.
-func (v *Voice) strike(k drumSound, gain float64, seed uint64) {
-	v.active = false
-	v.trigger(k.patch, k.note, 1, gain, seed)
-}
-
-// runDrums fires any off 16th that is due and renders the drum voices.
-func (s *Synth) runDrums(l, r *float64) {
-	// the countdowns fire within the last row stepped, after frame has
-	// moved the frame count past the frame being rendered
+// tickDrums fires any grace, off 16th or ratchet that is due in the frame
+// about to render. A hit reaches only its own lane's voice, so all of them
+// can be struck before any voice runs.
+func (s *Synth) tickDrums() {
+	// the countdowns fire within the last row stepped
 	row, pat := s.stepRow, s.stepPat
 	for d := range s.dvoices {
-		v := &s.dvoices[d]
 		if s.graceLeft[d] > 0 {
 			if s.graceLeft[d]--; s.graceLeft[d] == 0 {
-				s.hit(d, DrumGrace, s.sound(d), s.graceGain[d], s.graceSeed[d], s.nframe-1, row, pat)
+				s.hit(d, DrumGrace, s.sound(d), s.graceGain[d], s.graceSeed[d], s.nframe, row, pat)
 			}
 		}
 		if s.offLeft[d] > 0 {
 			s.offLeft[d]--
 			if s.offLeft[d] == 0 {
-				s.hit(d, DrumOff, s.sound(d), s.offGain[d], s.offSeed[d], s.nframe-1, row, pat)
+				s.hit(d, DrumOff, s.sound(d), s.offGain[d], s.offSeed[d], s.nframe, row, pat)
 				// the off 16th's ratchet fills what is left of the row, up to
 				// the grace of a flam on the next row
 				span := s.rowLeft
@@ -325,15 +397,12 @@ func (s *Synth) runDrums(l, r *float64) {
 		}
 		if rt := &s.rat[d]; rt.left > 0 {
 			if rt.left--; rt.left == 0 {
-				s.hit(d, DrumRatchet, s.sound(d), rt.gain, rt.seed, s.nframe-1, row, pat)
+				s.hit(d, DrumRatchet, s.sound(d), rt.gain, rt.seed, s.nframe, row, pat)
 				rt.gain, rt.seed, rt.n = rt.gain*0.75, rt.seed+1, rt.n-1
 				if rt.n > 0 {
 					rt.left = rt.gap
 				}
 			}
-		}
-		if v.active {
-			v.run(l, r, &s.bus)
 		}
 	}
 }

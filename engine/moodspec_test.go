@@ -2,6 +2,7 @@ package engine
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -75,12 +76,12 @@ func TestMoodSpecRejectsWhatTheEngineLacks(t *testing.T) {
 	}
 }
 
-// set-parameters' :lead :none puts the bell back in the lead slot without
-// knowing the bank, which holds while every bank's own bell is the same.
+// set-parameters' :lead :none puts the bell lead back on the lead track
+// without knowing the bank, which holds while every bank starts on it.
 func TestEveryBankHasTheBell(t *testing.T) {
 	for name, p := range palettes {
-		if !samePatch(p.Bell, bell) {
-			t.Errorf("palette %s has its own bell; :lead :none would restore the wrong one", name)
+		if !samePatch(p.Lead, bell) {
+			t.Errorf("palette %s starts on another lead; :lead :none would restore the wrong one", name)
 		}
 	}
 }
@@ -88,7 +89,7 @@ func TestEveryBankHasTheBell(t *testing.T) {
 func TestMoodSpecEDN(t *testing.T) {
 	s, _ := MoodByName("village")
 	e := s.EDN()
-	for _, want := range []string{":village\n", ":bpm       {:base 100.0 :step 2.0 :hi 112.0}", ":grooves   [:amble :amble :skip :stomp]", ":swing     0.1}"} {
+	for _, want := range []string{":village\n", ":bpm       {:base 100.0 :level 2.0 :hi 112.0}", ":knobs     {:knob/drone-gain {:base ", "\n             :knob/air-gain {:base ", ":grooves   [:groove/amble :groove/amble :groove/skip :groove/stomp]", ":swing     0.1}"} {
 		if !strings.Contains(e, want) {
 			t.Errorf("EDN lacks %q:\n%s", want, e)
 		}
@@ -107,7 +108,7 @@ func TestOpenClampExports(t *testing.T) {
 		t.Error("a mood with no open line exports one")
 	}
 	s.Open.Lo = 0.3
-	if !strings.Contains(s.EDN(), ":open      {:base 0.0 :step 0.0 :lo 0.3}") {
+	if !strings.Contains(s.EDN(), ":open      {:base 0.0 :level 0.0 :lo 0.3}") {
 		t.Errorf("a clamped open line was dropped:\n%s", s.EDN())
 	}
 }
@@ -115,7 +116,8 @@ func TestOpenClampExports(t *testing.T) {
 // A room exports only when it is not the default, and derives as itself.
 func TestRoomExports(t *testing.T) {
 	s, _ := MoodByName("aurora")
-	if strings.Contains(s.EDN(), ":room") {
+	// an entry key starts a line; a section's colour has a :room of its own
+	if strings.Contains(s.EDN(), "\n :room ") {
 		t.Error("a mood with the default room exports one")
 	}
 	s.Room = Room{Size: 0.5, Damp: -0.25}
@@ -124,5 +126,39 @@ func TestRoomExports(t *testing.T) {
 	}
 	if p, _ := s.Derive(7, 3, 0.5); p.Room != s.Room {
 		t.Errorf("derived room %+v, want %+v", p.Room, s.Room)
+	}
+}
+
+// A phrasing built in Go may carry a drop entry that names no layer, or
+// several. The arc ranks layers by their place in the list, so such an entry
+// is taken out where the phrasing comes in: what plays and what is written
+// out are then the same list.
+func TestDropEntriesNameOneLayer(t *testing.T) {
+	s, ok := MoodByName("dungeon")
+	if !ok || s.Phrasing == nil {
+		t.Fatal("the dungeon has no phrasing")
+	}
+	ph := *s.Phrasing
+	ph.Drop = []Layers{LayerLead, 0, LayerPulse, LayerPad | LayerAir}
+	s.Phrasing = &ph
+	if got := s.EDN(); !strings.Contains(got, ":drop [:slot/lead :slot/pulse]") {
+		t.Fatalf("the drop list was written as:\n%s", got)
+	}
+	p, _ := DeriveMood("dungeon", 1, 0, 1)
+	p.Phrasing = &ph
+	q := p.sanitized()
+	if !slices.Equal(q.Phrasing.Drop, []Layers{LayerLead, LayerPulse}) {
+		t.Fatalf("the drop list plays as %v", q.Phrasing.Drop)
+	}
+	if len(ph.Drop) != 4 {
+		t.Fatal("the caller's drop list was changed")
+	}
+	if c := clonePhrasing(&ph); !slices.Equal(c.Drop, []Layers{LayerLead, LayerPulse}) {
+		t.Fatalf("a registered mood keeps the drop list %v", c.Drop)
+	}
+	// a sound list is the caller's own, uncopied
+	sound := []Layers{LayerLead, LayerPulse}
+	if got := soundDrop(sound); &got[0] != &sound[0] {
+		t.Fatal("a sound drop list was copied")
 	}
 }

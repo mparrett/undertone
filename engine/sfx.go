@@ -6,9 +6,9 @@
 // and TestGainZeroShotLeavesMusicByteIdentical pins it.
 //
 // Panning is per voice, applied outside the patch: the voice renders through
-// its patch (authored center), the stereo pair is mono-summed, and the same
-// linear law opOut uses splits it. That keeps pan out of the per-sample unit
-// VM entirely.
+// its patch (authored center), the stereo pair is mono-summed, and a pan law
+// splits it: by default the same linear law opOut uses, or equal power (see
+// PanLaw). That keeps pan out of the per-sample unit VM entirely.
 package engine
 
 import (
@@ -303,12 +303,15 @@ type shotReq struct {
 	patch Patch
 	note  int
 	gain  float64
-	pan   float64
-	delay int
-	due   int64
-	dated bool // due is set
-	gate  int
-	seed  uint64
+	// panL and panR are what each channel takes of the voice: its pan under
+	// its law, worked out when it was triggered
+	panL, panR float64
+	delay      int
+	due        int64
+	dated      bool // due is set
+	gate       int
+	seed       uint64
+	group      string
 }
 
 const nShots = 8
@@ -326,6 +329,14 @@ const shotGapMS = 30
 type shotKey struct {
 	name string
 	note int
+	// The cuts, as held by unsend: a dry and a wet trigger of one note are
+	// different sounds, and as one key the louder took the voice, so a dry
+	// one could still echo.
+	dry, dryVerb float64
+	// The group, so a cut can tell repeats apart: merged into one voice, a
+	// grouped and an ungrouped hit would share one tag, and a cut would take
+	// both or neither.
+	group string
 }
 
 // recentShot is a shot that started lately, kept for shotGapMS. They live in
@@ -361,11 +372,33 @@ type sfx struct {
 	fresh   atomic.Bool // a trigger not yet dated by runShots
 	next    int64       // the earliest due frame pending; audio thread only
 	shots   [nShots]Voice
-	pan     [nShots]float64
+	panL    [nShots]float64
+	panR    [nShots]float64
 	pos     int
 	recent  [nRecent]recentShot
 	rpos    int
+
+	// Cutting (see Cut). group is each voice's trigger group; fade its level,
+	// 1 until a cut starts it falling by fadeStep a frame.
+	cuts     []cutReq
+	cutting  atomic.Bool // mirror of len(cuts) > 0
+	group    [nShots]string
+	fade     [nShots]float64
+	fadeStep [nShots]float64
 }
+
+// cutReq is a Cut waiting for the audio thread, which alone may touch voices.
+type cutReq struct {
+	group string
+	step  float64
+}
+
+// Cut fades are bounded: under a few milliseconds the stop is a click, and a
+// cut is a stop, not a slow fade-out.
+const (
+	minCutFadeMS = 5
+	maxCutFadeMS = 2000
+)
 
 // lately finds a start of the same shot within shotGapMS of frame.
 func (fx *sfx) lately(k shotKey, frame int64) *recentShot {
@@ -398,6 +431,22 @@ type Shot struct {
 	Octave    int
 	HasNote   bool
 	HasDegree bool
+
+	// Dry and DryVerb take this trigger's send to the shared delay and room
+	// down, 0..1: 0 plays the patch as authored, 1 removes the send. A game
+	// can then keep most sounds out of the music's echo and leave it on a
+	// few, without a dry copy of each patch. They are stored as the cut, not
+	// as the scale, so a Shot that never sets them plays exactly as before.
+	Dry, DryVerb float64
+
+	// PanLaw is how Pan splits the voice between the channels; PanDefault,
+	// the zero value, is the synth's (SetDefaultPanLaw).
+	PanLaw PanLaw
+
+	// Group names the shot for Cut: a game tags the notes of a phrase (a run
+	// that should end when a floor finishes loading, say) so it can stop
+	// them together. Empty is no group, and Cut never touches it.
+	Group string
 }
 
 // TriggerShot stages a Shot, resolving a scale degree if that is how pitch
@@ -410,21 +459,60 @@ func (s *Synth) TriggerShot(sh Shot) bool {
 	case sh.HasDegree:
 		note = s.resolveDegree(sh.Degree, sh.Octave)
 	}
-	return s.Trigger(sh.Name, note, sh.Gain, sh.Pan, sh.DelayMS, sh.Seed)
+	return s.trigger(sh.Name, note, sh.Gain, sh.Pan, sh.PanLaw, sh.DelayMS, sh.Seed, sh.Dry, sh.DryVerb, sh.Group)
+}
+
+// Cut stops every shot of group: those still waiting on their delay are
+// dropped, and those sounding fade out over fadeMS (held to 5 ms..2 s) and
+// free their voices, their sends to the delay and room fading with them, so
+// what is already in the echo rings on but nothing new feeds it. A shot
+// triggered after the Cut plays. It reports how many waiting shots it
+// dropped. An empty group cuts nothing.
+func (s *kernel) Cut(group string, fadeMS float64) int {
+	if group == "" {
+		return 0
+	}
+	if !(fadeMS >= minCutFadeMS) { // also catches NaN
+		fadeMS = minCutFadeMS
+	}
+	fadeMS = min(fadeMS, maxCutFadeMS)
+	s.fx.mu.Lock()
+	defer s.fx.mu.Unlock()
+	keep := s.fx.pending[:0]
+	for _, q := range s.fx.pending {
+		if q.group != group {
+			keep = append(keep, q)
+		}
+	}
+	dropped := len(s.fx.pending) - len(keep)
+	clear(s.fx.pending[len(keep):])
+	s.fx.pending = keep
+	s.fx.waiting.Store(len(keep) > 0)
+	// One request per group: cut again before the audio thread has run (or
+	// while it is suspended and nothing drains this) and the faster fade wins
+	// rather than the list growing.
+	step := 1000 / (fadeMS * SampleRate)
+	merged := false
+	for i := range s.fx.cuts {
+		if s.fx.cuts[i].group == group {
+			s.fx.cuts[i].step = max(s.fx.cuts[i].step, step)
+			merged = true
+		}
+	}
+	if !merged {
+		s.fx.cuts = append(s.fx.cuts, cutReq{group, step})
+	}
+	s.fx.cutting.Store(true)
+	return dropped
 }
 
 // resolveDegree maps a scale degree in the current parameters' scale to an
 // absolute note, wrapping octaves past the top of the scale.
 func (s *Synth) resolveDegree(degree, octave int) int {
 	// Read through the atomics: this runs on the caller's goroutine while
-	// the synth renders on another.
-	p := *s.cur.Load()
-	if n := s.next.Load(); n != nil {
-		// Staged parameters have not reached a pattern boundary yet, but a
-		// one-shot fires now — pitch it against what the player is about to
-		// hear rather than the phrase that is ending.
-		p = n.sanitized()
-	}
+	// the synth renders on another. The newest change wins, staged or
+	// immediate, applied or not (effective).
+	p := &s.effective().p
 	if degree < 0 {
 		degree = 0
 	}
@@ -439,7 +527,11 @@ func (s *Synth) resolveDegree(degree, octave int) int {
 // gain scales the patch's own levels; pan is 0..1; delayMS offsets the start,
 // by up to maxDelayMS. It reports whether the shot was staged: false for an
 // unknown name or a delay out of range.
-func (s *Synth) Trigger(name string, note int, gain, pan, delayMS float64, seed uint64) bool {
+func (s *kernel) Trigger(name string, note int, gain, pan, delayMS float64, seed uint64) bool {
+	return s.trigger(name, note, gain, pan, PanDefault, delayMS, seed, 0, 0, "")
+}
+
+func (s *kernel) trigger(name string, note int, gain, pan float64, law PanLaw, delayMS float64, seed uint64, dry, dryVerb float64, group string) bool {
 	d, ok := lookupShot(name)
 	if !ok {
 		return false
@@ -459,6 +551,12 @@ func (s *Synth) Trigger(name string, note int, gain, pan, delayMS float64, seed 
 		pan = 0
 	}
 	pan = min(pan, 1)
+	// The law is resolved now, on the caller's goroutine, so a shot waiting
+	// on its delay keeps the law it was triggered under.
+	if law == PanDefault || law >= numPanLaws {
+		law = s.DefaultPanLaw()
+	}
+	panL, panR := law.gains(pan)
 	// A delay past a minute, or one that is not a number, is a mistake:
 	// dropped like an unknown name, since held to a minute a batch of them
 	// would all sound at once then, and each would keep a place in the
@@ -467,15 +565,20 @@ func (s *Synth) Trigger(name string, note int, gain, pan, delayMS float64, seed 
 		return false
 	}
 	delayMS = max(delayMS, 0)
+	dry, dryVerb = clampCut(dry), clampCut(dryVerb)
+	patch := humanize(d.patch, seed)
+	unsend(patch, dry, dryVerb)
 	req := shotReq{
-		key:   shotKey{name, note},
-		patch: humanize(d.patch, seed),
+		key:   shotKey{name, note, dry, dryVerb, group},
+		patch: patch,
 		note:  note,
 		gain:  gain,
-		pan:   pan,
+		panL:  panL,
+		panR:  panR,
 		delay: int(delayMS * SampleRate / 1000),
 		gate:  int(d.gateMS * SampleRate / 1000),
 		seed:  seed,
+		group: group,
 	}
 	s.fx.mu.Lock()
 	// While nothing renders (stopped, or a phone has suspended the page's
@@ -509,11 +612,63 @@ func humanize(p Patch, seed uint64) Patch {
 	return out
 }
 
+// clampCut holds a cut to 0..1; NaN counts as 0.
+func clampCut(c float64) float64 {
+	if !(c > 0) {
+		return 0
+	}
+	return min(c, 1)
+}
+
+// unsend scales p's send and verb units in place by 1-dry and 1-dryVerb, each
+// cut held to 0..1. p is the trigger's own copy, from humanize, so the
+// registered patch is untouched; scaling here rather than in the voice keeps
+// the audio thread as it was.
+func unsend(p Patch, dry, dryVerb float64) {
+	dry, dryVerb = clampCut(dry), clampCut(dryVerb)
+	if dry == 0 && dryVerb == 0 {
+		return
+	}
+	for i := range p {
+		switch p[i].op {
+		case opSend:
+			p[i].p[0] *= 1 - dry
+		case opVerb:
+			p[i].p[0] *= 1 - dryVerb
+		}
+	}
+}
+
 // runShots activates due triggers and mixes the live one-shot voices.
 // Called once per frame; the fast path (nothing pending, or nothing new and
 // nothing due yet) is a few comparisons and no lock.
-func (s *Synth) runShots(l, r *float64, bus *sends) {
+func (s *kernel) runShots(l, r *float64, bus *sends) {
 	fx := &s.fx
+	if fx.cutting.Load() {
+		// Before this frame's due shots start, so a shot triggered after a
+		// Cut is not caught by it.
+		fx.mu.Lock()
+		for _, c := range fx.cuts {
+			for i := range fx.shots {
+				if fx.shots[i].active && fx.group[i] == c.group && (fx.fadeStep[i] == 0 || c.step > fx.fadeStep[i]) {
+					fx.fadeStep[i] = c.step
+				}
+			}
+		}
+		for _, c := range fx.cuts {
+			// Forget the group's recent starts: a repeat triggered after the
+			// cut would otherwise be merged into the voice now fading, and
+			// never sound.
+			for i := range fx.recent {
+				if fx.recent[i].key.group == c.group {
+					fx.recent[i] = recentShot{}
+				}
+			}
+		}
+		fx.cuts = fx.cuts[:0]
+		fx.cutting.Store(false)
+		fx.mu.Unlock()
+	}
 	if fx.waiting.Load() && (fx.fresh.Load() || s.nframe >= fx.next) {
 		fx.mu.Lock()
 		fx.fresh.Store(false)
@@ -542,7 +697,8 @@ func (s *Synth) runShots(l, r *float64, bus *sends) {
 			}
 			fx.shots[i].trigger(q.patch, q.note, 0, q.gain, q.seed)
 			fx.shots[i].gateSamples = q.gate
-			fx.pan[i] = q.pan
+			fx.panL[i], fx.panR[i] = q.panL, q.panR
+			fx.group[i], fx.fade[i], fx.fadeStep[i] = q.group, 1, 0
 		}
 		fx.pending = keep
 		fx.next = next
@@ -561,10 +717,23 @@ func (s *Synth) runShots(l, r *float64, bus *sends) {
 			}
 		}
 		var sl, sr float64
-		v.run(&sl, &sr, bus)
+		if fx.fadeStep[i] > 0 {
+			// Fading: scale what this voice adds to the sends as well as its
+			// dry signal, then free it at silence.
+			before, f := *bus, fx.fade[i]
+			v.run(&sl, &sr, bus)
+			bus.delay = before.delay + (bus.delay-before.delay)*f
+			bus.verb = before.verb + (bus.verb-before.verb)*f
+			sl, sr = sl*f, sr*f
+			if fx.fade[i] -= fx.fadeStep[i]; fx.fade[i] <= 0 {
+				v.active, fx.fadeStep[i] = false, 0
+			}
+		} else {
+			v.run(&sl, &sr, bus)
+		}
 		mono := sl + sr
-		*l += mono * (1 - fx.pan[i])
-		*r += mono * fx.pan[i]
+		*l += mono * fx.panL[i]
+		*r += mono * fx.panR[i]
 	}
 }
 

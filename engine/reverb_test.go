@@ -32,12 +32,12 @@ func TestReverbTailDecays(t *testing.T) {
 
 // A synth whose patches never send to the reverb never runs it.
 func TestReverbStaysOffWithoutSends(t *testing.T) {
-	s := NewSynth(DeriveDungeon(1, 3, 0.5))
+	s := NewSynth(bare(DeriveDungeon(1, 3, 0.5)))
 	render(s, 2*SampleRate)
 	if s.verb.on {
 		t.Error("dungeon has no verb sends, yet the reverb is running")
 	}
-	p, _ := DeriveMood("rust", 1, 0, 0)
+	p, _ := bareMood("rust", 1, 0, 0)
 	s = NewSynth(p)
 	render(s, 2*SampleRate)
 	if !s.verb.on {
@@ -138,13 +138,13 @@ func TestRoomChangeGlides(t *testing.T) {
 	}
 }
 
-// SetParametersNow changes the room as it changes everything else.
-func TestSetParametersNowChangesTheRoom(t *testing.T) {
+// An AtOnce change changes the room as it changes everything else.
+func TestAtOnceChangesTheRoom(t *testing.T) {
 	p, _ := DeriveMood("rust", 1, 0, 0)
 	s := NewSynth(p)
 	render(s, SampleRate/4)
 	p.Room = Room{Size: -1}
-	s.SetParametersNow(p)
+	s.SetParameters(p, AtOnce)
 	render(s, 2*nowBlock)
 	if s.verb.fbTo != 0.7 {
 		t.Errorf("feedback heading for %v, want 0.7", s.verb.fbTo)

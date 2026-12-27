@@ -4,12 +4,13 @@
 //
 // Importing the package registers the namespace (see init below), so an lg
 // runtime that links it needs no generated interop: lg code calls
-// undertone/set-parameters, undertone/set-parameters-now,
+// undertone/set-parameters,
 // undertone/music-start, undertone/music-stop,
 // undertone/set-music-gain, undertone/glide-music-gain, undertone/set-sfx-gain,
-// undertone/glide-sfx-gain, undertone/set-queue,
+// undertone/glide-sfx-gain, undertone/set-default-pan-law, undertone/set-queue,
 // undertone/trigger, undertone/register-shot, undertone/register-palette,
-// undertone/register-lead and undertone/render-wav
+// undertone/register-lead, undertone/register-patch,
+// undertone/register-arrangement and undertone/render-wav
 // directly. The natives act
 // on a default Music until a Go host points them elsewhere with SetMusic.
 //
@@ -22,7 +23,7 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strconv"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -34,6 +35,7 @@ import (
 
 	"github.com/mparrett/undertone/engine"
 	"github.com/mparrett/undertone/letgo/lg"
+	"github.com/mparrett/undertone/score"
 )
 
 // Music holds the host side of the audio surface. The mutex guards the
@@ -47,7 +49,7 @@ type Music struct {
 	// starting guards the window between opening the device and the unlock
 	// gesture arriving, so a second Start cannot open a second context.
 	starting bool
-	// nowWaiting is a set-parameters-now that came during that window; the
+	// nowWaiting is a set-parameters with :now that came during that window; the
 	// catch-up applies it at once rather than at the first boundary.
 	nowWaiting bool
 	// paused is a Pause not yet resumed: the output has stopped reading, so
@@ -61,14 +63,23 @@ type Music struct {
 	// gains are the last set-/glide-music-gain and -sfx-gain, carried into a
 	// synth that starts later.
 	gains [nBuses]busGain
+	// panLaw is the last set-default-pan-law, carried into a synth that
+	// starts later; PanDefault until one is set.
+	panLaw engine.PanLaw
 	// opening is the synth start built while its output opens (a browser
 	// waiting for the unlock gesture): gain requests go straight to it, in
 	// the order the game made them, as they do to a playing synth.
 	opening *engine.Synth
+	// openingTheme is the theme that synth was started with, which it may
+	// already be playing: a revise-theme meanwhile goes to the synth, where
+	// replacing theme would start it over once the output is open.
+	openingTheme *engine.Theme
 
 	// theme is an undertone/play-theme that came before music-start; it
 	// starts with the music.
 	theme *engine.Theme
+	// themeEnd is an undertone/end-theme sent for that waiting theme.
+	themeEnd *themeEnd
 
 	// queue is the last undertone/set-queue, applied to an output that
 	// starts later; zero leaves the output's own default.
@@ -82,125 +93,54 @@ func NewMusic(p engine.Params) *Music {
 }
 
 // Params returns a snapshot of the current parameter state — the demo trace
-// reads BPM and PulseGain off it. Read-only by construction: it is a copy.
+// reads BPM and PulseGain off it. Read-only by construction: it is a copy,
+// scale slice included.
 func (m *Music) Params() engine.Params {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.params
+	p := m.params
+	p.Scale = slices.Clone(p.Scale)
+	return p
 }
 
 // setParameters merges a partial lg map over current state and stages it.
 // Unknown keys are ignored (forward compatibility) and absent keys keep their
 // current value, so live-coding is just calling it again with what changed.
-// An unknown :palette is the exception: it comes from an exported mood, which
+// An unknown :palette is an exception: it comes from an exported mood, which
 // MoodSpec.Derive rejects for the same name, so it is an error here too rather
-// than a mood playing on whatever patches were loaded before.
+// than a mood playing on whatever patches were loaded before. A :mute layer
+// name that isn't one is another, so a typo can't leave a layer playing, and
+// a :bass that names no lead instrument the third.
 //
-// With now, the change is heard within a block rather than at the next
-// pattern boundary (engine.Synth.SetParametersNow).
-func (m *Music) setParameters(v vm.Value, now bool) (vm.Value, error) {
+// when is the boundary the change waits for: :pattern, the next pattern
+// boundary, which nil is too; or :now, heard within a block
+// (engine.AtOnce); or {:over seconds}, a glide that starts now and takes
+// that long (engine.GlideParameters). The answer is where the change will land, as
+// engine.Landing gives it, or nil while the music is stopped or still
+// starting (a browser's wait for a gesture), when it lands as the music
+// starts and there is no row yet to name.
+func (m *Music) setParameters(v, when vm.Value) (vm.Value, error) {
+	at, err := score.SettingsWhen(plain(when))
+	if err != nil {
+		return vm.NIL, fmt.Errorf("undertone/set-parameters: %w", err)
+	}
 	lgm, ok := v.(*vm.PersistentMap)
 	if !ok {
 		return vm.NIL, nil
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err := mergeParams(&m.params, lgm); err != nil {
-		fn := "set-parameters"
-		if now {
-			fn += "-now"
-		}
-		return vm.NIL, fmt.Errorf("undertone/%s: %w", fn, err)
+	if err := score.Settings(&m.params, plain(lgm)); err != nil {
+		return vm.NIL, fmt.Errorf("undertone/set-parameters: %w", err)
 	}
 	m.paramsGen++
-	switch {
-	case m.synth == nil:
-		m.nowWaiting = m.nowWaiting || now && m.starting
-	case now:
-		m.synth.SetParametersNow(m.params)
-	default:
-		m.synth.SetParameters(m.params)
+	if m.synth == nil {
+		// a glide asked for before there is anything to glide from is the
+		// change itself, there as the music starts
+		m.nowWaiting = m.nowWaiting || at.At == engine.AtOnce && m.starting
+		return vm.NIL, nil
 	}
-	return vm.NIL, nil
-}
-
-// mergeParams merges a partial lg map over p. Unknown keys are ignored
-// (forward compatibility) and absent keys keep their current value. An unknown
-// :palette is an error, checked before p changes.
-func mergeParams(p *engine.Params, lgm *vm.PersistentMap) error {
-	var pal *engine.Palette
-	if s, ok := kwStr(lgm, "palette"); ok {
-		bank, ok := engine.PaletteByName(s)
-		if !ok {
-			return fmt.Errorf("unknown palette %q", s)
-		}
-		pal = &bank
-	}
-	// :mood selects the patch palette, which is the one thing not expressible
-	// as a scalar in the map. Deriving a throwaway params for the mood is how
-	// the host gets that palette without exporting the patch tables.
-	if s, ok := kwStr(lgm, "mood"); ok {
-		if d, ok := engine.DeriveMood(s, 1, 0, 0); ok {
-			// The palette's bell is the mood's seed-1 lead, so its name and
-			// gate come too; a :lead below still overrides all three.
-			p.Palette = d.Palette
-			p.LeadName, p.LeadGate = d.LeadName, d.LeadGate
-		}
-	}
-	// :palette names a bank directly, for a mood the host has no row for. The
-	// bank's own bell is replaced by the current lead, since a partial map
-	// need not carry :lead.
-	if pal != nil {
-		p.Palette = *pal
-		engine.ApplyLead(p, p.LeadName)
-	}
-	flt(lgm, "bpm", &p.BPM)
-	integer(lgm, "root", &p.Root)
-	flt(lgm, "drone-gain", &p.DroneGain)
-	flt(lgm, "fifth-gain", &p.FifthGain)
-	flt(lgm, "pad-density", &p.PadDensity)
-	flt(lgm, "bell-density", &p.BellDensity)
-	flt(lgm, "air-gain", &p.AirGain)
-	flt(lgm, "pulse-gain", &p.PulseGain)
-	flt(lgm, "grit", &p.Grit)
-	flt(lgm, "open", &p.Open)
-	flt(lgm, "room-size", &p.Room.Size)
-	flt(lgm, "room-damp", &p.Room.Damp)
-	integer(lgm, "fifth-offset", &p.FifthOffset)
-	integer(lgm, "bell-lift", &p.BellLift)
-	if sc, ok := ints(lgm, "scale"); ok {
-		p.Scale = sc
-	}
-	if s, ok := kwStr(lgm, "groove"); ok {
-		if s == "none" {
-			s = ""
-		}
-		p.Groove = s
-	}
-	flt(lgm, "drum-gain", &p.DrumGain)
-	flt(lgm, "drum-busy", &p.DrumBusy)
-	flt(lgm, "swing", &p.Swing)
-	if s, ok := kwStr(lgm, "lead"); ok {
-		if s == "none" {
-			// As a lead-less mood derives: no name, so the generator plays
-			// nothing, and the bank's own bell back in the slot, where a
-			// grid's authored lead plays. Every built-in bank has the same
-			// bell, so with no :palette here any bank's will do.
-			bank, _ := engine.PaletteByName("dungeon")
-			if pal != nil {
-				bank = *pal
-			}
-			p.LeadName, p.LeadGate, p.Palette.Bell = "", 0, bank.Bell
-		} else {
-			engine.ApplyLead(p, s)
-		}
-	}
-	// :seed is int64 on the lg side; the engine's rng streams are uint64.
-	var seed int
-	if integer(lgm, "seed", &seed) {
-		p.Seed = uint64(seed)
-	}
-	return nil
+	return unplain(score.LandingValue(at.Send(m.synth, m.params))), nil
 }
 
 // trigger accepts one trigger map or a vector of them (the shape
@@ -208,61 +148,56 @@ func mergeParams(p *engine.Params, lgm *vm.PersistentMap) error {
 // contract: with no synth running (music not started, or a -dry demo) the
 // triggers drop silently, because the write-only rule means nothing upstream
 // may ever learn whether a sound played.
-func (m *Music) trigger(v vm.Value) vm.Value {
+func (m *Music) trigger(v vm.Value) (vm.Value, error) {
+	shs, err := shots(v)
+	if err != nil {
+		return vm.NIL, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.synth == nil {
-		return vm.NIL
+		return vm.NIL, nil
 	}
-	for _, sh := range shots(v) {
+	for _, sh := range shs {
 		m.synth.TriggerShot(sh)
 	}
-	return vm.NIL
+	return vm.NIL, nil
 }
 
-// shots reads one trigger map or a vector of them; a map without :shot is
-// skipped.
-func shots(v vm.Value) []engine.Shot {
-	var out []engine.Shot
-	var maps []*vm.PersistentMap
-	if pm, ok := v.(*vm.PersistentMap); ok {
-		maps = append(maps, pm)
-	} else if vec, ok := asVec(v); ok {
-		for _, e := range vec {
-			if pm, ok := e.(*vm.PersistentMap); ok {
-				maps = append(maps, pm)
-			}
-		}
+// cut stops a group of shots; see engine.Synth.Cut. Like trigger it is
+// fire-and-forget: with no synth running it does nothing.
+func (m *Music) cut(v vm.Value) (vm.Value, error) {
+	group, fadeMS, err := cutArgs(v)
+	if err != nil {
+		return vm.NIL, err
 	}
-	for _, lgm := range maps {
-		name, ok := kwStr(lgm, "shot")
-		if !ok {
-			continue
-		}
-		sh := engine.Shot{Name: name, Gain: 1, Pan: 0.5}
-		flt(lgm, "gain", &sh.Gain)
-		flt(lgm, "pan", &sh.Pan)
-		flt(lgm, "delay-ms", &sh.DelayMS)
-		if integer(lgm, "note", &sh.Note) {
-			sh.HasNote = true
-		} else if integer(lgm, "degree", &sh.Degree) {
-			sh.HasDegree = true
-			integer(lgm, "octave", &sh.Octave)
-		}
-		// Seeds may arrive as an lg int or as a decimal string (a seed that
-		// has to survive a JSON hop loses int64 precision as a number).
-		// Accept both.
-		var seed int
-		if integer(lgm, "seed", &seed) {
-			sh.Seed = uint64(seed)
-		} else if s, ok := kwStr(lgm, "seed"); ok {
-			if v, err := strconv.ParseInt(s, 10, 64); err == nil {
-				sh.Seed = uint64(v)
-			}
-		}
-		out = append(out, sh)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.synth != nil {
+		m.synth.Cut(group, fadeMS)
 	}
-	return out
+	return vm.NIL, nil
+}
+
+// cutArgs reads undertone/cut's map, as score reads it.
+func cutArgs(v vm.Value) (string, float64, error) {
+	group, fadeMS, err := score.Cut(plain(v))
+	if err != nil {
+		return "", 0, fmt.Errorf("undertone/cut: %w", err)
+	}
+	return group, fadeMS, nil
+}
+
+// shots reads one trigger map or a vector of them, as score reads them. A
+// seed it cannot read plays as none, since a trigger answers nothing; a
+// :shot that does not read (a bare :hit for :shot/hit) is an error, as a
+// misspelt call is, and plays nothing. score.Trigger gives no shots then.
+func shots(v vm.Value) ([]engine.Shot, error) {
+	out, err := score.Trigger(plain(v))
+	if out == nil && err != nil {
+		return nil, fmt.Errorf("undertone/trigger: %w", err)
+	}
+	return out, nil
 }
 
 // Start opens the audio device and begins streaming. Exported because the
@@ -287,6 +222,7 @@ func (m *Music) start(open func(io.Reader) (output, error)) vm.Value {
 	}
 	m.opening = syn
 	opening := m.theme
+	m.openingTheme = opening
 	gen := m.paramsGen
 	if opening != nil {
 		syn.PlayTheme(opening)
@@ -305,7 +241,7 @@ func (m *Music) start(open func(io.Reader) (output, error)) vm.Value {
 	defer m.mu.Unlock()
 	waited := m.nowWaiting
 	m.starting, m.nowWaiting = false, false
-	m.opening = nil
+	m.opening, m.openingTheme = nil, nil
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "undertone/music-start:", err)
 		return vm.NIL
@@ -319,15 +255,18 @@ func (m *Music) start(open func(io.Reader) (output, error)) vm.Value {
 	// undertone/position would report it pending for the whole first pattern.
 	switch {
 	case waited:
-		m.synth.SetParametersNow(m.params)
+		m.synth.SetParameters(m.params, engine.AtOnce)
 	case m.paramsGen != gen:
-		m.synth.SetParameters(m.params)
+		m.synth.SetParameters(m.params, engine.AtNextPattern)
 	}
 	// A play-theme during the wait replaces the one the synth opened with.
 	if m.theme != opening {
 		m.synth.PlayTheme(m.theme)
 	}
-	m.theme = nil
+	if e := m.themeEnd; e != nil && m.theme != nil {
+		m.synth.EndTheme(e.n, e.u)
+	}
+	m.theme, m.themeEnd = nil, nil
 	if m.queue > 0 {
 		m.applyQueue()
 	}
@@ -461,10 +400,25 @@ func (m *Music) glideGain(b bus, g, seconds float64) {
 	}
 }
 
-// applyGains carries the levels set so far into syn. Called with m.mu held.
+// applyGains carries the levels set so far, and the pan law, into syn.
+// Called with m.mu held.
 func (m *Music) applyGains(syn *engine.Synth) {
 	for b, bg := range m.gains {
 		bg.apply(bus(b), syn)
+	}
+	syn.SetDefaultPanLaw(m.panLaw)
+}
+
+// setPanLaw sets the default pan law, on the synth playing or opening if
+// there is one and for every synth after.
+func (m *Music) setPanLaw(law engine.PanLaw) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.panLaw = law
+	for _, syn := range []*engine.Synth{m.synth, m.opening} {
+		if syn != nil {
+			syn.SetDefaultPanLaw(law)
+		}
 	}
 }
 
@@ -520,117 +474,6 @@ type output interface {
 	Resume()
 }
 
-// shotSpec reads an lg shot map into a spec; RegisterShot judges the patch.
-func shotSpec(v vm.Value) (engine.ShotSpec, error) {
-	var s engine.ShotSpec
-	m, ok := v.(*vm.PersistentMap)
-	if !ok {
-		return s, fmt.Errorf("want a map, got %s", v.Type().Name())
-	}
-	if s.Name, ok = kwStr(m, "name"); !ok {
-		return s, fmt.Errorf("want :name as a keyword or string")
-	}
-	if !flt(m, "gate-ms", &s.GateMS) {
-		return s, fmt.Errorf("want :gate-ms as a number")
-	}
-	var err error
-	s.Units, err = unitSpecs(at(m, "patch"))
-	return s, err
-}
-
-// unitSpecs reads an lg patch vector, [[:env ...] [:osc ...] ...], into units.
-func unitSpecs(v vm.Value) ([]engine.UnitSpec, error) {
-	units, ok := asVec(v)
-	if !ok {
-		return nil, fmt.Errorf("want :patch as a vector of units")
-	}
-	var out []engine.UnitSpec
-	for i, uv := range units {
-		u, ok := asVec(uv)
-		if !ok || len(u) == 0 {
-			return nil, fmt.Errorf("unit %d: want a vector such as [:out 0.5 0.5]", i)
-		}
-		var us engine.UnitSpec
-		if k, ok := u[0].(vm.Keyword); ok {
-			us.Op = string(k)
-		}
-		for j, x := range u[1:] {
-			switch x := x.(type) {
-			case vm.Float:
-				us.Args = append(us.Args, float64(x))
-			case vm.Int:
-				us.Args = append(us.Args, float64(x))
-			case vm.Keyword:
-				// an osc names its shape second: [:osc transpose :sine sweep decay]
-				if us.Op != "osc" || j != 1 {
-					return nil, fmt.Errorf("unit %d: %s at %d; only an osc names a shape, second", i, x, j+1)
-				}
-				us.Shape = string(x)
-			default:
-				return nil, fmt.Errorf("unit %d: %s is not a number or a shape", i, x.Type().Name())
-			}
-		}
-		out = append(out, us)
-	}
-	return out, nil
-}
-
-// lg map readers.
-// Absent keys leave the target untouched; that is the partial-merge contract.
-
-func at(m *vm.PersistentMap, k string) vm.Value {
-	return m.ValueAtOr(vm.Keyword(k), vm.NIL)
-}
-
-// flt accepts both lg ints and floats, so a derivation may write :bpm 60.
-func flt(m *vm.PersistentMap, k string, dst *float64) bool {
-	switch v := at(m, k).(type) {
-	case vm.Float:
-		*dst = float64(v)
-	case vm.Int:
-		*dst = float64(v)
-	default:
-		return false
-	}
-	return true
-}
-
-func integer(m *vm.PersistentMap, k string, dst *int) bool {
-	v, ok := at(m, k).(vm.Int)
-	if !ok {
-		return false
-	}
-	*dst = int(v)
-	return true
-}
-
-// kwStr reads a key that may be written as either :chime or "chime".
-func kwStr(m *vm.PersistentMap, k string) (string, bool) {
-	switch v := at(m, k).(type) {
-	case vm.Keyword:
-		return string(v), true
-	case vm.String:
-		return string(v), true
-	}
-	return "", false
-}
-
-func ints(m *vm.PersistentMap, k string) ([]int, bool) {
-	vec, ok := asVec(at(m, k))
-	if !ok {
-		return nil, false
-	}
-	out := make([]int, 0, len(vec))
-	for _, e := range vec {
-		n, ok := e.(vm.Int)
-		if !ok {
-			return nil, false
-		}
-		out = append(out, int(n))
-	}
-	return out, true
-}
-
 // current is the Music instance the audio natives act on. It is indirect
 // because namespace registration must happen exactly once per process: a
 // second vm.NewNamespace("undertone") does replace the registry entry, but lg code
@@ -670,17 +513,37 @@ const maxRenderSeconds = 600
 
 func installNS() {
 	ns := vm.NewNamespace("undertone")
-	ns.Def("set-parameters", native("set-parameters", 1, func(a []vm.Value) (vm.Value, error) {
-		return current.Load().setParameters(a[0], false)
-	}))
-	ns.Def("set-parameters-now", native("set-parameters-now", 1, func(a []vm.Value) (vm.Value, error) {
-		return current.Load().setParameters(a[0], true)
-	}))
+	// One call for every change to the parameters: the map, and optionally
+	// when. It was two natives, one per boundary, before the engine's became
+	// one call with an At.
+	setParameters, _ := vm.NativeFnType.Wrap(func(a []vm.Value) (vm.Value, error) {
+		if len(a) != 1 && len(a) != 2 {
+			return vm.NIL, fmt.Errorf("undertone/set-parameters: wants a map and an optional when, got %d argument(s)", len(a))
+		}
+		when := vm.Value(vm.NIL)
+		if len(a) == 2 {
+			when = a[1]
+		}
+		return current.Load().setParameters(a[0], when)
+	})
+	setParameters.(*vm.NativeFn).SetName("set-parameters")
+	ns.Def("set-parameters", setParameters)
 	ns.Def("music-start", native("music-start", 0, func([]vm.Value) (vm.Value, error) {
 		return current.Load().Start(), nil
 	}))
 	ns.Def("music-stop", native("music-stop", 0, func([]vm.Value) (vm.Value, error) {
 		return current.Load().Stop(), nil
+	}))
+	// set-default-pan-law is how a shot's pan splits it between the
+	// channels when its trigger names no :pan-law: :linear (as a synth
+	// starts) or :equal-power. See engine.PanLaw.
+	ns.Def("set-default-pan-law", native("set-default-pan-law", 1, func(a []vm.Value) (vm.Value, error) {
+		law, err := score.PanLaw(plain(a[0]))
+		if err != nil {
+			return vm.NIL, fmt.Errorf("undertone/set-default-pan-law: %w", err)
+		}
+		current.Load().setPanLaw(law)
+		return vm.NIL, nil
 	}))
 	// set-music-gain is the bed's level under the one-shots, set-sfx-gain the
 	// one-shots' over the bed: a game's music and effects volumes. The glide
@@ -729,7 +592,7 @@ func installNS() {
 	// {:name :ping :gate-ms 20 :patch [[:env 0.001 0.2 0 0.1] [:osc 0 :sine 0 1] [:mul] [:out 0.5 0.5]]}.
 	// Unlike a trigger it reports a bad patch, since one is a bug in the game.
 	ns.Def("register-shot", native("register-shot", 1, func(a []vm.Value) (vm.Value, error) {
-		s, err := shotSpec(a[0])
+		s, err := score.Shot(plain(a[0]))
 		if err == nil {
 			err = engine.RegisterShot(s)
 		}
@@ -741,9 +604,10 @@ func installNS() {
 	// A game's own palette, for a mood's :palette, in the shape
 	// engine.PaletteSpec.EDN writes: {:name :ember :drone [units] :fifth :pad
 	// ... :kit [:default {:note 35 :patch :slam} :default]}. A track is a
-	// built-in patch by keyword, a units vector, or {:name :x :patch [units]}.
+	// patch by keyword (built-in, or registered with register-patch), a units
+	// vector, or {:name :x :patch [units]}.
 	ns.Def("register-palette", native("register-palette", 1, func(a []vm.Value) (vm.Value, error) {
-		s, err := paletteSpec(a[0])
+		s, err := score.Palette(plain(a[0]))
 		if err == nil {
 			err = engine.RegisterPalette(s)
 		}
@@ -752,10 +616,38 @@ func installNS() {
 		}
 		return vm.NIL, nil
 	}))
+	// A game's own arrangement, for the arrangement setting to name, in the
+	// shape engine.ArrangementSpec.EDN writes: {:name :tidepool :drone {:steps
+	// [{:row 0 :pitch {:root -12} :gate 7 :gain 0.7}]}}. The slots it leaves
+	// out play the built-in layers. Experimental, as arrangements are.
+	ns.Def("register-arrangement", native("register-arrangement", 1, func(a []vm.Value) (vm.Value, error) {
+		s, err := score.Arrangement(plain(a[0]))
+		if err == nil {
+			err = engine.RegisterArrangement(s)
+		}
+		if err != nil {
+			return vm.NIL, fmt.Errorf("undertone/register-arrangement: %w", err)
+		}
+		return vm.NIL, nil
+	}))
+	// A game's own patch, for its palettes' tracks and lanes and its leads to
+	// name, in the shape engine.PatchSpec.EDN writes: {:name :felt :patch
+	// [units]}. Registering it again retunes them.
+	ns.Def("register-patch", native("register-patch", 1, func(a []vm.Value) (vm.Value, error) {
+		s, err := score.Patch(plain(a[0]))
+		if err == nil {
+			err = engine.RegisterPatch(s)
+		}
+		if err != nil {
+			return vm.NIL, fmt.Errorf("undertone/register-patch: %w", err)
+		}
+		return vm.NIL, nil
+	}))
 	// A game's own lead, for a mood's :leads or a :lead, in the shape
-	// engine.LeadSpec.EDN writes: {:name :glass :gate 1 :patch [units]}.
+	// engine.LeadSpec.EDN writes: {:name :glass :gate 1 :patch [units]}, or
+	// :patch naming a patch, {:name :glass :gate 1 :patch :felt}.
 	ns.Def("register-lead", native("register-lead", 1, func(a []vm.Value) (vm.Value, error) {
-		s, err := leadSpec(a[0])
+		s, err := score.Lead(plain(a[0]))
 		if err == nil {
 			err = engine.RegisterLead(s)
 		}
@@ -766,6 +658,12 @@ func installNS() {
 	}))
 	ns.Def("play-theme", native("play-theme", 1, func(a []vm.Value) (vm.Value, error) {
 		return current.Load().playTheme(a[0])
+	}))
+	ns.Def("revise-theme", native("revise-theme", 2, func(a []vm.Value) (vm.Value, error) {
+		return current.Load().reviseTheme(a[0], a[1])
+	}))
+	ns.Def("end-theme", native("end-theme", 1, func(a []vm.Value) (vm.Value, error) {
+		return current.Load().endTheme(a[0])
 	}))
 	ns.Def("theme-playing?", native("theme-playing?", 0, func([]vm.Value) (vm.Value, error) {
 		return vm.Boolean(current.Load().themePlaying()), nil
@@ -786,7 +684,10 @@ func installNS() {
 		return current.Load().noteEvents(a[0])
 	}))
 	ns.Def("trigger", native("trigger", 1, func(a []vm.Value) (vm.Value, error) {
-		return current.Load().trigger(a[0]), nil
+		return current.Load().trigger(a[0])
+	}))
+	ns.Def("cut", native("cut", 1, func(a []vm.Value) (vm.Value, error) {
+		return current.Load().cut(a[0])
 	}))
 	// The mood derivation, for undertone.ambience: pure functions, not audio
 	// state, so the surface stays write-only.
@@ -797,10 +698,19 @@ func installNS() {
 	// Offline render: how determinism gets checked without a sound card.
 	renderWAV, _ := vm.NativeFnType.Wrap(func(a []vm.Value) (vm.Value, error) {
 		if len(a) != 2 && len(a) != 3 {
-			return vm.NIL, fmt.Errorf("undertone/render-wav: wants a path, seconds and an optional script, got %d argument(s)", len(a))
+			return vm.NIL, fmt.Errorf("undertone/render-wav: wants a path, seconds (or :until-silent) and an optional script, got %d argument(s)", len(a))
 		}
 		if _, ok := a[0].(vm.String); !ok && a[0] != vm.NIL {
 			return vm.NIL, fmt.Errorf("undertone/render-wav: path must be a string or nil, got %s", a[0].Type().Name())
+		}
+		script := vm.Value(vm.NIL)
+		if len(a) == 3 {
+			script = a[2]
+		}
+		// :until-silent renders for as long as the sound lasts, up to a
+		// take's cap, rather than for a length the caller has to guess.
+		if a[1] == vm.Keyword("until-silent") {
+			return current.Load().renderWAV(a[0], 0, script)
 		}
 		secs, err := numArg("render-wav", "seconds", a[1])
 		if err != nil {
@@ -808,10 +718,6 @@ func installNS() {
 		}
 		if !(secs > 0 && secs <= maxRenderSeconds) { // also catches NaN
 			return vm.NIL, fmt.Errorf("undertone/render-wav: seconds must be above 0 and at most %d, got %v", maxRenderSeconds, secs)
-		}
-		script := vm.Value(vm.NIL)
-		if len(a) == 3 {
-			script = a[2]
 		}
 		return current.Load().renderWAV(a[0], secs, script)
 	})
@@ -925,6 +831,6 @@ func (m *Music) SetParams(p engine.Params) {
 	m.params = p
 	m.paramsGen++
 	if m.synth != nil {
-		m.synth.SetParameters(p)
+		m.synth.SetParameters(p, engine.AtNextPattern)
 	}
 }

@@ -69,12 +69,12 @@ func TestWildShotLeavesTheMusicPlaying(t *testing.T) {
 	}
 }
 
-// The same for the music's own notes: a scale, a bell lift or a second
+// The same for the music's own notes: a scale, a lead lift or a second
 // drone's offset that puts a track's note out of range.
 func TestWildMusicNotesDoNotPanic(t *testing.T) {
 	wild := map[string]func(*Params, int){
 		"scale":        func(p *Params, n int) { p.Scale = []int{0, n, 3, 5, 7} },
-		"bell-lift":    func(p *Params, n int) { p.BellLift = n },
+		"lead-lift":    func(p *Params, n int) { p.LeadLift = n },
 		"fifth-offset": func(p *Params, n int) { p.FifthOffset = n },
 	}
 	for what, set := range wild {
@@ -83,7 +83,7 @@ func TestWildMusicNotesDoNotPanic(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/%s/%d", what, lead, note), func(t *testing.T) {
 					t.Parallel()
 					p, _ := DeriveMood("village", 1, 3, 0.5)
-					p.BellDensity = 1
+					p.LeadDensity = 1
 					ApplyLead(&p, lead)
 					set(&p, note)
 					if rms := playedRMS(NewSynth(p), 2); !(rms > 0) {
@@ -129,8 +129,10 @@ func TestPluckLineIsBoundedNotRetuned(t *testing.T) {
 		}
 	}
 	for _, note := range wildNotes {
-		if got := line(note); got < 2 || got > maxPluckLine {
-			t.Errorf("note %d: a line of %d samples, want 2 to %d", note, got, maxPluckLine)
+		// 4 is pluckTuning's floor: shorter, and the allpass coefficient
+		// nears -1 and the string stops decaying
+		if got := line(note); got < 4 || got > maxPluckLine {
+			t.Errorf("note %d: a line of %d samples, want 4 to %d", note, got, maxPluckLine)
 		}
 	}
 }
@@ -139,11 +141,11 @@ func TestPluckLineIsBoundedNotRetuned(t *testing.T) {
 // that leaves it alone must see it as the same note: comparing the voice's
 // bounded note with the pattern's unbounded one restarted it every time.
 func TestOutOfRangeHeldNoteIsNotRestarted(t *testing.T) {
-	p, _ := DeriveMood("dungeon", 7, 5, 0.5)
+	p, _ := bareMood("dungeon", 7, 5, 0.5)
 	p.FifthOffset = 300
 	s := NewSynth(p)
 	playedRMS(s, 1)
-	s.SetParametersNow(p)
+	s.SetParameters(p, AtOnce)
 	playedRMS(s, 2*nowBlock/float64(SampleRate))
 	if v := &s.voices[trackFifth]; v.pend.note != 0 || v.gainTo == 0 {
 		t.Errorf("the held fifth is being faded out for a restart (pending note %d, gain to %v)", v.pend.note, v.gainTo)

@@ -36,7 +36,7 @@ func TestRegisterShotFromLg(t *testing.T) {
 	m.mu.Lock()
 	m.synth = engine.NewSynth(silent)
 	m.mu.Unlock()
-	if _, err := c.Run(`(undertone/trigger {:shot :lg-hit :note 50 :gain 1.0 :pan 0.3 :seed "4"})`); err != nil {
+	if _, err := c.Run(`(undertone/trigger {:shot :shot/lg-hit :note 50 :gain 1.0 :pan 0.3 :seed "4"})`); err != nil {
 		t.Fatal(err)
 	}
 	ref := engine.NewSynth(silent)

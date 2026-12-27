@@ -128,12 +128,13 @@ func TestRegisteredPaletteSpecIsACopy(t *testing.T) {
 	}
 }
 
-// Left zero, the bell is the built-in bell and a kit lane the default kit's.
+// Left zero, a kit lane is the default kit's, and every palette's lead
+// track holds the bell lead until a lead is picked.
 func TestRegisterPaletteDefaults(t *testing.T) {
 	forgetRegistered(t, "reg-")
 	full, _ := PaletteSpecByName("dungeon")
 	s := full
-	s.Name, s.Bell, s.Kit = "reg-defaults", PatchSpec{}, [nDrums]DrumSpec{}
+	s.Name, s.Kit = "reg-defaults", [nDrums]DrumSpec{}
 	if err := RegisterPalette(s); err != nil {
 		t.Fatal(err)
 	}
@@ -141,6 +142,9 @@ func TestRegisterPaletteDefaults(t *testing.T) {
 	full.Name = s.Name
 	if !reflect.DeepEqual(got, full) {
 		t.Errorf("reads back\n%+v\nwant\n%+v", got, full)
+	}
+	if pl, _ := PaletteByName(s.Name); !samePatch(pl.Lead, bell) {
+		t.Error("a registered palette's lead track does not start on the bell lead")
 	}
 }
 
@@ -170,17 +174,15 @@ func TestRegisterRefusesUnsafe(t *testing.T) {
 		edit func(*PaletteSpec)
 		says string
 	}{
-		{"a built-in's name", func(s *PaletteSpec) { s.Name = "rust" }, "built-in palette"},
 		{"a name EDN can't read back", func(s *PaletteSpec) { s.Name = "reg bad" }, "name"},
 		{"a release of a minute", func(s *PaletteSpec) { s.Drone = drone(60) }, "release"},
 		{"a built-in's name on other units", func(s *PaletteSpec) { s.Drone = edited }, "differ"},
-		{"no units and no built-in", func(s *PaletteSpec) { s.Pad = PatchSpec{Name: "nope"} }, "built-in patch"},
-		{"a pad with no units", func(s *PaletteSpec) { s.Pad = PatchSpec{} }, "built-in patch"},
+		{"no units and no built-in", func(s *PaletteSpec) { s.Pad = PatchSpec{Name: "nope"} }, "the name of a patch"},
+		{"a pad with no units", func(s *PaletteSpec) { s.Pad = PatchSpec{} }, "the name of a patch"},
 		{"a stack run dry", func(s *PaletteSpec) { s.Air = dry }, "run dry"},
 		{"a kick out of range", func(s *PaletteSpec) {
 			s.Kit[0] = DrumSpec{PatchSpec: PatchSpec{Name: "kick"}, Note: 500}
 		}, "note"},
-		{"a bell of its own", func(s *PaletteSpec) { s.Bell = drone(1) }, "built-in bell"},
 		{"a lane with a note and no patch", func(s *PaletteSpec) { s.Kit[0] = DrumSpec{Note: 40} }, "kit kick"},
 		{"a Default lane with another sound", func(s *PaletteSpec) {
 			s.Kit[1] = DrumSpec{PatchSpec: PatchSpec{Name: "slam"}, Note: 53, Default: true}
@@ -193,7 +195,7 @@ func TestRegisterRefusesUnsafe(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: got %v, want an error saying %q", c.why, err, c.says)
 		}
-		if _, ok := PaletteByName(s.Name); ok && s.Name != "rust" {
+		if _, ok := PaletteByName(s.Name); ok {
 			t.Errorf("%s: registered anyway", c.why)
 		}
 	}
@@ -205,10 +207,10 @@ func TestRegisterRefusesUnsafe(t *testing.T) {
 		says string
 	}{
 		{"a built-in's name", bell, "built-in lead"},
-		{"lg's no-lead name", LeadSpec{PatchSpec{"none", bell.Units}, 1}, "no lead"},
-		{"no gate", LeadSpec{PatchSpec{"reg-x", bell.Units}, 0}, "gate"},
-		{"a gate past the pattern", LeadSpec{PatchSpec{"reg-x", bell.Units}, rows + 1}, "gate"},
-		{"no units", LeadSpec{PatchSpec{Name: "reg-x"}, 1}, "units"},
+		{"lg's no-lead name", LeadSpec{PatchSpec: PatchSpec{"none", bell.Units}, Gate: 1}, "no lead"},
+		{"no gate", LeadSpec{PatchSpec: PatchSpec{"reg-x", bell.Units}, Gate: 0}, "gate"},
+		{"a gate past the pattern", LeadSpec{PatchSpec: PatchSpec{"reg-x", bell.Units}, Gate: rows + 1}, "gate"},
+		{"no units", LeadSpec{PatchSpec: PatchSpec{Name: "reg-x"}, Gate: 1}, "units"},
 	} {
 		err := RegisterLead(c.spec)
 		if err == nil || !strings.Contains(err.Error(), c.says) {

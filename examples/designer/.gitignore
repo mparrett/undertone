@@ -1,3 +1,4 @@
-# build products: GOOS=js go build output and the wasm_exec.js copied from GOROOT
+# build products: the wasm from go build (GOOS=js) or tinygo, and the wasm_exec.js
+# copied from that toolchain
 main.wasm
 wasm_exec.js

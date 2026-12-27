@@ -3,6 +3,7 @@ package letgo
 import (
 	"bytes"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/nooga/let-go/pkg/api"
@@ -72,16 +73,21 @@ func TestAudioTriggerReachesTheEngine(t *testing.T) {
 
 	// Write-only contract: with no synth (music not started), triggers drop
 	// without error.
-	if _, err := c.Run(`(undertone/trigger {:shot :hit :gain 1.0})`); err != nil {
+	if _, err := c.Run(`(undertone/trigger {:shot :shot/hit :gain 1.0})`); err != nil {
 		t.Fatalf("trigger with no synth errored: %v", err)
+	}
+	// but a shot named bare is a spelling in the caller's code, said even
+	// before the music starts, where a silent drop would hide it
+	if _, err := c.Run(`(undertone/trigger {:shot :hit})`); err == nil || !strings.Contains(err.Error(), "want :shot/hit, got :hit") {
+		t.Errorf("a bare shot: %v, want :shot/hit asked for", err)
 	}
 
 	silent := engine.Params{BPM: 120, Seed: 1, Scale: []int{0, 2, 3, 5, 7, 9, 10}}
 	m.mu.Lock()
 	m.synth = engine.NewSynth(silent)
 	m.mu.Unlock()
-	if _, err := c.Run(`(undertone/trigger [{:shot :hit :gain 1.0 :pan 0.3}
-	                                    {:shot :pluck :degree 2 :octave 1 :seed "42"}])`); err != nil {
+	if _, err := c.Run(`(undertone/trigger [{:shot :shot/hit :gain 1.0 :pan 0.3}
+	                                    {:shot :shot/pluck :degree 2 :octave 1 :seed "42"}])`); err != nil {
 		t.Fatal(err)
 	}
 	buf := make([]byte, engine.SampleRate*4)
@@ -94,10 +100,10 @@ func TestAudioTriggerReachesTheEngine(t *testing.T) {
 	t.Error("triggers sent from lg rendered pure silence; the map -> Shot plumbing dropped them")
 }
 
-// set-parameters-now merges like set-parameters and reaches the engine as
-// SetParametersNow: what plays is what a synth given the merged params at once
+// set-parameters with :now merges as without and reaches the engine as
+// An AtOnce change: what plays is what a synth given the merged params at once
 // plays.
-func TestSetParametersNowReachesTheEngineAtOnce(t *testing.T) {
+func TestAtOnceReachesTheEngineAtOnce(t *testing.T) {
 	base := engine.DeriveDungeon(7, 2, 0)
 	m := NewMusic(base)
 	SetMusic(m)
@@ -112,25 +118,25 @@ func TestSetParametersNowReachesTheEngineAtOnce(t *testing.T) {
 	lead := make([]byte, 4*3000)
 	m.synth.Read(lead)
 	ref.Read(lead)
-	if _, err := c.Run(`(undertone/set-parameters-now {:mood :rust :bpm 80.0})`); err != nil {
+	if _, err := c.Run(`(undertone/set-parameters {:mood :mood/rust :bpm 80.0} :now)`); err != nil {
 		t.Fatal(err)
 	}
 	if got := m.Params(); got.BPM != 80 || got.Root != base.Root {
 		t.Fatalf("bpm %v root %v: want 80 and the root kept, as set-parameters merges", got.BPM, got.Root)
 	}
-	ref.SetParametersNow(m.Params())
+	ref.SetParameters(m.Params(), engine.AtOnce)
 	got, want := make([]byte, 4*4096), make([]byte, 4*4096)
 	m.synth.Read(got)
 	ref.Read(want)
 	if !bytes.Equal(got, want) {
-		t.Error("set-parameters-now did not play as SetParametersNow with the merged params")
+		t.Error("set-parameters with :now did not play as an AtOnce change with the merged params")
 	}
 }
 
-// A set-parameters-now sent while music-start waits for the output, as for a
+// A set-parameters with :now sent while music-start waits for the output, as for a
 // browser's unlocking tap, is still heard at once when the music starts, not
 // at the first boundary.
-func TestSetParametersNowDuringStartIsHeardAtOnce(t *testing.T) {
+func TestAtOnceDuringStartIsHeardAtOnce(t *testing.T) {
 	base := engine.DeriveDungeon(7, 2, 0)
 	m := NewMusic(base)
 	SetMusic(m)
@@ -141,7 +147,7 @@ func TestSetParametersNowDuringStartIsHeardAtOnce(t *testing.T) {
 	lead := make([]byte, 4*3000)
 	m.start(func(src io.Reader) (output, error) {
 		io.ReadFull(src, lead) // outputs can render before opening returns
-		if _, err := c.Run(`(undertone/set-parameters-now {:mood :rust :bpm 80.0})`); err != nil {
+		if _, err := c.Run(`(undertone/set-parameters {:mood :mood/rust :bpm 80.0} :now)`); err != nil {
 			t.Fatal(err)
 		}
 		return gainTestOutput{}, nil
@@ -149,11 +155,21 @@ func TestSetParametersNowDuringStartIsHeardAtOnce(t *testing.T) {
 	defer m.Stop()
 	ref := engine.NewSynth(base)
 	ref.Read(lead)
-	ref.SetParametersNow(m.Params())
+	ref.SetParameters(m.Params(), engine.AtOnce)
 	got, want := make([]byte, 4*4096), make([]byte, 4*4096)
 	m.synth.Read(got)
 	ref.Read(want)
 	if !bytes.Equal(got, want) {
-		t.Error("a set-parameters-now during the start wait was not applied at once")
+		t.Error("a set-parameters with :now during the start wait was not applied at once")
+	}
+}
+
+// Params is a snapshot: editing its scale leaves the music's own alone.
+func TestParamsSnapshotOwnsItsScale(t *testing.T) {
+	m := NewMusic(engine.DeriveDungeon(7, 2, 0))
+	want := m.Params().Scale[0]
+	m.Params().Scale[0] = 99
+	if got := m.Params().Scale[0]; got != want {
+		t.Errorf("scale[0] = %d after editing a snapshot, want %d", got, want)
 	}
 }

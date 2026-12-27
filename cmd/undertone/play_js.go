@@ -43,12 +43,12 @@ func exposeScenes(syn *engine.Synth) {
 		}
 		depth, _ := strconv.Atoi(q.Get("depth"))
 		mood, level := signedDepth(q.Get("mood"), depth)
-		seed, err := strconv.ParseUint(q.Get("seed"), 10, 64)
+		seed, err := parseSeed(q.Get("seed"))
 		if err != nil {
 			seed = 1
 		}
 		tension, _ := strconv.ParseFloat(q.Get("tension"), 64)
-		syn.SetParametersNow(deriveParams(mood, seed, level, tension, q.Get("lead")))
+		syn.SetParameters(deriveParams(mood, seed, level, tension, q.Get("lead")), engine.AtOnce)
 		return nil
 	}))
 }

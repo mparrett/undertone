@@ -2,6 +2,7 @@ package letgo
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"github.com/nooga/let-go/pkg/vm"
 
 	"github.com/mparrett/undertone/engine"
+	"github.com/mparrett/undertone/score"
 )
 
 // step is one call in a render script, applied once frame frames have been
@@ -23,10 +25,16 @@ type step struct {
 // seconds from the current parameters and music gain, applying script on
 // the way, writes a WAV to path unless path is nil, and returns the SHA-256
 // of the PCM as hex, so an lg test can pin a render without reading the
-// file back.
+// file back. A seconds of 0 renders until the sound is silent
+// (engine.ReadUntilSilent), with the script's steps still to come counting
+// as sound, up to engine.MaxTakeSeconds.
 func (m *Music) renderWAV(path vm.Value, seconds float64, script vm.Value) (vm.Value, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	until := seconds == 0
+	if until {
+		seconds = engine.MaxTakeSeconds
+	}
 	steps, err := parseScript(script, m.params, seconds)
 	if err != nil {
 		return vm.NIL, fmt.Errorf("undertone/render-wav: %w", err)
@@ -34,6 +42,17 @@ func (m *Music) renderWAV(path vm.Value, seconds float64, script vm.Value) (vm.V
 	src := &scripted{s: engine.NewSynth(m.params), steps: steps}
 	m.applyGains(src.s)
 	sum := sha256.New()
+	if until {
+		pcm := engine.ReadUntilSilent(src.s, src, seconds, engine.SilentFloorDB,
+			func() bool { return len(src.steps) > 0 })
+		if p, ok := path.(vm.String); ok {
+			if err := engine.WritePCMWAV(string(p), pcm); err != nil {
+				return vm.NIL, fmt.Errorf("undertone/render-wav: %w", err)
+			}
+		}
+		_ = binary.Write(sum, binary.LittleEndian, pcm)
+		return vm.String(hex.EncodeToString(sum.Sum(nil))), nil
+	}
 	switch p := path.(type) {
 	case vm.String:
 		err = engine.WriteWAV(string(p), io.TeeReader(src, sum), seconds)
@@ -51,30 +70,35 @@ func (m *Music) renderWAV(path vm.Value, seconds float64, script vm.Value) (vm.V
 type scripted struct {
 	s     *engine.Synth
 	steps []step
-	frame int
+	at    int // bytes read so far; a step applies only between frames
 }
 
+// Read serves any length, as Synth.Read does: a reader that returns (0, nil)
+// for a short tail stalls io.ReadFull and the copies WriteWAV makes.
 func (r *scripted) Read(p []byte) (int, error) {
 	n := 0
-	for n+4 <= len(p) {
-		for len(r.steps) > 0 && r.steps[0].frame <= r.frame {
-			r.steps[0].apply(r.s)
-			r.steps = r.steps[1:]
+	for n < len(p) {
+		if r.at%4 == 0 {
+			for len(r.steps) > 0 && r.steps[0].frame <= r.at/4 {
+				r.steps[0].apply(r.s)
+				r.steps = r.steps[1:]
+			}
 		}
-		end := n + (len(p)-n)/4*4
+		end := len(p)
 		if len(r.steps) > 0 {
-			end = min(end, n+4*(r.steps[0].frame-r.frame))
+			end = min(end, n+4*r.steps[0].frame-r.at)
 		}
-		r.s.Read(p[n:end])
-		r.frame += (end - n) / 4
-		n = end
+		m, _ := r.s.Read(p[n:end])
+		r.at += m
+		n += m
 	}
 	return n, nil
 }
 
 // parseScript reads [[seconds op arg] ...], where op is :set-parameters,
-// :set-parameters-now, :play-theme or :trigger and arg is what that native
-// takes. Steps run in time order, within the render.
+// :play-theme, :revise-theme, :end-theme, :trigger or :cut
+// and arg is what that native takes: for :revise-theme, which takes two, the
+// vector [theme when], and for :set-parameters with a when, [map when]. Steps run in time order, within the render.
 func parseScript(v vm.Value, p engine.Params, seconds float64) ([]step, error) {
 	if v == vm.NIL {
 		return nil, nil
@@ -107,29 +131,52 @@ func parseScript(v vm.Value, p engine.Params, seconds float64) ([]step, error) {
 		arg := call[2]
 		var apply func(*engine.Synth)
 		switch op {
-		case "set-parameters", "set-parameters-now":
+		case "set-parameters":
+			when := vm.Value(vm.NIL)
+			if pair, ok := asVec(arg); ok && len(pair) == 2 {
+				arg, when = pair[0], pair[1]
+			}
 			lgm, ok := arg.(*vm.PersistentMap)
 			if !ok {
-				return nil, fmt.Errorf("step %d: %s takes a map", i, op)
+				return nil, fmt.Errorf("step %d: :set-parameters takes a map, or [map when]", i)
 			}
-			if err := mergeParams(&p, lgm); err != nil {
+			at, err := score.SettingsWhen(plain(when))
+			if err != nil {
+				return nil, fmt.Errorf("step %d: %w", i, err)
+			}
+			if err := score.Settings(&p, plain(lgm)); err != nil {
 				return nil, fmt.Errorf("step %d: %w", i, err)
 			}
 			q := p
-			if op == "set-parameters" {
-				apply = func(s *engine.Synth) { s.SetParameters(q) }
-			} else {
-				apply = func(s *engine.Synth) { s.SetParametersNow(q) }
-			}
+			apply = func(s *engine.Synth) { at.Send(s, q) }
 		case "play-theme":
 			th, err := theme(arg)
 			if err != nil {
 				return nil, fmt.Errorf("step %d: %w", i, err)
 			}
 			apply = func(s *engine.Synth) { s.PlayTheme(th) }
+		case "revise-theme":
+			pair, ok := asVec(arg)
+			if !ok || len(pair) != 2 {
+				return nil, fmt.Errorf("step %d: :revise-theme takes [theme when]", i)
+			}
+			th, at, err := reviseArgs(pair[0], pair[1])
+			if err != nil {
+				return nil, fmt.Errorf("step %d: %w", i, err)
+			}
+			apply = func(s *engine.Synth) { s.ReviseTheme(th, at) }
+		case "end-theme":
+			e, err := endThemeArgs(arg)
+			if err != nil {
+				return nil, fmt.Errorf("step %d: %w", i, err)
+			}
+			apply = func(s *engine.Synth) { s.EndTheme(e.n, e.u) }
 		case "trigger":
-			shs := shots(arg)
-			if err := checkShots(arg, shs); err != nil {
+			shs, err := shots(arg)
+			if err == nil {
+				err = checkShots(arg, shs)
+			}
+			if err != nil {
 				return nil, fmt.Errorf("step %d: %w", i, err)
 			}
 			apply = func(s *engine.Synth) {
@@ -137,8 +184,14 @@ func parseScript(v vm.Value, p engine.Params, seconds float64) ([]step, error) {
 					s.TriggerShot(sh)
 				}
 			}
+		case "cut":
+			group, fadeMS, err := cutArgs(arg)
+			if err != nil {
+				return nil, fmt.Errorf("step %d: %w", i, err)
+			}
+			apply = func(s *engine.Synth) { s.Cut(group, fadeMS) }
 		default:
-			return nil, fmt.Errorf("step %d: op must be :set-parameters, :set-parameters-now, :play-theme or :trigger, got %v", i, call[1])
+			return nil, fmt.Errorf("step %d: op must be :set-parameters, :play-theme, :revise-theme, :end-theme, :trigger or :cut, got %v", i, call[1])
 		}
 		steps = append(steps, step{int(t * engine.SampleRate), apply})
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/nooga/let-go/pkg/vm"
 
 	"github.com/mparrett/undertone/engine"
+	"github.com/mparrett/undertone/score"
 )
 
 // ambience/moods is the built-in table: it names every mood, and each entry
@@ -34,7 +35,7 @@ func TestAmbienceMoodsIsTheBuiltInTable(t *testing.T) {
 		if m == nil {
 			t.Fatalf("%s: no entry", name)
 		}
-		got, err := moodSpec(m)
+		got, err := score.Mood(plain(m))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -59,8 +60,8 @@ func TestDeriveSpecRejectsBadEntries(t *testing.T) {
 		`(assoc (:village ambience/moods) :leads [:kazoo])`,
 		`(assoc (:village ambience/moods) :scales [[0 2 4]])`,
 		`(assoc (:village ambience/moods) :palette :nope)`,
-		`(assoc (:village ambience/moods) :drums {:base 0.55 :step 0.05 :hie 0.8})`,
-		`(assoc (:village ambience/moods) :drums {:base 0.55 :step 0.05 :hi "0.8"})`,
+		`(assoc (:village ambience/moods) :drums {:base 0.55 :level 0.05 :hie 0.8})`,
+		`(assoc (:village ambience/moods) :drums {:base 0.55 :level 0.05 :hi "0.8"})`,
 		`(assoc (:village ambience/moods) :room 0.5)`,
 		`(assoc (:village ambience/moods) :room {:size 0.5 :dmap 0.1})`,
 		`(assoc (:village ambience/moods) :room {:size "big"})`,
@@ -112,7 +113,7 @@ func TestSpecPaletteMustExist(t *testing.T) {
 	c, m := lgRuntime(t)
 	m.params = engine.DeriveDungeon(1, 0, 0)
 	before := m.params.Palette
-	if _, err := c.Run("(undertone/set-parameters {:palette :auroa :bpm 61})"); err == nil {
+	if _, err := c.Run("(undertone/set-parameters {:palette :palette/auroa :bpm 61})"); err == nil {
 		t.Error("an unknown :palette was accepted")
 	}
 	if m.params.BPM == 61 || !reflect.DeepEqual(m.params.Palette, before) {
@@ -162,7 +163,7 @@ func TestDeriveSpecCarriesRoom(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := moodSpec(v.(*vm.PersistentMap))
+	got, err := score.Mood(plain(v.(*vm.PersistentMap)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +196,7 @@ func TestLeadlessEntryRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := moodSpec(v.(*vm.PersistentMap))
+	got, err := score.Mood(plain(v.(*vm.PersistentMap)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,8 +223,8 @@ func TestLeadlessEntryRoundTrips(t *testing.T) {
 	}
 	checkParams(t, "hollow", m.params, want)
 
-	// Dropping the lead takes its patch out of the lead slot too, back to the
-	// new bank's own bell, where a grid's authored lead plays.
+	// Dropping the lead takes its patch off the lead track too, back to the
+	// bell lead, where a grid's authored lead plays.
 	s.Name, s.Palette = "hollow", "void"
 	if err := c.Def("void-src", "{"+s.EDN()+"}"); err != nil {
 		t.Fatal(err)
@@ -234,4 +235,31 @@ func TestLeadlessEntryRoundTrips(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkParams(t, "hollow on void", m.params, want)
+}
+
+// The keys the lead rename retired are errors that name their replacement,
+// not aliases and not silent no-ops: a partial set-parameters map ignores
+// keys it does not know, and a palette's reader ignored :bell.
+func TestRetiredBellKeys(t *testing.T) {
+	c, m := lgRuntime(t)
+	m.params = engine.DeriveDungeon(1, 0, 0)
+	before := m.params
+	for _, c2 := range []struct{ expr, says string }{
+		{"(undertone/set-parameters {:bell-density 0.4})", ":lead-density"},
+		{"(undertone/set-parameters {:bpm 61.0 :bell-lift 12})", ":lead-lift"},
+		{"(ambience/derive-spec (-> (:village ambience/moods) (update :knobs dissoc :knob/lead-density) (assoc :bell {:base 0.2 :level 0.0})) 7 2 0.5)", ":knob/lead-density"},
+		{"(ambience/derive-spec (-> (:village ambience/moods) (dissoc :lead-lift) (assoc :bell-lift 12)) 7 2 0.5)", ":lead-lift"},
+		{"(undertone/register-palette {:name :lg-retired :sound/drone :patch/drone :sound/fifth :patch/pad :sound/pad :patch/pad :sound/air :patch/air :sound/pulse :patch/pulse :bell :patch/chime})", "register-lead"},
+	} {
+		_, err := c.Run(c2.expr)
+		if err == nil || !strings.Contains(err.Error(), c2.says) {
+			t.Errorf("%s: got %v, want an error naming %s", c2.expr, err, c2.says)
+		}
+	}
+	if !reflect.DeepEqual(m.params, before) {
+		t.Error("a map with a retired key still changed the music")
+	}
+	if _, ok := engine.PaletteByName("lg-retired"); ok {
+		t.Error("a palette with a :bell was registered")
+	}
 }

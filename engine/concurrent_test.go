@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -46,8 +47,8 @@ func TestConcurrentControlWhileRendering(t *testing.T) {
 	forgetRegistered(t, "concurrent-")
 
 	controls := []func(i int){
-		func(i int) { s.SetParameters(params[i%len(params)]) },
-		func(i int) { s.SetParametersNow(params[i%len(params)]) },
+		func(i int) { s.SetParameters(params[i%len(params)], AtNextPattern) },
+		func(i int) { s.SetParameters(params[i%len(params)], AtOnce) },
 		func(i int) {
 			if i%3 == 0 {
 				s.SetGrid(nil)
@@ -64,6 +65,7 @@ func TestConcurrentControlWhileRendering(t *testing.T) {
 			}
 			s.ThemePlaying()
 		},
+		func(i int) { s.ReviseTheme(theme, At(i%3)) },
 		func(i int) {
 			s.SetMusicGain(float64(i%5) / 4)
 			s.GlideMusicGain(float64(i%3)/2, 0.01)
@@ -108,7 +110,7 @@ func TestConcurrentControlWhileRendering(t *testing.T) {
 			m, _ := MoodByName(moods[i%len(moods)])
 			m.Palette, m.Leads = pal.Name, []string{pal.Name}
 			if p, err := m.Derive(uint64(i), i%5, 0); err == nil {
-				s.SetParameters(p)
+				s.SetParameters(p, AtNextPattern)
 			}
 			LeadNames()
 		},
@@ -122,12 +124,16 @@ func TestConcurrentControlWhileRendering(t *testing.T) {
 			defer wg.Done()
 			for i := 0; !stop.Load(); i++ {
 				control(i)
+				// js/wasm switches goroutines only when one blocks: without
+				// a yield the controls would not run until the reads ended
+				runtime.Gosched()
 			}
 		}()
 	}
 	buf := make([]byte, 512*4)
 	for i := 0; i < 2*SampleRate/512; i++ { // two seconds, a slice at a time as an output reads
 		s.Read(buf)
+		runtime.Gosched()
 	}
 	stop.Store(true)
 	wg.Wait()

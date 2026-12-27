@@ -69,8 +69,10 @@ func convert(l lanes, o options) result {
 		n = max(1, int(math.Ceil((end-o.from)/gridBeats-onGrid)))
 	}
 	r.grids = make([]engine.Grid, n)
-	for i := range r.grids {
-		r.grids[i].Bed = o.bed
+	if o.bed {
+		for i := range r.grids {
+			r.grids[i].Generated = engine.BedLayers
+		}
 	}
 	total := n * engine.Steps
 

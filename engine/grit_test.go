@@ -110,7 +110,7 @@ func TestGritGlidesOnASoundingNote(t *testing.T) {
 		t.Fatalf("the drone is not sounding at grit 0 (active %v, grit %v)", v.active, v.grit)
 	}
 	p.Grit = 1
-	s.SetParametersNow(p)
+	s.SetParameters(p, AtOnce)
 	render(s, nowBlock+160) // ten glide steps past the block where it applies
 	if v.gritTo != 1 || v.grit >= 0.5 {
 		t.Errorf("a block after the change, grit is %v toward %v: want a glide under way", v.grit, v.gritTo)

@@ -44,7 +44,7 @@ func (c *renderClock) record(t0 time.Time, frames int) {
 
 // RenderStats returns the render timings so far. Safe to call from any
 // goroutine.
-func (s *Synth) RenderStats() RenderStats {
+func (s *kernel) RenderStats() RenderStats {
 	c := &s.clock
 	return RenderStats{
 		Reads: c.reads.Load(),

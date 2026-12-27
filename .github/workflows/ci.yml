@@ -1,9 +1,20 @@
 name: ci
 
+# Docs, images and the license can't change a build or test result: no code
+# embeds or reads them, and the studio page only displays pieces.svg. So they
+# skip this workflow; anything else runs it, new file types included.
+# Security scanning is in security.yml, which runs for every change.
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", LICENSE, "**.png", "**.jpg", "**.gif", "**.svg"]
   pull_request:
+    paths-ignore: ["**.md", LICENSE, "**.png", "**.jpg", "**.gif", "**.svg"]
+
+# A new push to a branch cancels its run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -16,6 +27,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go test ./...
       # -tags audio_oto swaps the letgo binding's native output for let-go's
       # audio seam, so both builds are checked.
@@ -24,6 +37,8 @@ jobs:
       # node (the runner has it); the rest of letgo's tests are native-only
       # in what they check.
       - run: GOOS=js GOARCH=wasm go test -exec "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -run SeamDevice ./letgo
+      # the JavaScript binding has no other way to run: its tests are js-only
+      - run: GOOS=js GOARCH=wasm go test -exec "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./jsbind
       # The tests that share a synth between goroutines, under the race
       # detector. Only those: the detector slows rendering many times over,
       # and the rest of the suite is single-threaded.
@@ -32,12 +47,43 @@ jobs:
       - run: go test -run '^$' -bench . -benchtime 1x ./engine
       - run: go vet ./...
       - run: go vet -tags audio_oto ./...
-      - run: GOOS=js GOARCH=wasm go vet ./examples/designer ./webaudio ./letgo
+      - run: GOOS=js GOARCH=wasm go vet ./cmd/undertone ./examples/designer ./examples/grid ./examples/studio ./webaudio ./internal/debugoverlay ./letgo ./jsbind
       # installed natively first: `go run` under GOOS=js would build the checker for js
       - run: GOBIN="$(go env GOPATH)/bin" go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
       - run: '"$(go env GOPATH)/bin/staticcheck" ./...'
       - run: '"$(go env GOPATH)/bin/staticcheck" -tags audio_oto ./...'
-      - run: GOOS=js GOARCH=wasm "$(go env GOPATH)/bin/staticcheck" ./examples/designer ./webaudio ./letgo
+      - run: GOOS=js GOARCH=wasm "$(go env GOPATH)/bin/staticcheck" ./cmd/undertone ./examples/designer ./examples/grid ./examples/studio ./webaudio ./internal/debugoverlay ./letgo ./jsbind
+
+  # The grid page in a headless browser: go test builds and vets its wasm but
+  # nothing else runs the page.
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: astral-sh/setup-uv@v6
+      # the version page_test.py pins: a browser from another does not launch
+      - run: uvx playwright@1.65.2 install --with-deps chromium
+      - run: uv run examples/grid/page_test.py
+
+  # The studio and the designer under TinyGo, the toolchain games embedding
+  # undertone in the browser use. Nothing else here builds with it, so a change
+  # that only TinyGo rejects would otherwise first show up in a game.
+  tinygo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: acifani/setup-tinygo@v2
+        with:
+          tinygo-version: "0.45.0"
+      - run: tinygo build -target wasm -opt=2 -no-debug -o studio.wasm ./examples/studio
+      - run: tinygo build -target wasm -opt=2 -no-debug -o designer.wasm ./examples/designer
+      - run: ls -lh studio.wasm designer.wasm
 
   build:
     runs-on: ubuntu-latest

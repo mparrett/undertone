@@ -40,7 +40,7 @@ func writeEDN(w io.Writer, grids []engine.Grid, then string, has lanes, header [
 			}
 			fields = append(fields, ":drums ["+strings.Join(q, "\n           ")+"]")
 		}
-		fields = append(fields, fmt.Sprintf(":bed %t", g.Bed))
+		fields = append(fields, fmt.Sprintf(":bed %t", g.Generated == engine.BedLayers))
 		b.WriteString(strings.Join(fields, "\n   "))
 		b.WriteString("}")
 	}

@@ -2041,6 +2041,9 @@ let takeOrig = null;
 // edit this browser keeps until an edit of it applies (installTake), so
 // opening a link, reloading one, or a typo in it never loses that edit.
 let linkTake = false;
+// The text the link put in the box: an edit that comes back to it (or a
+// revert to it) has not changed the link's take, so nothing is saved.
+let linkText = null;
 // The edit this browser keeps, as revert's text: for a fork from a link's
 // take, which saves over it.
 function keptOrig() {
@@ -2144,7 +2147,7 @@ function installTake(fromEdit) {
       ". Pads 1–8 put the take's first degree on that degree; t plays it as pasted; a :note stays put.";
     h.classList.remove("err");
     // a link's take is saved only once an edit of it applies
-    if (linkTake && fromEdit) linkTake = false;
+    if (linkTake && fromEdit && $("takeedn").value !== linkText) linkTake = false;
     if (takeDirty && !resetting && !linkTake) try { localStorage.setItem(TAKE_KEY, $("takeedn").value); } catch {}
     if (fromEdit) { showMeasure(); if ($("autoplay").checked) autoPlay(); }
   } catch (e) {
@@ -3084,7 +3087,7 @@ function openFromHash() {
       try { text = ";; the take from the link\n" + takeEDN(trs) + "\n"; } catch (e) { say(`take: ${e.message}`, true); }
       if (text) {
         clearTimeout(takeTimer);
-        $("takeedn").value = text; takeOrig = null;
+        $("takeedn").value = text; linkText = text; takeOrig = null;
         takeDirty = true; linkTake = true; installTake(false);
       }
     }

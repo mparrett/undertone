@@ -2038,9 +2038,16 @@ let takeDirty = false, takes = [], selRow = -1, takeTimer = 0;
 // that applied. revert goes back to it.
 let takeOrig = null;
 // A take a link put in the box: shown and playable, but not saved over the
-// edit this browser keeps until it is edited itself, so opening a link,
-// or reloading one, never loses that edit.
+// edit this browser keeps until an edit of it applies (installTake), so
+// opening a link, reloading one, or a typo in it never loses that edit.
 let linkTake = false;
+// The edit this browser keeps, as revert's text: for a fork from a link's
+// take, which saves over it.
+function keptOrig() {
+  let text = null;
+  try { text = localStorage.getItem(TAKE_KEY); } catch {}
+  return text ? { text, row: 0, m: null } : null;
+}
 const TAKE_KEY = "undertone-studio-take";
 // set once a reset starts: the page runs on until the new one loads, and a
 // take edit still waiting on its timer would write the take back
@@ -2136,6 +2143,8 @@ function installTake(fromEdit) {
       (names.length ? `; registered ${names.join(", ")}` : "") +
       ". Pads 1–8 put the take's first degree on that degree; t plays it as pasted; a :note stays put.";
     h.classList.remove("err");
+    // a link's take is saved only once an edit of it applies
+    if (linkTake && fromEdit) linkTake = false;
     if (takeDirty && !resetting && !linkTake) try { localStorage.setItem(TAKE_KEY, $("takeedn").value); } catch {}
     if (fromEdit) { showMeasure(); if ($("autoplay").checked) autoPlay(); }
   } catch (e) {
@@ -2276,13 +2285,13 @@ $("takeedn").addEventListener("beforeinput", (e) => {
   if (trs) setTimeout(() => { if (takeOrig === o && !o.m) o.m = measureOf(trs); }, 0);
 });
 $("takeedn").oninput = () => {
-  takeDirty = true; linkTake = false; takeState();
+  takeDirty = true; takeState();
   clearTimeout(takeTimer); takeTimer = setTimeout(() => installTake(true), 400);
 };
 // Text set from here, as an edit: applied (and heard) at once.
 function setTake(text) {
   clearTimeout(takeTimer);
-  $("takeedn").value = text; takeDirty = true; linkTake = false;
+  $("takeedn").value = text; takeDirty = true;
   installTake(true);
 }
 $("resettake").onclick = () => {
@@ -2304,9 +2313,10 @@ $("forktake").onclick = () => {
   const name = freeName(spec.Name), copy = { ...JSON.parse(JSON.stringify(spec)), Name: name };
   // An edited box isn't thrown away: it becomes what revert brings back.
   const was = $("takeedn").value, known = lastMeasure && lastMeasure.text === was;
-  // A link's take was never kept, so revert keeps pointing at the edit that
-  // was (takeOrig, set when the link opened), not at the link's take.
-  if (!linkTake) takeOrig = takeDirty ? { text: was, row: known ? lastMeasure.row : 0, m: known ? lastMeasure.m : null } : null;
+  // A link's take was never kept: the fork saves over the edit that was,
+  // so that is what revert brings back.
+  takeOrig = linkTake ? keptOrig()
+    : takeDirty ? { text: was, row: known ? lastMeasure.row : 0, m: known ? lastMeasure.m : null } : null;
   setTake(`;; a fork of :${spec.Name}: edit any number, it applies after a pause\n` +
     U().edn("shot", JSON.stringify(copy)) + `\n[{:shot :shot/${name} :degree 0 :gain ${shotGain}}]\n`);
   buildNames();
@@ -3065,15 +3075,18 @@ function openFromHash() {
     const plural = (c, w) => `${c} ${w}${c === 1 ? "" : "s"}`;
     $("takebox").hidden = false; $("playtake").textContent = `▶ play take (${plural(n, "trigger")}, ${plural(k, "shot")})`;
     $("takehint").textContent = "from the link: each trigger with its own note or degree, gain, pan, delay and seed";
-    // The take goes in TAKE EDN too, so it can be read and edited as text;
-    // it is kept in this browser only once it is edited (linkTake), and an
-    // edit the box held before is what revert brings back. Unplayed, as a
+    // The take goes in TAKE EDN too, so it can be read and edited as text.
+    // It is kept in this browser only once an edit of it applies (linkTake);
+    // until then discard brings back the edit kept there. Unplayed, as a
     // restored edit is: sound waits for a click.
     if (kind === "shot") {
-      takeOrig = takeDirty ? { text: $("takeedn").value, row: 0, m: null } : null;
-      clearTimeout(takeTimer);
-      $("takeedn").value = ";; the take from the link\n" + takeEDN(trs) + "\n";
-      takeDirty = true; linkTake = true; installTake(false);
+      let text = null;
+      try { text = ";; the take from the link\n" + takeEDN(trs) + "\n"; } catch (e) { say(`take: ${e.message}`, true); }
+      if (text) {
+        clearTimeout(takeTimer);
+        $("takeedn").value = text; takeOrig = null;
+        takeDirty = true; linkTake = true; installTake(false);
+      }
     }
   }
 }
@@ -3081,14 +3094,18 @@ function openFromHash() {
 // and a pan law are names, so keywords; a seed, which a link sends as a
 // decimal string past 2^53, goes back to bare digits, as the sfx board
 // writes it (EDN reads a 64-bit integer whole).
+// What is not a map, or a value that is a map or a vector itself, is left
+// out: a trigger has none, and the box must still read.
 function takeEDN(trs) {
   const NAMES = new Set(["shot", "group", "pan-law"]);
-  const val = (k, v) => typeof v !== "string" ? String(v)
+  const val = (k, v) => v === null ? "nil"
+    : typeof v !== "string" ? String(v)
     : NAMES.has(k) ? ":" + v
     : k === "seed" && /^-?\d+$/.test(v) ? v
     : JSON.stringify(v);
-  const map = (t) => "{" + Object.entries(t).map(([k, v]) => `:${k} ${val(k, v)}`).join(" ") + "}";
-  return "[" + trs.map(map).join("\n ") + "]";
+  const map = (t) => "{" + Object.entries(t).filter(([, v]) => v === null || typeof v !== "object")
+    .map(([k, v]) => `:${k} ${val(k, v)}`).join(" ") + "}";
+  return "[" + trs.filter((t) => t && typeof t === "object" && !Array.isArray(t)).map(map).join("\n ") + "]";
 }
 $("playtake").onclick = () => {
   keepOn();

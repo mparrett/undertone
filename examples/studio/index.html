@@ -1652,6 +1652,7 @@ function melody(fireFn = fire, btn = $("melody"), again = false) {
     // only the first play turns the bed on: a loop's restart keeps whatever
     // mute or solo the user set meanwhile
     if (!again) audible();
+    if (themeThen === "loop") btn.classList.add("forever");  // as playLinked: it loops itself
     const err = U().playTheme(themeNow()); if (err) return say(err, true);
     themeWatch = setInterval(() => { if (!U().themePlaying()) end(); }, 250);
     return;
@@ -2884,6 +2885,8 @@ function themeOf(v) {
 function showTheme(keepBox) {
   const n = TITLE.length;
   $("playtheme").textContent = `▶ play ${themeLabel} (${n} grid${n === 1 ? "" : "s"})`;
+  $("playtheme").title = "play the theme over the bed above, " + (themeThen === "loop" ? "looping as it says to (:then :loop); click again to stop"
+    : "once; click again while it plays to loop it, again to stop");
   $("themealone").classList.toggle("on", themeAlone);
   $("resettheme").hidden = TITLE === XSOFY_TITLE;
   if ($("melody")) $("melody").title = melodyTitle();
@@ -2950,6 +2953,9 @@ function playLinked(again = false) {
     if (btn.classList.contains("forever")) return stopAudition();
     if (btn.classList.contains("loop")) return btn.classList.add("forever");
     stopLoop(); btn.classList.add("loop");
+    // a theme that loops itself never ends, so it is looping from the first
+    // click and the next one stops it
+    if (themeThen === "loop") btn.classList.add("forever");
     if (!playing || shotAlone) { setPlaying(true); auditionPlaying = true; }  // a shot alone hands the engine over
     hearOpen();
     if (!bedOn) { bedOn = true; bedChips(); auditionBed = true; } else applyBed();

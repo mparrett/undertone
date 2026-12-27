@@ -2304,7 +2304,9 @@ $("forktake").onclick = () => {
   const name = freeName(spec.Name), copy = { ...JSON.parse(JSON.stringify(spec)), Name: name };
   // An edited box isn't thrown away: it becomes what revert brings back.
   const was = $("takeedn").value, known = lastMeasure && lastMeasure.text === was;
-  takeOrig = takeDirty ? { text: was, row: known ? lastMeasure.row : 0, m: known ? lastMeasure.m : null } : null;
+  // A link's take was never kept, so revert keeps pointing at the edit that
+  // was (takeOrig, set when the link opened), not at the link's take.
+  if (!linkTake) takeOrig = takeDirty ? { text: was, row: known ? lastMeasure.row : 0, m: known ? lastMeasure.m : null } : null;
   setTake(`;; a fork of :${spec.Name}: edit any number, it applies after a pause\n` +
     U().edn("shot", JSON.stringify(copy)) + `\n[{:shot :shot/${name} :degree 0 :gain ${shotGain}}]\n`);
   buildNames();
@@ -3073,11 +3075,15 @@ function openFromHash() {
   }
 }
 // A take's trigger maps (as JSON) as EDN, one map a line: a shot, a group
-// and a pan law are names, so keywords; a seed past 2^53 stays the string
-// the reader takes it as.
+// and a pan law are names, so keywords; a seed, which a link sends as a
+// decimal string past 2^53, goes back to bare digits, as the sfx board
+// writes it (EDN reads a 64-bit integer whole).
 function takeEDN(trs) {
   const NAMES = new Set(["shot", "group", "pan-law"]);
-  const val = (k, v) => typeof v === "string" ? (NAMES.has(k) ? ":" + v : JSON.stringify(v)) : String(v);
+  const val = (k, v) => typeof v !== "string" ? String(v)
+    : NAMES.has(k) ? ":" + v
+    : k === "seed" && /^-?\d+$/.test(v) ? v
+    : JSON.stringify(v);
   const map = (t) => "{" + Object.entries(t).map(([k, v]) => `:${k} ${val(k, v)}`).join(" ") + "}";
   return "[" + trs.map(map).join("\n ") + "]";
 }

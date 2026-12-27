@@ -63,7 +63,8 @@ type Phrasing struct {
 	// Build opens a fresh arc with a build: the dropped layers come in one by
 	// one over the first phrase's opening patterns. Without it the arc opens
 	// at the hold, all its layers in, so a host that starts the music hears
-	// it at once; until 2026-12-27 every arc built.
+	// it at once; until 2026-12-27 every arc built. Turning it on while the
+	// music plays starts the arc afresh, into the build.
 	Build bool
 	// Drop lists the layers the arc may take out, first to go first and last
 	// to come in. Layers not listed are the anchor: they always play.
@@ -501,7 +502,8 @@ func (s *Synth) generated(pat int) [nTracks][rows]trackRow {
 
 // motifNow redoes the pattern for an AtOnce change mid-pattern. New
 // phrasing or memory values are taken at once; turning either on or off
-// waits for the boundary, where the arc starts afresh.
+// waits for the boundary, where the arc starts afresh, and so does asking
+// for a build.
 func (s *Synth) motifNow(pat, row int) {
 	m := &s.motif
 	ph, me := m.ph, m.me
@@ -511,6 +513,11 @@ func (s *Synth) motifNow(pat, row int) {
 	}
 	if mem != m.mem {
 		m.me = me
+	}
+	// a build newly asked for waits too: the boundary must still see the
+	// request as new, or the arc would not start afresh into it
+	if !ph.Build {
+		m.ph.Build = false
 	}
 	// the section's colour under the phrasing just taken. A glide under way
 	// keeps where it came from and ends here; with none, pushShade sets it,
@@ -573,7 +580,7 @@ func clamp(x, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, x)) }
 func (m *motifState) advance(p *Params, pat int, w writing) {
 	T := clamp(p.Tension, 0, 1)
 	secWas := m.sec
-	started, wasPhr, wasMem := m.started, m.phr, m.mem
+	started, wasPhr, wasMem, wasBuild := m.started, m.phr, m.mem, m.ph.Build
 	phr, mem := m.take(p)
 	// a host turning phrasing or memory on or off starts the arc afresh, and
 	// so does a new arrangement while memory is on: memory's lines carry their
@@ -581,7 +588,10 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 	// new table's would not replace until a rare redraw. Without memory there
 	// is nothing to replace, and the arc goes on.
 	arr := arrangementFor(p.arrangement())
-	first := !started || wasPhr != phr || wasMem != mem || (mem && m.arrangement != arr)
+	// A phrasing that newly asks for a build is heard to: the arc starts
+	// afresh into it, as for a mood entered that opens with one. Taking the
+	// request back leaves the arc where it is.
+	first := !started || wasPhr != phr || wasMem != mem || (mem && m.arrangement != arr) || (phr && m.ph.Build && !wasBuild)
 	if first {
 		*m = motifState{started: true, restarted: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T, arrangement: arr}
 		m.plan(p, pat, true)
@@ -775,6 +785,13 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 			if written == nil {
 				m.homeLeads[n] = m.leads[n]
 			}
+		}
+		// A line whose first statement a grid wrote has no home yet. Once
+		// the grid has gone, the generator's line that takes its place is
+		// it: without one, a return came home to silence. The build's end
+		// used to save a home (saveHome) before any return.
+		if fresh && written == nil && m.homeLeads[n] == (leadLine{}) {
+			m.homeLeads[n] = m.leads[n]
 		}
 	case m.sec == secReturn && rate == 0:
 		m.lastLead, m.lastPad = "home", "home"

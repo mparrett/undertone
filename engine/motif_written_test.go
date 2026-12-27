@@ -325,3 +325,44 @@ func TestWritingEndsWithEndTheme(t *testing.T) {
 		t.Error("the pattern EndTheme ends the theme with did not end a pass")
 	}
 }
+
+// A lead a grid wrote from the arc's first pattern is the slot's first
+// statement, and a written line is nobody's home: once the grid has gone, the
+// return comes home to the generator's line that took its place, not to
+// silence. Until the arc opened at the hold, the build's end saved a home.
+func TestReturnAfterAShapedGridHasALead(t *testing.T) {
+	p, _ := DeriveMood("overworld", 7, 1, 0.2)
+	p.LeadDensity = 1 // the generator plays a lead note on every row
+	s := NewSynth(p)
+	g := Grid{Generated: BedLayers, Arc: LayerLead, Varies: LayerLead}
+	for i := range g.Lead {
+		g.Lead[i] = 1 + i%8
+	}
+	s.SetGrid(&g)
+	pattern := float64(rows*s.samplesPerRow) / SampleRate
+	playedRMS(s, 2.3*pattern)
+	s.SetGrid(nil)
+	returned := -1
+	for range 60 {
+		playedRMS(s, pattern)
+		if s.motif.sec == secReturn {
+			returned = s.stepPat
+			break
+		}
+	}
+	if returned < 0 {
+		t.Fatal("the arc never returned: the test checked nothing")
+	}
+	_, cursor, _ := s.NoteEvents(0, nil)
+	playedRMS(s, 2*pattern)
+	evs, _, _ := s.NoteEvents(cursor, nil)
+	heard := 0
+	for _, e := range evs {
+		if e.Layer == 3 {
+			heard++
+		}
+	}
+	if heard == 0 {
+		t.Errorf("no lead note in the two patterns after the return began (pattern %d)", returned)
+	}
+}

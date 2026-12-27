@@ -686,3 +686,52 @@ func TestMotifOpensAtTheHold(t *testing.T) {
 		}
 	}
 }
+
+// A phrasing that comes to ask for a build while the music plays gets one:
+// the arc starts afresh. Taking the request back leaves the arc alone.
+func TestMotifBuildAskedForMidMusic(t *testing.T) {
+	tm, _ := TemperamentFor("dungeon")
+	ph := tm.Phrasing
+	p, _ := DeriveMood("dungeon", 11, 2, 0.3)
+	p.Phrasing, p.Memory = &ph, &tm.Memory
+	p = p.sanitized()
+	var m motifState
+	for pat := range 3 {
+		motifPattern(&m, &p, pat)
+	}
+	if m.sec != secHold {
+		t.Fatalf("three patterns in, the arc is at %s", m.sec)
+	}
+	built := ph
+	built.Build = true
+	p.Phrasing = &built
+	motifPattern(&m, &p, 3)
+	if m.sec != secBuild || m.secPos != 0 {
+		t.Fatalf("asked for a build, the arc is at %s, pattern %d of it", m.sec, m.secPos)
+	}
+	p.Phrasing = &ph
+	motifPattern(&m, &p, 4)
+	if m.sec != secBuild || m.secPos != 1 {
+		t.Errorf("the request taken back, the arc is at %s, pattern %d of it", m.sec, m.secPos)
+	}
+}
+
+// The same through the synth, where an AtOnce change is taken mid-pattern
+// before the boundary sees it: the request must still be new there.
+func TestSynthBuildAskedForMidPattern(t *testing.T) {
+	p, _ := DeriveMood("dungeon", 11, 2, 0.3)
+	s := NewSynth(p)
+	pattern := float64(rows*s.samplesPerRow) / SampleRate
+	playedRMS(s, 2.4*pattern)
+	if sec := s.MotifTrace().Section; sec != secHold.String() {
+		t.Fatalf("two patterns in, the arc is at %s", sec)
+	}
+	built := *p.MoodPhrasing
+	built.Build = true
+	p.MoodPhrasing = &built
+	s.SetParameters(p, AtOnce)
+	playedRMS(s, pattern)
+	if sec := s.MotifTrace().Section; sec != secBuild.String() {
+		t.Errorf("a pattern after a build was asked for at once, the arc is at %s", sec)
+	}
+}

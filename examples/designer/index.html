@@ -483,7 +483,7 @@
         // The arc opens at the hold unless the mood asks for a build, so the
         // build's colour and its layers coming in are heard only with this on.
         const build = el("span", "chip"); build.textContent = "opens with a build";
-        build.title = "open the arc with a build: the layers below come in one by one, under the build's colour. Off, the mood starts with every layer in";
+        build.title = "open the arc with a build: the layers below come in one by one, under the build's colour. Turning it on starts the arc again, into the build. Off, the mood starts with every layer in; a build already playing plays out";
         build.onclick = () => { if (!ph()) return; ph().build ? delete ph().build : ph().build = true; sync(); changed(); };
         syncers.push(() => build.classList.toggle("on", !!ph()?.build));
         body.append(el("div", "drops")); body.lastChild.append(build);

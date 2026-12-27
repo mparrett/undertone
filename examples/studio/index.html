@@ -3039,6 +3039,9 @@ function openFromHash() {
     const err = r.error || (r.k !== "shot" ? "not a shot's map" : U().register("shot", JSON.stringify(r.s)));
     if (err) bad.push(`shot: ${err}`); else { registered.shot.add(r.name); first = first || r.name; }
   }
+  // A link with its own take replaces the box below; the kept edit must not
+  // follow the shot the link opens first, which would rewrite it and save it.
+  if (h.get("take")) followShot = null;
   // a link to a sound is there to show how it's made: its units start open
   if (first) { kind = "shot"; open(first); setEdit(true, false); }
   for (const k of ["lead", "palette"]) if (h.get(k)) { $("edn").value = h.get(k); importEDN(); setEdit(true, false); }

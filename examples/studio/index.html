@@ -2875,7 +2875,13 @@ function themeOf(v) {
     // of that grid. Read as a theme it was refused for its :bass, a lane
     // where a theme names an instrument, which said nothing of what to do.
     const one = typeof v === "string" ? U().readTheme(`{:grids [${v}\n]}`) : r;
-    if (one.error) throw new Error(r.error);
+    if (one.error) {
+      // what is wrong with it is said by whichever it was meant as: a lone
+      // map with no :grids was a grid
+      const forms = typeof v === "string" ? U().readEDN(`[${v}\n]`).value : null, m = forms?.length === 1 ? forms[0] : null;
+      const grid = m && typeof m === "object" && !Array.isArray(m) && !("grids" in m) && !(":grids" in m);
+      throw new Error(grid ? one.error : r.error);
+    }
     r = one;
   }
   return { grids: r.value.grids.map(whole), then: r.value.then };

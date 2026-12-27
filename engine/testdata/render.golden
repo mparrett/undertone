@@ -1,4 +1,4 @@
-render-version 3
+render-version 4
 blip peak=0.25889 lufs=-29.0416 rings=0.12 rms-sum=0.4307
 creak peak=0.17975 lufs=-25.7364 rings=2.90 rms-sum=2.7764
 cry peak=0.19587 lufs=-21.3670 rings=3.00 rms-sum=6.2582

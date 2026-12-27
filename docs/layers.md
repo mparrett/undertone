@@ -219,6 +219,10 @@ depth, and the drums are spared from tension 0.5 up. It reads the slot's layer
 bit, so it works unchanged whatever a slot's steps play. Making the sections
 themselves data is out of scope here.
 
+A fresh arc opens at the hold, so a host that starts the music hears all of
+it at once. The build is played only for a phrasing with `Build` set
+(`:build true`), on a fresh arc or when the request is newly made mid-music.
+
 ### Where it lives
 
 The layers belong to the **mood**. A rule decides when and which notes play, and
@@ -287,7 +291,7 @@ tables.
 
 Today's pins don't cover the generator's patterns. `derive.golden` pins chosen
 derived values for two moods; `render.golden` pins aggregate measurements of
-one-shot renders, bare mood beds and an opening arc, within tolerances, so it
+one-shot renders, bare mood beds and an arc's opening build, within tolerances, so it
 cannot show a bitwise change. The first slice adds that pin.
 
 ## Slices

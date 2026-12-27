@@ -175,6 +175,10 @@ of the rule. A `pulse-gain` curve moves the pulse alone: phrasing and the
 drums' fills follow the game's tension, the `:tension` setting. A knob of the mood's own, which its `:layers` read, sits in
 the same map. `:bpm`, `:drums`, `:busy` and `:open` are lines of the mood's own,
 `{:base b :level l}`. Phrasing's `:drop` names slots, `[:slot/pad :slot/lead]`.
+A mood starts with every layer in: its arc opens at the hold, then thins, may
+break, and returns. `:build true` in `:phrasing` opens the arc with a build
+instead, the dropped layers coming in one by one; no built-in mood asks for
+it. Setting it while the music plays starts the arc again, into the build.
 This shape dates from 2026-12-17; the old `:drone {:base … :step …}` is refused
 with the knob it moved to.
 

@@ -361,7 +361,12 @@ func (s MoodSpec) EDN() string {
 // writes only the fields it sets, and a section with none is left out.
 func (t *Phrasing) edn(num func(float64) string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, " :phrasing  {:phrase-min %d :phrase-max %d :break-chance %s\n", t.PhraseMin, t.PhraseMax, num(t.BreakChance))
+	fmt.Fprintf(&b, " :phrasing  {:phrase-min %d :phrase-max %d :break-chance %s", t.PhraseMin, t.PhraseMax, num(t.BreakChance))
+	// written only where set, so a mood that opens at the hold reads as before
+	if t.Build {
+		b.WriteString(" :build true")
+	}
+	b.WriteString("\n")
 	// as it plays (soundDrop): an entry naming no layer would index the
 	// names past their end
 	sound := soundDrop(t.Drop)

@@ -70,6 +70,9 @@ func renderFor(p Params, seconds float64) []byte {
 func TestMotifSeeded(t *testing.T) {
 	tm, _ := TemperamentFor("rust")
 	p, _ := bareMood("rust", 7, 3, 0.5)
+	// an arc that opens at the hold plays as the mood does without one until
+	// its first change, so the build stands in for that here
+	tm.Phrasing.Build = true
 	p.Phrasing, p.Memory = &tm.Phrasing, &tm.Memory
 	a, b := renderFor(p, 10), renderFor(p, 10)
 	if !bytes.Equal(a, b) {
@@ -110,6 +113,7 @@ func motifPattern(m *motifState, p *Params, pat int) ([nTracks][rows]trackRow, [
 func TestMotifArcAndBounds(t *testing.T) {
 	for _, mood := range []string{"dungeon", "rust"} {
 		tm, _ := TemperamentFor(mood)
+		tm.Phrasing.Build = true
 		p, _ := DeriveMood(mood, 11, 2, 0.3)
 		p.Phrasing, p.Memory = &tm.Phrasing, &tm.Memory
 		p = p.sanitized()
@@ -524,6 +528,11 @@ func TestMoodTemperamentDefault(t *testing.T) {
 		t.Fatal("rust derives without its temperament")
 	}
 	tm, _ := TemperamentFor("rust")
+	// opening at the hold, the mood plays as it does without a temperament
+	// for longer than this renders: a build is heard from the first row
+	built := *p.MoodPhrasing
+	built.Build, tm.Phrasing.Build = true, true
+	p.MoodPhrasing = &built
 	bare := p
 	bare.MoodPhrasing, bare.MoodMemory = nil, nil
 	none := render(NewSynth(bare), n)
@@ -631,6 +640,48 @@ func TestPadStrikeKeepsItsTones(t *testing.T) {
 			m.decidePad(&p, &root, &r, 1)
 			if v := m.pads[m.slot].voice; v != [2]int8{} {
 				t.Fatalf("seed %d: memory voiced %v on {:strike 1} strikes, want the root", seed, v)
+			}
+		}
+	}
+}
+
+// A fresh arc opens at the hold, every layer in, unless its phrasing asks for
+// a build: a host that starts the music hears it at once. A game measured a
+// mood's first 10 s about 13 dB down under the build every arc used to open
+// with (2026-12-08).
+func TestMotifOpensAtTheHold(t *testing.T) {
+	for _, mood := range MoodNames() {
+		tm, ok := TemperamentFor(mood)
+		if !ok {
+			continue
+		}
+		if tm.Phrasing.Build {
+			t.Errorf("%s: a built-in mood opens with a build", mood)
+		}
+		for _, build := range []bool{false, true} {
+			ph := tm.Phrasing
+			ph.Build = build
+			p, _ := DeriveMood(mood, 11, 2, 0.3)
+			p.Phrasing, p.Memory = &ph, &tm.Memory
+			p = p.sanitized()
+			var m motifState
+			built := false
+			for pat := range 60 {
+				motifPattern(&m, &p, pat)
+				if pat == 0 && (m.sec == secBuild) != build {
+					t.Errorf("%s, build %v: the arc opened at %s", mood, build, m.sec)
+				}
+				if pat == 0 && !build {
+					for _, l := range ph.Drop {
+						if g := m.arcLevel(&p, l); g != 1 {
+							t.Errorf("%s: a layer the arc may drop opened at %g", mood, g)
+						}
+					}
+				}
+				built = built || (pat > 0 && m.sec == secBuild && m.secPos == 0)
+			}
+			if built {
+				t.Errorf("%s, build %v: a later phrase built", mood, build)
 			}
 		}
 	}

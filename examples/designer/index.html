@@ -469,7 +469,7 @@
   const DROPPABLE = ["lead", "pad", "fifth", "drums", "air", "drone"];
   const PHRASE_KEYS = ["phrase-min", "phrase-max", "break-chance"];
   function phrasingCard() {
-    const card = partCard("phrasing", "how a phrase arcs: build, hold, thin, a break, return · layers leave in the order below and come back the other way",
+    const card = partCard("phrasing", "how a phrase arcs: hold, thin, a break, return, after a build where the mood asks for one · layers leave in the order below and come back the other way",
       () => ({ "phrase-min": 10, "phrase-max": 16, "break-chance": 0.4, drop: ["lead", "pad", "drums", "fifth"] }),
       (body) => {
         const ph = () => spec.phrasing;
@@ -584,7 +584,7 @@
   }
 
   function nowCard() {
-    const card = el("div", "card", `<div class="hd"><b>now</b></div><div class="note">where the arc is, as you hear it · turning hear on starts it from its build</div>`);
+    const card = el("div", "card", `<div class="hd"><b>now</b></div><div class="note">where the arc is, as you hear it · turning hear on starts it afresh, at its hold</div>`);
     const secs = el("div", "arcsecs"), line = el("div", "note odds");
     for (const s of ARC) { const c = el("span", "", s); c.dataset.s = s; secs.append(c); }
     card.append(secs, line);

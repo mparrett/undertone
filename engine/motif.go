@@ -60,6 +60,11 @@ type Phrasing struct {
 	// BreakChance is the chance a phrase drops to its anchor layers for a
 	// pattern or two before it returns.
 	BreakChance float64
+	// Build opens a fresh arc with a build: the dropped layers come in one by
+	// one over the first phrase's opening patterns. Without it the arc opens
+	// at the hold, all its layers in, so a host that starts the music hears
+	// it at once; until 2026-12-27 every arc built.
+	Build bool
 	// Drop lists the layers the arc may take out, first to go first and last
 	// to come in. Layers not listed are the anchor: they always play.
 	Drop []Layers
@@ -828,7 +833,8 @@ func (m *motifState) rng(seed, i, salt uint64) rng {
 }
 
 // plan draws the next phrase's section lengths, shorter as tension rises.
-// Only the first phrase builds; later ones start from the hold a return leads
+// Only the first phrase can build, and only where the phrasing asks for it
+// (Phrasing.Build); every other starts from the hold, which a return leads
 // into. The first phrase, or one whose theme wanders, draws a new chord cycle
 // from the generator's draws for the patterns ahead; otherwise the phrase
 // keeps the home cycle. The identity phrasing plans one endless hold, its
@@ -848,7 +854,8 @@ func (m *motifState) plan(p *Params, pat int, newCycle bool) {
 	first := m.nProg == 0
 	m.cyc = 0
 	m.lens = [nSections]int{}
-	if first {
+	build := first && t.Build
+	if build {
 		m.lens[secBuild] = max(2, n/4)
 		n -= m.lens[secBuild]
 	}
@@ -871,7 +878,7 @@ func (m *motifState) plan(p *Params, pat int, newCycle bool) {
 	m.lens[secHold] = max(2, cycle, n-m.lens[secThin]-m.lens[secReturn])
 	m.sec, m.secPos = secHold, 0
 	m.held = false
-	if first {
+	if build {
 		m.sec = secBuild
 	}
 }

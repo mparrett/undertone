@@ -130,3 +130,31 @@ func TestAMoodsEntryReadsBack(t *testing.T) {
 		}
 	}
 }
+
+// A mood that opens with a build says so in its entry, and one that does not
+// writes no key for it, so the entries written before the key read as they did.
+func TestAPhrasingsBuildReadsBack(t *testing.T) {
+	want, _ := engine.MoodByName("dungeon")
+	if want.Phrasing == nil {
+		t.Fatal("the dungeon has no phrasing")
+	}
+	ph := *want.Phrasing
+	want.Phrasing = &ph
+	for _, build := range []bool{false, true} {
+		ph.Build = build
+		edn := want.EDN()
+		if strings.Contains(edn, ":build true") != build {
+			t.Errorf("build %v wrote\n%s", build, edn)
+		}
+		got, err := Mood(MoodValue(want))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Phrasing == nil || got.Phrasing.Build != build {
+			t.Errorf("build %v read back as %+v", build, got.Phrasing)
+		}
+	}
+	if _, err := Phrasing(map[string]any{"phrase-min": 8, "phrase-max": 12, "build": 1}); err == nil || !strings.Contains(err.Error(), ":build") {
+		t.Errorf("a :build that is no boolean read as %v", err)
+	}
+}

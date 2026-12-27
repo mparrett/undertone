@@ -168,6 +168,13 @@ func Phrasing(v any) (*engine.Phrasing, error) {
 	if !optional(m, "break-chance", &t.BreakChance) {
 		return nil, fmt.Errorf(":phrasing's :break-chance must be a number")
 	}
+	if v, set := m["build"]; set {
+		on, ok := v.(bool)
+		if !ok {
+			return nil, fmt.Errorf(":phrasing's :build must be true or false")
+		}
+		t.Build = on
+	}
 	if m["drop"] != nil {
 		vec, ok := m["drop"].([]any)
 		if !ok {
@@ -201,7 +208,7 @@ func Phrasing(v any) (*engine.Phrasing, error) {
 			return nil, fmt.Errorf(":phrasing's :shade: %w", err)
 		}
 	}
-	if err := onlyKeys(m, "phrase-min", "phrase-max", "break-chance", "drop", "shade"); err != nil {
+	if err := onlyKeys(m, "phrase-min", "phrase-max", "break-chance", "build", "drop", "shade"); err != nil {
 		return nil, fmt.Errorf(":phrasing: %w", err)
 	}
 	return &t, nil

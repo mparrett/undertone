@@ -111,6 +111,14 @@
        the sound's name and notes into a word a line */
     .unitstop #takebox { flex-wrap: wrap; }
     .unitstop #takehint { flex: 1 0 100%; width: 0; min-width: 100%; }
+    /* a take row in place of the keys, laid out as they are: three to a row
+       (1-3, 4-6, 7 8 t, ♫ stop), its label wrapping above at their width.
+       In one line, 1-8 t ♫ stop sized the column past half the bench, and
+       the sound's name and notes went to a word a line. */
+    .unitstop .takerow { display: grid; grid-template-columns: repeat(3, 3.4em); justify-content: start; }
+    .unitstop .takerow button { min-width: 0; }
+    .unitstop .takerow .tlabel { grid-column: 1 / -1; width: 0; min-width: 100%; }
+    .unitstop .takerow button:last-child { grid-column: span 2; }
   }
   .unitstop > * { min-width: 0; }
   .unitshead .head { margin-bottom: 8px; }

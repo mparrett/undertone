@@ -1652,6 +1652,7 @@ function melody(fireFn = fire, btn = $("melody"), again = false) {
     // only the first play turns the bed on: a loop's restart keeps whatever
     // mute or solo the user set meanwhile
     if (!again) audible();
+    if (themeThen === "loop") btn.classList.add("forever");  // as playLinked: it loops itself
     const err = U().playTheme(themeNow()); if (err) return say(err, true);
     themeWatch = setInterval(() => { if (!U().themePlaying()) end(); }, 250);
     return;
@@ -2863,13 +2864,26 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("guid
 let take = null;
 // The theme as the map undertone/play-theme takes, as the engine writes it.
 const themeEDN = () => U().themeEDN({ grids: TITLE, then: themeThen }).value;
-// Read a theme: the map play-theme takes, or a def of one, so a
-// (def title-theme "…" {…}) pasted from a game's source works. The engine's
+// Read a theme: the map play-theme takes, a def of one, so a
+// (def title-theme "…" {…}) pasted from a game's source works, or one grid. The engine's
 // reader reads it, the one a game's theme goes through. Throws with what is
 // wrong, in its words.
 function themeOf(v) {
-  const r = U().readTheme(v);
-  if (r.error) throw new Error(r.error);
+  let r = U().readTheme(v);
+  if (r.error) {
+    // One grid on its own, as the grid page's EDN box writes it, is a theme
+    // of that grid. Read as a theme it was refused for its :bass, a lane
+    // where a theme names an instrument, which said nothing of what to do.
+    const one = typeof v === "string" ? U().readTheme(`{:grids [${v}\n]}`) : r;
+    if (one.error) {
+      // what is wrong with it is said by whichever it was meant as: a lone
+      // map with no :grids was a grid
+      const forms = typeof v === "string" ? U().readEDN(`[${v}\n]`).value : null, m = forms?.length === 1 ? forms[0] : null;
+      const grid = m && typeof m === "object" && !Array.isArray(m) && !("grids" in m) && !(":grids" in m);
+      throw new Error(grid ? one.error : r.error);
+    }
+    r = one;
+  }
   return { grids: r.value.grids.map(whole), then: r.value.then };
 }
 // Show the theme: the play button's label, ♫'s tooltip, and the box unless
@@ -2877,6 +2891,8 @@ function themeOf(v) {
 function showTheme(keepBox) {
   const n = TITLE.length;
   $("playtheme").textContent = `▶ play ${themeLabel} (${n} grid${n === 1 ? "" : "s"})`;
+  $("playtheme").title = "play the theme over the bed above, " + (themeThen === "loop" ? "looping as it says to (:then :loop); click again to stop"
+    : "once; click again while it plays to loop it, again to stop");
   $("themealone").classList.toggle("on", themeAlone);
   $("resettheme").hidden = TITLE === XSOFY_TITLE;
   if ($("melody")) $("melody").title = melodyTitle();
@@ -2943,6 +2959,9 @@ function playLinked(again = false) {
     if (btn.classList.contains("forever")) return stopAudition();
     if (btn.classList.contains("loop")) return btn.classList.add("forever");
     stopLoop(); btn.classList.add("loop");
+    // a theme that loops itself never ends, so it is looping from the first
+    // click and the next one stops it
+    if (themeThen === "loop") btn.classList.add("forever");
     if (!playing || shotAlone) { setPlaying(true); auditionPlaying = true; }  // a shot alone hands the engine over
     hearOpen();
     if (!bedOn) { bedOn = true; bedChips(); auditionBed = true; } else applyBed();

@@ -1694,6 +1694,9 @@
                                                                                     ...Object.fromEntries(Object.keys(SETS).filter((k) => g[k]?.length).map((k) => [k, g[k]])) })),
       mood, level, tension: st.tension, seed: st.seed, mute,
     };
+    // a chain loops here and its EDN says :then :loop; without this the
+    // studio played it once and went on to the mood's own music
+    if (chainSlots.length) theme.then = "loop";
     return new URL(`../studio/#theme=${encodeURIComponent(JSON.stringify(theme))}`, location.href).href;
   }
   $("tostudio").onclick = () => { if (ready) window.open(studioURL(), "_blank", "noopener"); };

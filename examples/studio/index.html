@@ -2037,6 +2037,10 @@ let takeDirty = false, takes = [], selRow = -1, takeTimer = 0;
 // first keystroke, or (after a paste, a fork or a restore) the first version
 // that applied. revert goes back to it.
 let takeOrig = null;
+// A take a link put in the box: shown and playable, but not saved over the
+// edit this browser keeps until it is edited itself, so opening a link,
+// or reloading one, never loses that edit.
+let linkTake = false;
 const TAKE_KEY = "undertone-studio-take";
 // set once a reset starts: the page runs on until the new one loads, and a
 // take edit still waiting on its timer would write the take back
@@ -2132,7 +2136,7 @@ function installTake(fromEdit) {
       (names.length ? `; registered ${names.join(", ")}` : "") +
       ". Pads 1–8 put the take's first degree on that degree; t plays it as pasted; a :note stays put.";
     h.classList.remove("err");
-    if (takeDirty && !resetting) try { localStorage.setItem(TAKE_KEY, $("takeedn").value); } catch {}
+    if (takeDirty && !resetting && !linkTake) try { localStorage.setItem(TAKE_KEY, $("takeedn").value); } catch {}
     if (fromEdit) { showMeasure(); if ($("autoplay").checked) autoPlay(); }
   } catch (e) {
     // a typo mid-edit keeps the last good takes (or the shot) playing
@@ -2272,17 +2276,17 @@ $("takeedn").addEventListener("beforeinput", (e) => {
   if (trs) setTimeout(() => { if (takeOrig === o && !o.m) o.m = measureOf(trs); }, 0);
 });
 $("takeedn").oninput = () => {
-  takeDirty = true; takeState();
+  takeDirty = true; linkTake = false; takeState();
   clearTimeout(takeTimer); takeTimer = setTimeout(() => installTake(true), 400);
 };
 // Text set from here, as an edit: applied (and heard) at once.
 function setTake(text) {
   clearTimeout(takeTimer);
-  $("takeedn").value = text; takeDirty = true;
+  $("takeedn").value = text; takeDirty = true; linkTake = false;
   installTake(true);
 }
 $("resettake").onclick = () => {
-  takeDirty = false; takes = []; selRow = -1; followShot = null; takeOrig = null; clearTimeout(takeTimer); renderTakeRows();
+  takeDirty = false; linkTake = false; takes = []; selRow = -1; followShot = null; takeOrig = null; clearTimeout(takeTimer); renderTakeRows();
   try { localStorage.removeItem(TAKE_KEY); } catch {}
   $("takeednhint").textContent = ""; $("takeednhint").classList.remove("err"); $("takemeasure").textContent = "";
   showKeyTake();
@@ -3052,15 +3056,15 @@ function openFromHash() {
     const plural = (c, w) => `${c} ${w}${c === 1 ? "" : "s"}`;
     $("takebox").hidden = false; $("playtake").textContent = `▶ play take (${plural(n, "trigger")}, ${plural(k, "shot")})`;
     $("takehint").textContent = "from the link: each trigger with its own note or degree, gain, pan, delay and seed";
-    // The take goes in TAKE EDN too, so it can be read and edited as text
-    // and is kept in this browser as an edit; an edit the box held before
-    // is what revert brings back. Unplayed, as a restored edit is: sound
-    // waits for a click.
+    // The take goes in TAKE EDN too, so it can be read and edited as text;
+    // it is kept in this browser only once it is edited (linkTake), and an
+    // edit the box held before is what revert brings back. Unplayed, as a
+    // restored edit is: sound waits for a click.
     if (kind === "shot") {
       takeOrig = takeDirty ? { text: $("takeedn").value, row: 0, m: null } : null;
       clearTimeout(takeTimer);
       $("takeedn").value = ";; the take from the link\n" + takeEDN(trs) + "\n";
-      takeDirty = true; installTake(false);
+      takeDirty = true; linkTake = true; installTake(false);
     }
   }
 }

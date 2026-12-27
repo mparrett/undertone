@@ -3052,7 +3052,26 @@ function openFromHash() {
     const plural = (c, w) => `${c} ${w}${c === 1 ? "" : "s"}`;
     $("takebox").hidden = false; $("playtake").textContent = `▶ play take (${plural(n, "trigger")}, ${plural(k, "shot")})`;
     $("takehint").textContent = "from the link: each trigger with its own note or degree, gain, pan, delay and seed";
+    // The take goes in TAKE EDN too, so it can be read and edited as text
+    // and is kept in this browser as an edit; an edit the box held before
+    // is what revert brings back. Unplayed, as a restored edit is: sound
+    // waits for a click.
+    if (kind === "shot") {
+      takeOrig = takeDirty ? { text: $("takeedn").value, row: 0, m: null } : null;
+      clearTimeout(takeTimer);
+      $("takeedn").value = ";; the take from the link\n" + takeEDN(trs) + "\n";
+      takeDirty = true; installTake(false);
+    }
   }
+}
+// A take's trigger maps (as JSON) as EDN, one map a line: a shot, a group
+// and a pan law are names, so keywords; a seed past 2^53 stays the string
+// the reader takes it as.
+function takeEDN(trs) {
+  const NAMES = new Set(["shot", "group", "pan-law"]);
+  const val = (k, v) => typeof v === "string" ? (NAMES.has(k) ? ":" + v : JSON.stringify(v)) : String(v);
+  const map = (t) => "{" + Object.entries(t).map(([k, v]) => `:${k} ${val(k, v)}`).join(" ") + "}";
+  return "[" + trs.map(map).join("\n ") + "]";
 }
 $("playtake").onclick = () => {
   keepOn();

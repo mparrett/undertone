@@ -469,7 +469,7 @@
   const DROPPABLE = ["lead", "pad", "fifth", "drums", "air", "drone"];
   const PHRASE_KEYS = ["phrase-min", "phrase-max", "break-chance"];
   function phrasingCard() {
-    const card = partCard("phrasing", "how a phrase arcs: build, hold, thin, a break, return · layers leave in the order below and come back the other way",
+    const card = partCard("phrasing", "how a phrase arcs: hold, thin, a break, return, after a build where the mood asks for one · layers leave in the order below and come back the other way",
       () => ({ "phrase-min": 10, "phrase-max": 16, "break-chance": 0.4, drop: ["lead", "pad", "drums", "fifth"] }),
       (body) => {
         const ph = () => spec.phrasing;
@@ -480,6 +480,13 @@
           slider("shortest", 5, 24, 1, () => ph()?.["phrase-min"] ?? 5, (v) => { if (ph()) { ph()["phrase-min"] = v; if (ph()["phrase-max"] < v) { ph()["phrase-max"] = v; sync(); } } }),
           slider("longest", 5, 24, 1, () => ph()?.["phrase-max"] ?? 5, (v) => { if (ph()) { ph()["phrase-max"] = v; if (ph()["phrase-min"] > v) { ph()["phrase-min"] = v; sync(); } } }),
           slider("break", 0, 1, 0.05, () => ph()?.["break-chance"] ?? 0, (v) => { if (ph()) ph()["break-chance"] = v; }));
+        // The arc opens at the hold unless the mood asks for a build, so the
+        // build's colour and its layers coming in are heard only with this on.
+        const build = el("span", "chip"); build.textContent = "opens with a build";
+        build.title = "open the arc with a build: the layers below come in one by one, under the build's colour. Turning it on starts the arc again, into the build. Off, the mood starts with every layer in; a build already playing plays out";
+        build.onclick = () => { if (!ph()) return; ph().build ? delete ph().build : ph().build = true; sync(); changed(); };
+        syncers.push(() => build.classList.toggle("on", !!ph()?.build));
+        body.append(el("div", "drops")); body.lastChild.append(build);
         body.append(el("div", "note", "layers that leave, first to go first · tap to add or take out; the rest always play"));
         const drops = el("div", "drops"); body.append(drops);
         for (const l of DROPPABLE) {
@@ -501,8 +508,9 @@
           }
         });
       },
-      (t) => `${t["phrase-min"]}–${t["phrase-max"]} patterns · break ${fmt(t["break-chance"] ?? 0)}`);
+      (t) => `${t["phrase-min"]}–${t["phrase-max"]} patterns · break ${fmt(t["break-chance"] ?? 0)}${t.build ? " · builds" : ""}`);
     help(card, `<p><b>shortest, longest</b>: a phrase's length in patterns, drawn between them; tension shortens it by up to 40%.</p>
+      <p><b>opens with a build</b>: the first phrase brings the layers that leave in one by one, under the build's colour. Off, the mood starts with every layer in, and the build's colour is not heard.</p>
       <p><b>break</b>: the chance a phrase drops to the layers that always play, for a pattern or two, before it returns. Rising tension, or tension at 0.6 and up, holds the break off.</p>`);
     return card;
   }
@@ -584,7 +592,7 @@
   }
 
   function nowCard() {
-    const card = el("div", "card", `<div class="hd"><b>now</b></div><div class="note">where the arc is, as you hear it · turning hear on starts it from its build</div>`);
+    const card = el("div", "card", `<div class="hd"><b>now</b></div><div class="note">where the arc is, as you hear it · turning hear on starts it afresh, at its hold</div>`);
     const secs = el("div", "arcsecs"), line = el("div", "note odds");
     for (const s of ARC) { const c = el("span", "", s); c.dataset.s = s; secs.append(c); }
     card.append(secs, line);

@@ -2,6 +2,8 @@ package engine
 
 import (
 	"fmt"
+	"math"
+	"sort"
 	"testing"
 )
 
@@ -323,5 +325,74 @@ func TestWritingEndsWithEndTheme(t *testing.T) {
 	}
 	if w := (writing{loops: true, at: 1, n: 4, ends: true}); !w.passEnds() {
 		t.Error("the pattern EndTheme ends the theme with did not end a pass")
+	}
+}
+
+// leadsOnReturns plays a grid that wrote the lead from the arc's first
+// pattern, takes it away after gone patterns, and reports the pattern each
+// return began at and the patterns of a return that played no lead note.
+func leadsOnReturns(gone float64) (began, silent []int) {
+	p, _ := DeriveMood("overworld", 7, 1, 0.2)
+	p.LeadDensity = 1 // the generator plays a lead note on every row
+	s := NewSynth(p)
+	g := Grid{Generated: BedLayers, Arc: LayerLead, Varies: LayerLead}
+	for i := range g.Lead {
+		g.Lead[i] = 1 + i%8
+	}
+	s.SetGrid(&g)
+	pattern := float64(rows*s.samplesPerRow) / SampleRate
+	playedRMS(s, gone*pattern)
+	s.SetGrid(nil)
+	var cursor uint64
+	returns, notes, was := map[int]bool{}, map[int]int{}, secHold
+	// read part way into each pattern, where its section is settled
+	playedRMS(s, (1.5-(gone-math.Floor(gone)))*pattern)
+	for range 48 {
+		if s.motif.sec == secReturn {
+			returns[s.stepPat] = true
+			if was != secReturn {
+				began = append(began, s.stepPat)
+			}
+		}
+		was = s.motif.sec
+		playedRMS(s, pattern)
+		var evs []NoteEvent
+		evs, cursor, _ = s.NoteEvents(cursor, nil)
+		for _, e := range evs {
+			if e.Layer == 3 {
+				notes[e.Pattern]++
+			}
+		}
+	}
+	for pat := range returns {
+		if notes[pat] == 0 && returns[pat+1] { // the last one's notes may not be read yet
+			silent = append(silent, pat)
+		}
+	}
+	sort.Ints(silent)
+	return began, silent
+}
+
+// A lead a grid wrote from the arc's first pattern is nobody's home, and
+// neither is any line of a slot first stated under it. Once the grid has
+// gone, a return comes home to the generator's lines that took their place,
+// not to silence: in every slot, and when the grid goes in the pattern just
+// before the return. Until the arc opened at the hold, the build's end had
+// saved a home for the grid's own line.
+func TestReturnAfterAShapedGridHasALead(t *testing.T) {
+	began, silent := leadsOnReturns(2.3)
+	if len(began) < 2 {
+		t.Fatalf("the arc returned %d times: the test checked too little", len(began))
+	}
+	if len(silent) > 0 {
+		t.Errorf("no lead note in patterns %v of a return (returns began at %v)", silent, began)
+	}
+	// the grid goes in the last pattern before the first return
+	late, silent := leadsOnReturns(float64(began[0]) - 0.7)
+	if len(late) < 2 || late[0] != began[0] {
+		t.Fatalf("with the grid kept until the return, returns began at %v, not %v", late, began)
+	}
+	if len(silent) > 0 {
+		t.Errorf("the grid gone just before the return: no lead note in patterns %v (returns began at %v)", silent, late)
 	}
 }

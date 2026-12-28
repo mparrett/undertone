@@ -331,19 +331,19 @@ edge/forge/pulse2 b5e0dd39d92aba65
 edge/forge/no-lead de5f2409186ebbdd
 edge/forge/fifth+7 87ef8c869e9729a3
 edge/forge/lift+5 7f8ca22bf5035ce8
-play/village/full 11737d16cfd4d7ff pcm=a8acb60d383d236b
-play/village/no-memory 83c0e42054a4dfad pcm=6b5167fa09c8e134
+play/village/full a0c0ff30dea21c02 pcm=a9a9510168dfd964
+play/village/no-memory 5592aa3020921e80 pcm=2cd8435b5469ff22
 play/village/no-phrasing cbe1280c1da80ccc pcm=d331a88014125953
 play/village/bare 8f57c9fe879a9757 pcm=854da973e07b3049
-play/dungeon/low d8a64f0871f17416 pcm=87a5e501f495436e
-play/rust/tense 826e2806cc4d7f34 pcm=0a1e0859c96035cf
-play/village/muted-pad b17ff143e40876b1 pcm=1dfcdb44d66b4461
-play/village/written-lead 2bdd72a72293f003 pcm=e9b9981f76194c95
-play/village/written-hand-back f3051ef54e921304 pcm=ea5c66f1ddf767c2
-play/village/dense-written f37b0bb730435f69 pcm=6b4e7b537e18c3d4
-play/village/sparse-lead 2a78ba1191f5d7d4 pcm=b482e771eee699a7
-play/village/memory-off-at-once 02d13f08edc1e39c pcm=7467889173f43be0
-play/village/hand-back 595b1e9f7dc97baa pcm=48ed6151ed4eb6e3
-play/village/at-once 10b3d9e671026e59 pcm=f02c156ec2f3aa6a
-play/village/next-pattern 980eb70587fac54e pcm=845ba55bb5cca17d
-play/village/glide 18b197fcaf248ddb pcm=a06d3e53e3e678a6
+play/dungeon/low cf65c369b4a0fcb7 pcm=39f8769c24df2775
+play/rust/tense 2204e92adea6db4b pcm=5f0bc483b058ef16
+play/village/muted-pad 4867946f384f478e pcm=303c15d6d25ce8ac
+play/village/written-lead ad4bce9fa4ffd91a pcm=c8f6ca11b66b971a
+play/village/written-hand-back c2369361530bbd6c pcm=34d80eb0f98be41e
+play/village/dense-written eaba613cceccd086 pcm=c98d58a39477735a
+play/village/sparse-lead 98756dbf723d48d8 pcm=9aa756cceeb04c90
+play/village/memory-off-at-once 4cb81e9d1970bbc6 pcm=164da924725c58b7
+play/village/hand-back 57e9e486b4ad92b8 pcm=f6ec09475b0af8d5
+play/village/at-once 4f59a160831cb45b pcm=8fd6eb08c861a49c
+play/village/next-pattern ee0ffa2b03d9f68e pcm=6bc062c4d4cf2ca7
+play/village/glide 7d0da85cd0ac347c pcm=3bbac1cd62fb4eba

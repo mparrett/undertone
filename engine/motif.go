@@ -60,6 +60,13 @@ type Phrasing struct {
 	// BreakChance is the chance a phrase drops to its anchor layers for a
 	// pattern or two before it returns.
 	BreakChance float64
+	// Build opens a fresh arc with a build: the dropped layers come in one by
+	// one over the first phrase's opening patterns. Without it the arc opens
+	// at the hold, all its layers in, so a host that starts the music hears
+	// it at once; until 2026-12-27 every arc built. Turning it on while the
+	// music plays starts the arc afresh, into the build; a change between
+	// two moods that both ask does not.
+	Build bool
 	// Drop lists the layers the arc may take out, first to go first and last
 	// to come in. Layers not listed are the anchor: they always play.
 	Drop []Layers
@@ -396,17 +403,23 @@ type motifState struct {
 	// wrote is the grid's lead each line began as, where a grid wrote it:
 	// memory starts over when the grid's lead is no longer that
 	wrote [maxLines]leadLine
-	pads  [maxProg]padLine
-	have  [maxProg]bool
-	prog  [maxProg]int8 // the cycle's chords
-	nProg int
+	// a lead was stated on the line, a grid's or the generator's. A slot
+	// first stated under a grid's lead has its pad and no lead of its own:
+	// the grid's is kept on the grid's line.
+	stated [maxLines]bool
+	pads   [maxProg]padLine
+	have   [maxProg]bool
+	prog   [maxProg]int8 // the cycle's chords
+	nProg  int
 	// home is the phrase's theme, chords and lines, which a return restores
 	homeLeads [maxLines]leadLine
 	homeWrote [maxLines]leadLine
-	homePads  [maxProg]padLine
-	homeHave  [maxProg]bool
-	homeProg  [maxProg]int8
-	homeNProg int
+	// the line has a home lead; a grid's written lead is nobody's
+	homeStated [maxLines]bool
+	homePads   [maxProg]padLine
+	homeHave   [maxProg]bool
+	homeProg   [maxProg]int8
+	homeNProg  int
 
 	cyc   int // patterns since the cycle last started
 	slot  int // the cycle slot this pattern plays
@@ -419,6 +432,8 @@ type motifState struct {
 	// the slot's wrote as the pattern began, so a mid-pattern redo sees the
 	// same change in the grid's lead that the boundary saw
 	prevWrote leadLine
+	// the line's stated as the pattern began, for the same redo
+	prevStated bool
 	// this pattern's lead is memory's version of one a grid wrote
 	playsWritten bool
 	prevPad      padLine
@@ -496,7 +511,8 @@ func (s *Synth) generated(pat int) [nTracks][rows]trackRow {
 
 // motifNow redoes the pattern for an AtOnce change mid-pattern. New
 // phrasing or memory values are taken at once; turning either on or off
-// waits for the boundary, where the arc starts afresh.
+// waits for the boundary, where the arc starts afresh, and so does asking
+// for a build.
 func (s *Synth) motifNow(pat, row int) {
 	m := &s.motif
 	ph, me := m.ph, m.me
@@ -506,6 +522,11 @@ func (s *Synth) motifNow(pat, row int) {
 	}
 	if mem != m.mem {
 		m.me = me
+	}
+	// a build newly asked for waits too: the boundary must still see the
+	// request as new, or the arc would not start afresh into it
+	if !ph.Build {
+		m.ph.Build = false
 	}
 	// the section's colour under the phrasing just taken. A glide under way
 	// keeps where it came from and ends here; with none, pushShade sets it,
@@ -568,7 +589,7 @@ func clamp(x, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, x)) }
 func (m *motifState) advance(p *Params, pat int, w writing) {
 	T := clamp(p.Tension, 0, 1)
 	secWas := m.sec
-	started, wasPhr, wasMem := m.started, m.phr, m.mem
+	started, wasPhr, wasMem, wasBuild := m.started, m.phr, m.mem, m.ph.Build
 	phr, mem := m.take(p)
 	// a host turning phrasing or memory on or off starts the arc afresh, and
 	// so does a new arrangement while memory is on: memory's lines carry their
@@ -576,7 +597,12 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 	// new table's would not replace until a rare redraw. Without memory there
 	// is nothing to replace, and the arc goes on.
 	arr := arrangementFor(p.arrangement())
-	first := !started || wasPhr != phr || wasMem != mem || (mem && m.arrangement != arr)
+	// A phrasing that newly asks for a build is heard to: the arc starts
+	// afresh into it. It is the request turning on that counts, whichever
+	// mood's phrasing made it: a change to another mood that also builds
+	// carries on, as any change of mood does, and taking the request back
+	// leaves the arc where it is.
+	first := !started || wasPhr != phr || wasMem != mem || (mem && m.arrangement != arr) || (phr && m.ph.Build && !wasBuild)
 	if first {
 		*m = motifState{started: true, restarted: true, phr: phr, mem: mem, ph: m.ph, me: m.me, tension: T, prevTension: T, arrangement: arr}
 		m.plan(p, pat, true)
@@ -645,6 +671,7 @@ func (m *motifState) advance(p *Params, pat int, w writing) {
 	}
 	m.prevLead, m.prevPad = m.leads[m.line], m.pads[m.slot]
 	m.prevWrote = m.wrote[m.line]
+	m.prevStated = m.stated[m.line]
 
 	if !first {
 		// a new section, or the section's colour changed under it: another
@@ -688,13 +715,26 @@ func (m *motifState) churn() float64 {
 
 func (m *motifState) saveHome() {
 	m.homeLeads, m.homePads, m.homeHave = m.leads, m.pads, m.have
-	m.homeWrote = m.wrote
+	m.homeWrote, m.homeStated = m.wrote, m.stated
 	m.homeProg, m.homeNProg = m.prog, m.nProg
 }
 
+// restoreHome brings the home lines back for a return. A generator's lead
+// on a line with no home is kept, and is the home from here on: the line's
+// slot was first stated under a grid's lead, which is nobody's home, and
+// coming home to nothing was a return with no lead. A written lead with no
+// home is dropped as before, so the return states the grid's own line, or
+// the generator's once the grid has gone.
 func (m *motifState) restoreHome() {
+	leads, stated := m.leads, m.stated
 	m.leads, m.pads, m.have = m.homeLeads, m.homePads, m.homeHave
-	m.wrote = m.homeWrote
+	m.wrote, m.stated = m.homeWrote, m.homeStated
+	for i := range m.leads {
+		if !m.homeStated[i] && stated[i] && !leads[i].written {
+			m.leads[i], m.stated[i] = leads[i], true
+			m.homeLeads[i], m.homeStated[i] = leads[i], true
+		}
+	}
 	m.prog, m.nProg = m.homeProg, m.homeNProg
 	m.cyc = 0
 }
@@ -738,6 +778,11 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 		fresh = m.prevWrote != *written
 	} else if m.prevLead.written {
 		fresh = true // the grid's lead is gone: back to the generator's
+	} else if !m.prevStated {
+		// nothing was stated on this line, though its slot may have been: a
+		// grid's lead stood there, kept on the grid's own line. Repeating
+		// it, or coming home to it, would be a lead of no notes.
+		fresh = true
 	}
 	r := m.rng(p.Seed, uint64(pat), 0x5eed)
 	mult := change[m.sec]
@@ -751,7 +796,7 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 	case fresh || m.fresh:
 		m.lastLead, m.lastPad = "repeat", "repeat"
 		if fresh {
-			m.leads[n], m.wrote[n] = drawn.lead, leadLine{}
+			m.leads[n], m.wrote[n], m.stated[n] = drawn.lead, leadLine{}, true
 			if written != nil {
 				m.wrote[n] = *written
 			}
@@ -768,8 +813,15 @@ func (m *motifState) reshape(p *Params, pat int, l *lines, written *leadLine) {
 		if !m.homeHave[k] {
 			m.homePads[k], m.homeHave[k] = m.pads[k], true
 			if written == nil {
-				m.homeLeads[n] = m.leads[n]
+				m.homeLeads[n], m.homeStated[n] = m.leads[n], true
 			}
+		}
+		// A line a grid's lead stood on has no home yet. Once the grid has
+		// gone, the generator's line that takes its place is it: without
+		// one, a return came home to silence. The build's end used to save
+		// a home (saveHome) before any return.
+		if fresh && written == nil && !m.homeStated[n] {
+			m.homeLeads[n], m.homeStated[n] = m.leads[n], true
 		}
 	case m.sec == secReturn && rate == 0:
 		m.lastLead, m.lastPad = "home", "home"
@@ -828,7 +880,8 @@ func (m *motifState) rng(seed, i, salt uint64) rng {
 }
 
 // plan draws the next phrase's section lengths, shorter as tension rises.
-// Only the first phrase builds; later ones start from the hold a return leads
+// Only the first phrase can build, and only where the phrasing asks for it
+// (Phrasing.Build); every other starts from the hold, which a return leads
 // into. The first phrase, or one whose theme wanders, draws a new chord cycle
 // from the generator's draws for the patterns ahead; otherwise the phrase
 // keeps the home cycle. The identity phrasing plans one endless hold, its
@@ -848,7 +901,8 @@ func (m *motifState) plan(p *Params, pat int, newCycle bool) {
 	first := m.nProg == 0
 	m.cyc = 0
 	m.lens = [nSections]int{}
-	if first {
+	build := first && t.Build
+	if build {
 		m.lens[secBuild] = max(2, n/4)
 		n -= m.lens[secBuild]
 	}
@@ -871,7 +925,7 @@ func (m *motifState) plan(p *Params, pat int, newCycle bool) {
 	m.lens[secHold] = max(2, cycle, n-m.lens[secThin]-m.lens[secReturn])
 	m.sec, m.secPos = secHold, 0
 	m.held = false
-	if first {
+	if build {
 		m.sec = secBuild
 	}
 }

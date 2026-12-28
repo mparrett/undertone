@@ -149,8 +149,13 @@ func goldenTakes() []struct {
 		}{"bed/" + mood, Take{Params: bare(p), MusicGain: 1, Seconds: 6}})
 	}
 	// the beds above are each mood's full mix, as Studio measures a shot
-	// against; this one is what a game hears first, the opening build
+	// against; this one is under the arc, in an opening build. A mood opens
+	// at the hold, where six seconds measure as the bare bed does, so the
+	// build is asked for: it is the arc's hand on rendered audio this pins.
 	p, _ := DeriveMood("rust", 5, 2, 0.4)
+	built := *p.MoodPhrasing
+	built.Build = true
+	p.MoodPhrasing = &built
 	out = append(out, struct {
 		name string
 		take Take

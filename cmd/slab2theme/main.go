@@ -94,6 +94,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return fail(fmt.Errorf("-then must be generate, silence or loop, got %q", *then))
 	}
 
+	if *grids < 0 {
+		return fail(fmt.Errorf("-grids must be 0 or more, got %d", *grids))
+	}
+
 	o := options{from: *from, grids: *grids, bed: *bed, then: *then, leadRoot: -1, bassRoot: -1}
 	switch {
 	case *mood != "" && *scale != "":
@@ -139,7 +143,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		o.bassRoot = n
 	}
 
-	var l lanes
+	l := lanes{drumMaps: map[string]laneMap{}}
 	for _, lane := range []struct {
 		names string
 		dst   *[]event
@@ -156,12 +160,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 			if err != nil {
 				return fail(err)
 			}
-			if lane.dst == &l.drums && l.drumMap == nil {
+			if lane.dst == &l.drums {
 				switch {
 				case *drumMap == "drum2" || (*drumMap == "auto" && t.Instrument.Machine == "drum2"):
-					l.drumMap = drum2Lane
+					l.drumMaps[t.Name] = drum2Lane
 				case *drumMap == "gm" || *drumMap == "auto":
-					l.drumMap = gmLane
+					l.drumMaps[t.Name] = gmLane
 				default:
 					return fail(fmt.Errorf("-drum-map must be drum2, gm or auto, got %q", *drumMap))
 				}

@@ -149,7 +149,7 @@ func TestBassChordAndWindow(t *testing.T) {
 
 func TestDrums(t *testing.T) {
 	o := options{scale: dorian, root: 2, leadRoot: -1, bassRoot: -1}
-	r := convert(lanes{drumMap: drum2Lane, drums: []event{
+	r := convert(lanes{drumMaps: map[string]laneMap{"K": drum2Lane}, drums: []event{
 		{0, 0.1, 36, 122, "K"},    // kick accent
 		{1, 0.1, 38, 100, "K"},    // snare -> clap lane
 		{0.5, 0.1, 42, 58, "K"},   // closed hat ghost -> shaker
@@ -170,6 +170,49 @@ func TestDrums(t *testing.T) {
 	}
 	if got, want := kinds(r), []string{"merged", "unmapped", "off-grid"}; !slices.Equal(got, want) {
 		t.Errorf("lints = %v, want %v", got, want)
+	}
+}
+
+// With no grid count, a note ahead of the last grid's line that rounds onto
+// it gets the grid it lands in.
+func TestGridsCoverRoundedNotes(t *testing.T) {
+	o := options{scale: dorian, scaleName: "dorian", root: 2, leadRoot: 62, bassRoot: 38}
+	r := convert(lanes{lead: []event{ev(0, 0.5, 62), ev(7.8, 0.1, 65)}}, o)
+	if len(r.grids) != 2 || r.outside != 0 || r.grids[1].Lead[0] != 3 {
+		t.Errorf("lead: %d grids, %d outside, want the note on grid 2's first row", len(r.grids), r.outside)
+	}
+	r = convert(lanes{drumMaps: map[string]laneMap{"T": drum2Lane}, drums: []event{ev(7.9, 0.05, 36)}}, o)
+	if len(r.grids) != 2 || r.outside != 0 || r.grids[1].Drums[0][0] != 'x' {
+		t.Errorf("drums: %d grids, %d outside, want the hit on grid 2's first 16th", len(r.grids), r.outside)
+	}
+}
+
+// Each drum track is read by its own machine's map, in either order.
+func TestDrumTracksKeepTheirOwnMap(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "song.slab")
+	if err := os.WriteFile(path, []byte(`{"slab": "project", "tracks": [
+  {"name": "KIT", "instrument": {"machine": "drum2"}, "clips": [{"type": "note", "len": 8, "notes": [
+    {"pitch": 48, "start": 0, "len": 0.1, "vel": 100}]}]},
+  {"name": "PERC", "instrument": {"machine": "kit"}, "clips": [{"type": "note", "len": 8, "notes": [
+    {"pitch": 69, "start": 1, "len": 0.1, "vel": 100}]}]}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, drums := range []string{"KIT,PERC", "PERC,KIT"} {
+		var out, errb bytes.Buffer
+		if code := run([]string{"-strict", "-drums", drums, path}, &out, &errb); code != 0 {
+			t.Fatalf("%s: exit %d: %s", drums, code, errb.String())
+		}
+		for _, want := range []string{`["x...`, `"....x...`} { // C3, a drum2 kick; GM cabasa
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("%s lacks %s:\n%s", drums, want, out.String())
+			}
+		}
+	}
+}
+
+func TestNegativeGridsIsAnError(t *testing.T) {
+	if _, code, stderr := exportFixture(t, "-grids", "-1"); code != 2 || !strings.Contains(stderr, "-grids") {
+		t.Errorf("exit %d, %q; want 2 and the flag named", code, stderr)
 	}
 }
 
@@ -335,7 +378,7 @@ func fixtureTheme(t *testing.T) engine.Theme {
 		}
 		*x.dst, _ = tr.events()
 	}
-	l.drumMap = drum2Lane
+	l.drumMaps = map[string]laneMap{"KIT": drum2Lane}
 	r := convert(l, options{scale: engine.DeriveDungeon(1, 0, 0).Scale, scaleName: "dorian", root: 2, leadRoot: -1, bassRoot: -1, bed: true})
 	return engine.Theme{Grids: r.grids}
 }

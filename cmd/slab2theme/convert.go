@@ -40,10 +40,15 @@ type options struct {
 	then      string
 }
 
+// laneMap gives the drum lane a note plays, ok false when it has none.
+type laneMap func(pitch int) (lane int, ok bool)
+
 // lanes is the events of each lane, before conversion.
 type lanes struct {
 	lead, bass, pulse, drums []event
-	drumMap                  func(pitch int) (lane int, ok bool)
+	// drumMaps is each drum track's note-to-lane map, by track name: a song
+	// can mix a drum2 track with a General MIDI kit.
+	drumMaps map[string]laneMap
 }
 
 // result is the converted theme and what was reported on the way.
@@ -67,6 +72,17 @@ func convert(l lanes, o options) result {
 			}
 		}
 		n = max(1, int(math.Ceil((end-o.from)/gridBeats-onGrid)))
+		// A short note played just ahead of a grid's line ends before it but
+		// lands on it, in the next grid.
+		cover := func(evs []event, perBeat int) {
+			for _, e := range evs {
+				n = max(n, stepOf(e, o.from, perBeat)/(perBeat*int(gridBeats))+1)
+			}
+		}
+		cover(l.lead, rowsPerBeat)
+		cover(l.bass, rowsPerBeat)
+		cover(l.pulse, rowsPerBeat)
+		cover(l.drums, drumsPerBeat)
 	}
 	r.grids = make([]engine.Grid, n)
 	if o.bed {
@@ -146,7 +162,7 @@ func convert(l lanes, o options) result {
 			if !ok {
 				continue
 			}
-			d, ok := l.drumMap(e.pitch)
+			d, ok := l.drumMaps[e.track](e.pitch)
 			if !ok {
 				r.add("unmapped", e, fmt.Sprintf("drum note %s (%d) has no lane among kick, clap, shaker; dropped", noteName(e.pitch), e.pitch))
 				continue
@@ -174,7 +190,7 @@ func convert(l lanes, o options) result {
 // reporting it when that moves it. ok is false for a note outside the theme.
 func (r *result) quantize(e event, from float64, perBeat, total int, unit string) (step int, ok bool) {
 	x := (e.beat - from) * float64(perBeat)
-	s := int(math.Round(x))
+	s := stepOf(e, from, perBeat)
 	if s < 0 || s >= total {
 		r.outside++
 		return 0, false
@@ -183,6 +199,11 @@ func (r *result) quantize(e event, from float64, perBeat, total int, unit string
 		r.add("off-grid", e, fmt.Sprintf("%s is %s %s off the grid; moved %s", noteName(e.pitch), trimFloat(math.Abs(off)), unitOf(unit), direction(off)))
 	}
 	return s, true
+}
+
+// stepOf is the step nearest e, with perBeat steps a beat.
+func stepOf(e event, from float64, perBeat int) int {
+	return int(math.Round((e.beat - from) * float64(perBeat)))
 }
 
 func unitOf(unit string) string {

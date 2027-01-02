@@ -199,9 +199,9 @@
     <div id="vu" title="the output, after the mix, echo and reverb: peak in dBFS, -48 to 0; the number is the peak held over 1.5 s"><span>OUT</span>
      <div class="bar"><div class="cur"></div><div class="hold"></div></div><span id="vudb">–</span>
      <span id="clip" title="lights when the output presses against its ceiling, where the soft clip squashes the mix, and stays lit; tap to reset"></span></div>
-    <label id="vol" title="what you hear, and only that: the meter above reads the music at full level. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser"><span>VOL</span>
-     <input id="volin" type="range" min="-60" max="0" step="1" value="-12" list="volmarks"><span id="volv"></span></label>
-    <datalist id="volmarks"><option value="-12"></option></datalist>
+    <label id="vol" title="what you hear, and only that: the meter above reads the music at full level. in dB; xsofy plays its music at -10 dB (0.32), the mark, and the bottom is off; remembered on this browser"><span>VOL</span>
+     <input id="volin" type="range" min="-60" max="0" step="1" value="-10" list="volmarks"><span id="volv"></span></label>
+    <datalist id="volmarks"><option value="-10"></option></datalist>
     <div class="lab" id="mixlab">MIX <small style="font-weight:400;letter-spacing:0">· tap a layer to mute it; none, then one, solos it</small></div>
     <div id="mix" title="tap a layer to mute or unmute it; none, then one layer, solos it"></div></div></div>
   </div>
@@ -897,9 +897,9 @@
   }
   $("clip").onclick = () => $("clip").classList.remove("on");
   // The listening volume, in dB, as loudness is heard: from xsofy's music
-  // gain (0.25, -12 dB) unless changed here, with most of the slider below
-  // it and only the top fifth above, to full scale. The bottom is off.
-  const GAME_VOL = -12, VOL_OFF = -60;
+  // gain (0.32, -10 dB) unless changed here, with most of the slider below
+  // it and only the top sixth above, to full scale. The bottom is off.
+  const GAME_VOL = -10, VOL_OFF = -60;
   let vol = GAME_VOL;
   try { const s = localStorage.getItem("undertone-designer-vol-db"); if (s !== null && s !== "" && isFinite(+s)) vol = Math.max(VOL_OFF, Math.min(0, +s)); } catch {}
   function setVol(v) {

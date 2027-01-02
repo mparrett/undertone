@@ -429,7 +429,7 @@
     label.tension:not(.feel) { flex-basis: 45%; } label.listen { flex-basis: 50%; } label.tension.feel { flex-basis: 45%; } /* tension and feel share a row evenly, now the backing's switch is not on it */
     #pattern .away { margin-left: 0; } /* on a row of their own here, at its start as every row is */
     label.tension input, label.listen input { flex: 1; width: auto; min-width: 0; }
-    /* each readout keeps the width of its longest text ("100%", "-12 dB · game", "100% · mood's"):
+    /* each readout keeps the width of its longest text ("100%", "-10 dB · game", "100% · mood's"):
        one that changed width would move the slider under the finger */
     label.tension span { min-width: 4ch; } label.listen span, label.busy span { min-width: 13ch; white-space: nowrap; }
     /* a lane's bar: the voice and the switch share its first row, the voice taking what the switch
@@ -552,8 +552,8 @@
   <div class="bar" id="backing">
     <label class="tension" title="the game's tension: fills, the mood's busy and the bed's colour follow it; the grid's drum level stays as it is, and its tempo too unless the tempo is the mood's">tension <input id="tension" type="range" min="0" max="100" step="5" value="0"><span id="tensionv">0%</span></label>
     <label class="tension feel" title="feel: how unevenly the lead and bass are struck. At 0 every note is alike; raised, strong beats are louder, a harder note is brighter and rings longer, each note differs a little in tone and tuning, and each starts a little after its step, by an amount that wanders.">feel <input id="feel" type="range" min="0" max="100" step="5" value="0"><span id="feelv">0%</span></label></div>
-  <label class="listen" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">vol <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
-    <datalist id="listenmarks"><option value="-12"></option></datalist>
+  <label class="listen" title="what you hear, and only that. in dB; xsofy plays its music at -10 dB (0.32), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">vol <input id="listenvol" type="range" min="-60" max="0" step="1" value="-10" list="listenmarks"><span id="listenvolv"></span></label>
+    <datalist id="listenmarks"><option value="-10"></option></datalist>
   </div>
   <!-- the pattern's own controls, under the backing: the mood, its seed and what colours it are the
        setting, read first; these act on what is written in it -->
@@ -1735,17 +1735,22 @@
   });
 
   // The listening volume, in dB, as loudness is heard: xsofy plays its
-  // music at 0.25 (-12 dB), so that is where it starts, with most of the
-  // slider below it and only the top fifth above, to full scale. The bottom
+  // music at 0.32 (-10 dB), so that is where it starts, with most of the
+  // slider below it and only the top sixth above, to full scale. The bottom
   // is off. What is heard only; kept per page on this browser.
-  const GAME_VOL = -12, VOL_OFF = -60;
+  const GAME_VOL = -10, VOL_OFF = -60;
   let listenVol = GAME_VOL;
-  try { const s = localStorage.getItem("undertone-grid-vol-db"); if (s !== null && s !== "" && isFinite(+s)) listenVol = Math.max(VOL_OFF, Math.min(0, +s)); } catch {}
+  // A bare "-12" was saved on load, unasked, while that was the game's level: not a choice.
+  try { const s = localStorage.getItem("undertone-grid-vol-db"); if (s && s !== "-12" && isFinite(+s)) listenVol = Math.max(VOL_OFF, Math.min(0, +s)); } catch {}
   function setListenVol(v) {
     listenVol = v; $("listenvol").value = v;
     $("listenvolv").textContent = (v > VOL_OFF ? `${v} dB` : "off") + (v === GAME_VOL ? " · game" : "");
     if (ready) undertoneGrid.setVolume(v > VOL_OFF ? 10 ** (v / 20) : 0);
-    try { localStorage.setItem("undertone-grid-vol-db", v); } catch {}
+    // at the game's level nothing is kept, so the page follows it when it moves
+    try {
+      if (v === GAME_VOL) localStorage.removeItem("undertone-grid-vol-db");
+      else localStorage.setItem("undertone-grid-vol-db", v === -12 ? "-12.0" : v);
+    } catch {}
   }
   // within a dB of the game's level, land on it: the mark is a place to come back to
   const snapVol = (v) => (Math.abs(v - GAME_VOL) <= 1 ? GAME_VOL : v);

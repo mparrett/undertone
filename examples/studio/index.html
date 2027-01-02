@@ -448,7 +448,7 @@
   label.listen { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; letter-spacing: .12em; color: var(--mut); }
   label.listen input { flex: 1; min-width: 0; accent-color: var(--mut); }
   label.listen span { white-space: nowrap; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-  /* As wide as its longest reading, "-12 dB · game": the slider takes the
+  /* As wide as its longest reading, "-10 dB · game": the slider takes the
      row's leftover width, so a readout that shrank mid-drag ("0 dB") grew the
      track under the pointer and moved the value it pointed at. */
   #listenvolv { display: inline-block; width: 13ch; }
@@ -511,8 +511,8 @@
   <div class="rightcol">
   <!-- the right column: the music playing, then the one sound being edited; picking is on the left -->
   <div class="edgebar top bedtab"><span class="lab">MUSIC</span><span id="musicstate"></span>
-  <label class="listen vol" title="what you hear, and only that. in dB; xsofy plays its music at -12 dB (0.25), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">VOL <input id="listenvol" type="range" min="-60" max="0" step="1" value="-12" list="listenmarks"><span id="listenvolv"></span></label>
-  <datalist id="listenmarks"><option value="-12"></option></datalist>
+  <label class="listen vol" title="what you hear, and only that. in dB; xsofy plays its music at -10 dB (0.32), the mark, and the bottom is off; remembered on this browser; double-click goes back to it">VOL <input id="listenvol" type="range" min="-60" max="0" step="1" value="-10" list="listenmarks"><span id="listenvolv"></span></label>
+  <datalist id="listenmarks"><option value="-10"></option></datalist>
   <button id="scopeon" class="edge" title="the scope: each layer's notes and level, swept left to right">scope</button></div>
   <div id="bed">
   <div class="bar">
@@ -3162,17 +3162,22 @@ $("gamebed").onclick = () => {
   TITLE = XSOFY_TITLE; themeName = "the xsofy title theme"; themeLabel = "xsofy title"; showTheme(true);
 };
   // The listening volume, in dB, as loudness is heard: xsofy plays its
-  // music at 0.25 (-12 dB), so that is where it starts, with most of the
-  // slider below it and only the top fifth above, to full scale. The bottom
+  // music at 0.32 (-10 dB), so that is where it starts, with most of the
+  // slider below it and only the top sixth above, to full scale. The bottom
   // is off. What is heard only; kept per page on this browser.
-  const GAME_VOL = -12, VOL_OFF = -60;
+  const GAME_VOL = -10, VOL_OFF = -60;
   let listenVol = GAME_VOL;
-  try { const s = localStorage.getItem("undertone-studio-vol-db"); if (s !== null && s !== "" && isFinite(+s)) listenVol = Math.max(VOL_OFF, Math.min(0, +s)); } catch {}
+  // A bare "-12" was saved on load, unasked, while that was the game's level: not a choice.
+  try { const s = localStorage.getItem("undertone-studio-vol-db"); if (s && s !== "-12" && isFinite(+s)) listenVol = Math.max(VOL_OFF, Math.min(0, +s)); } catch {}
   function setListenVol(v) {
     listenVol = v; $("listenvol").value = v;
     $("listenvolv").textContent = (v > VOL_OFF ? `${v} dB` : "off") + (v === GAME_VOL ? " · game" : "");
     if (window.undertoneStudio) U().setVolume(v > VOL_OFF ? 10 ** (v / 20) : 0);
-    try { localStorage.setItem("undertone-studio-vol-db", v); } catch {}
+    // at the game's level nothing is kept, so the page follows it when it moves
+    try {
+      if (v === GAME_VOL) localStorage.removeItem("undertone-studio-vol-db");
+      else localStorage.setItem("undertone-studio-vol-db", v === -12 ? "-12.0" : v);
+    } catch {}
   }
   // within a dB of the game's level, land on it: the mark is a place to come back to
   const snapVol = (v) => (Math.abs(v - GAME_VOL) <= 1 ? GAME_VOL : v);

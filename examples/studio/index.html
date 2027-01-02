@@ -3167,12 +3167,17 @@ $("gamebed").onclick = () => {
   // is off. What is heard only; kept per page on this browser.
   const GAME_VOL = -10, VOL_OFF = -60;
   let listenVol = GAME_VOL;
-  try { const s = localStorage.getItem("undertone-studio-vol-db"); if (s !== null && s !== "" && isFinite(+s)) listenVol = Math.max(VOL_OFF, Math.min(0, +s)); } catch {}
+  // A bare "-12" was saved on load, unasked, while that was the game's level: not a choice.
+  try { const s = localStorage.getItem("undertone-studio-vol-db"); if (s && s !== "-12" && isFinite(+s)) listenVol = Math.max(VOL_OFF, Math.min(0, +s)); } catch {}
   function setListenVol(v) {
     listenVol = v; $("listenvol").value = v;
     $("listenvolv").textContent = (v > VOL_OFF ? `${v} dB` : "off") + (v === GAME_VOL ? " · game" : "");
     if (window.undertoneStudio) U().setVolume(v > VOL_OFF ? 10 ** (v / 20) : 0);
-    try { localStorage.setItem("undertone-studio-vol-db", v); } catch {}
+    // at the game's level nothing is kept, so the page follows it when it moves
+    try {
+      if (v === GAME_VOL) localStorage.removeItem("undertone-studio-vol-db");
+      else localStorage.setItem("undertone-studio-vol-db", v === -12 ? "-12.0" : v);
+    } catch {}
   }
   // within a dB of the game's level, land on it: the mark is a place to come back to
   const snapVol = (v) => (Math.abs(v - GAME_VOL) <= 1 ? GAME_VOL : v);
